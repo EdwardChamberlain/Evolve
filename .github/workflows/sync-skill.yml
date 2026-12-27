@@ -26,6 +26,9 @@ concurrency:
 
 jobs:
   sync:
+    # Inherited from upstream agentcad. Evolve is a fork and must never publish
+    # to upstream's PyPI project or skill mirror.
+    if: github.repository == 'jdilla1277/agentcad'
     runs-on: ubuntu-latest
     steps:
       - name: Require mirror deploy key

@@ -1,0 +1,1006 @@
+{
+ "cases": {
+  "example/cloud-bracket": {
+   "bounding_box": {
+    "x": [
+     -50.0,
+     75.0
+    ],
+    "y": [
+     -30.0,
+     30.0
+    ],
+    "z": [
+     0.0,
+     40.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.7656,
+    "y": -9.3576,
+    "z": 11.0
+   },
+   "dimensions": {
+    "x": 125.0,
+    "y": 60.0,
+    "z": 40.0
+   },
+   "edge_count": 36,
+   "face_count": 16,
+   "is_valid": true,
+   "surface_area": 22180.4956,
+   "volume": 73143.3629,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  },
+  "fixture/comparison/bored_box.step": {
+   "bounding_box": {
+    "x": [
+     -20.0,
+     20.0
+    ],
+    "y": [
+     -20.0,
+     20.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": -0.0,
+    "y": 0.0,
+    "z": -0.0
+   },
+   "dimensions": {
+    "x": 40.0,
+    "y": 40.0,
+    "z": 20.0
+   },
+   "edge_count": 17,
+   "face_count": 8,
+   "is_valid": true,
+   "surface_area": 6927.7876,
+   "volume": 29738.0533
+  },
+  "fixture/comparison/box.step": {
+   "bounding_box": {
+    "x": [
+     -20.0,
+     20.0
+    ],
+    "y": [
+     -20.0,
+     20.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 40.0,
+    "y": 40.0,
+    "z": 20.0
+   },
+   "edge_count": 12,
+   "face_count": 6,
+   "is_valid": true,
+   "surface_area": 6400.0,
+   "volume": 32000.0
+  },
+  "fixture/comparison/coincident_torus.step": {
+   "bounding_box": {
+    "x": [
+     -25.0,
+     25.0
+    ],
+    "y": [
+     -25.0,
+     25.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": -0.0
+   },
+   "dimensions": {
+    "x": 50.0,
+    "y": 50.0,
+    "z": 10.0
+   },
+   "edge_count": 2,
+   "face_count": 1,
+   "is_valid": true,
+   "surface_area": 3947.8418,
+   "volume": 9869.6044
+  },
+  "fixture/comparison/coincident_torus_cut.step": {
+   "bounding_box": {
+    "x": [
+     -25.0,
+     22.9129
+    ],
+    "y": [
+     -25.0,
+     25.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": -3.7134,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 47.9129,
+    "y": 50.0,
+    "z": 10.0
+   },
+   "edge_count": 9,
+   "face_count": 5,
+   "is_valid": true,
+   "surface_area": 3554.6944,
+   "volume": 8272.2289
+  },
+  "fixture/comparison/covered_rotor_5.step": {
+   "bounding_box": {
+    "x": [
+     -30.0,
+     30.0
+    ],
+    "y": [
+     -30.0,
+     30.0
+    ],
+    "z": [
+     -8.0,
+     8.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 3.5118
+   },
+   "dimensions": {
+    "x": 60.0,
+    "y": 60.0,
+    "z": 16.0
+   },
+   "edge_count": 66,
+   "face_count": 25,
+   "is_valid": true,
+   "surface_area": 8720.6803,
+   "volume": 17948.9138
+  },
+  "fixture/comparison/covered_rotor_7.step": {
+   "bounding_box": {
+    "x": [
+     -30.0,
+     30.0
+    ],
+    "y": [
+     -30.0,
+     30.0
+    ],
+    "z": [
+     -8.0,
+     8.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 3.2095
+   },
+   "dimensions": {
+    "x": 60.0,
+    "y": 60.0,
+    "z": 16.0
+   },
+   "edge_count": 90,
+   "face_count": 33,
+   "is_valid": true,
+   "surface_area": 9404.1385,
+   "volume": 19639.4887
+  },
+  "fixture/comparison/overlapping_compound.step": {
+   "bounding_box": {
+    "x": [
+     -10.0,
+     10.0
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     -10.0,
+     14.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.2122
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 24.0
+   },
+   "edge_count": 24,
+   "face_count": 12,
+   "is_valid": true,
+   "surface_area": 2616.0,
+   "volume": 8144.0,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  },
+  "fixture/comparison/single_solid.step": {
+   "bounding_box": {
+    "x": [
+     -10.0,
+     10.0
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 20.0
+   },
+   "edge_count": 12,
+   "face_count": 6,
+   "is_valid": true,
+   "surface_area": 2400.0,
+   "volume": 8000.0
+  },
+  "fixture/real_world/cadgenbench_101_agentcad.step": {
+   "bounding_box": {
+    "x": [
+     -110.0,
+     110.0
+    ],
+    "y": [
+     -60.0,
+     60.0
+    ],
+    "z": [
+     0.0,
+     45.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.6604,
+    "y": 0.478,
+    "z": 17.5824
+   },
+   "dimensions": {
+    "x": 220.0,
+    "y": 120.0,
+    "z": 45.0
+   },
+   "edge_count": 427,
+   "face_count": 150,
+   "is_valid": true,
+   "surface_area": 93342.7227,
+   "volume": 671720.2724
+  },
+  "fixture/real_world/pump_manifold.step": {
+   "bounding_box": {
+    "x": [
+     -57.15,
+     57.15
+    ],
+    "y": [
+     -57.15,
+     57.15
+    ],
+    "z": [
+     78.8416,
+     162.0266
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0001,
+    "z": 107.3567
+   },
+   "dimensions": {
+    "x": 114.3,
+    "y": 114.3,
+    "z": 83.185
+   },
+   "edge_count": 334,
+   "face_count": 118,
+   "is_valid": true,
+   "surface_area": 42253.2518,
+   "volume": 276811.0272
+  },
+  "fixture/validation/bowtie_prism_invalid.brep": {
+   "bounding_box": {
+    "x": [
+     0.0,
+     20.0
+    ],
+    "y": [
+     0.0,
+     20.0
+    ],
+    "z": [
+     0.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 5.0
+   },
+   "edge_count": 12,
+   "face_count": 6,
+   "is_valid": false,
+   "surface_area": 482.8427,
+   "validity_errors": [
+    "BRepCheck_SelfIntersectingWire",
+    "BRepCheck_UnorientableShape"
+   ],
+   "volume": 0.0
+  },
+  "fixture/validation/closed_box.step": {
+   "bounding_box": {
+    "x": [
+     -10.0,
+     10.0
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 20.0
+   },
+   "edge_count": 12,
+   "face_count": 6,
+   "is_valid": true,
+   "surface_area": 2400.0,
+   "volume": 8000.0
+  },
+  "fixture/validation/disjoint_solids.step": {
+   "bounding_box": {
+    "x": [
+     -5.0,
+     45.0
+    ],
+    "y": [
+     -5.0,
+     5.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 20.0,
+    "y": -0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 50.0,
+    "y": 10.0,
+    "z": 10.0
+   },
+   "edge_count": 24,
+   "face_count": 12,
+   "is_valid": true,
+   "surface_area": 1200.0,
+   "volume": 2000.0,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  },
+  "fixture/validation/loose_face_compound.step": {
+   "bounding_box": {
+    "x": [
+     -10.0,
+     42.5
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": -0.0,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 52.5,
+    "y": 20.0,
+    "z": 20.0
+   },
+   "edge_count": 16,
+   "face_count": 7,
+   "is_valid": true,
+   "surface_area": 2425.0,
+   "volume": 8000.0
+  },
+  "fixture/validation/nonmanifold_edge_prism.step": {
+   "bounding_box": {
+    "x": [
+     -0.0,
+     20.0
+    ],
+    "y": [
+     0.0,
+     20.0
+    ],
+    "z": [
+     0.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 9773436691342230.0,
+    "y": 13.3333,
+    "z": 2.6667
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 5.0
+   },
+   "edge_count": 16,
+   "face_count": 8,
+   "is_valid": true,
+   "surface_area": 882.8427,
+   "volume": 0.0
+  },
+  "fixture/validation/nonmanifold_sewn_cubes.step": {
+   "bounding_box": {
+    "x": [
+     -5.0,
+     15.0
+    ],
+    "y": [
+     -5.0,
+     15.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 5.0,
+    "y": 5.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 10.0
+   },
+   "edge_count": 23,
+   "face_count": 12,
+   "is_valid": true,
+   "surface_area": 1200.0,
+   "volume": 2000.0
+  },
+  "fixture/validation/open_shell.step": {
+   "bounding_box": {
+    "x": [
+     -10.0,
+     10.0
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": -1.75
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 20.0
+   },
+   "edge_count": 12,
+   "face_count": 5,
+   "is_valid": true,
+   "surface_area": 2000.0,
+   "volume": 6400.0
+  },
+  "fixture/validation/overlapping_members.step": {
+   "bounding_box": {
+    "x": [
+     -10.0,
+     20.0
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 30.0,
+    "y": 20.0,
+    "z": 20.0
+   },
+   "edge_count": 24,
+   "face_count": 12,
+   "is_valid": true,
+   "surface_area": 4800.0,
+   "volume": 12000.0,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  },
+  "fixture/validation/touching_edge_solids.step": {
+   "bounding_box": {
+    "x": [
+     -5.0,
+     15.0
+    ],
+    "y": [
+     -5.0,
+     15.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 5.0,
+    "y": 5.0,
+    "z": -0.0
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 10.0
+   },
+   "edge_count": 24,
+   "face_count": 12,
+   "is_valid": true,
+   "surface_area": 1200.0,
+   "volume": 2000.0,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  },
+  "fixture/validation/touching_vertex_solids.step": {
+   "bounding_box": {
+    "x": [
+     -5.0,
+     15.0
+    ],
+    "y": [
+     -5.0,
+     15.0
+    ],
+    "z": [
+     -5.0,
+     15.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 5.0,
+    "y": 5.0,
+    "z": 5.0
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 20.0
+   },
+   "edge_count": 24,
+   "face_count": 12,
+   "is_valid": true,
+   "surface_area": 1200.0,
+   "volume": 2000.0,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  },
+  "model/assembly": {
+   "bounding_box": {
+    "x": [
+     -20.0,
+     20.0
+    ],
+    "y": [
+     -20.0,
+     20.0
+    ],
+    "z": [
+     -2.5,
+     15.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.3638,
+    "y": 0.3638,
+    "z": 0.8988
+   },
+   "dimensions": {
+    "x": 40.0,
+    "y": 40.0,
+    "z": 17.5
+   },
+   "edge_count": 17,
+   "face_count": 8,
+   "is_valid": true,
+   "surface_area": 4669.465,
+   "volume": 8790.0781,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  },
+  "model/boolean": {
+   "bounding_box": {
+    "x": [
+     -20.0,
+     20.0
+    ],
+    "y": [
+     -15.0,
+     15.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": -0.1404,
+    "y": -0.0936,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 40.0,
+    "y": 30.0,
+    "z": 10.0
+   },
+   "edge_count": 18,
+   "face_count": 8,
+   "is_valid": true,
+   "surface_area": 4051.3274,
+   "volume": 10743.3629
+  },
+  "model/chamfer": {
+   "bounding_box": {
+    "x": [
+     -20.0,
+     20.0
+    ],
+    "y": [
+     -15.0,
+     15.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": -0.0,
+    "y": -0.0,
+    "z": -0.0581
+   },
+   "dimensions": {
+    "x": 40.0,
+    "y": 30.0,
+    "z": 10.0
+   },
+   "edge_count": 20,
+   "face_count": 10,
+   "is_valid": true,
+   "surface_area": 3673.2569,
+   "volume": 11847.0
+  },
+  "model/fillet": {
+   "bounding_box": {
+    "x": [
+     -20.0,
+     20.0
+    ],
+    "y": [
+     -15.0,
+     15.0
+    ],
+    "z": [
+     -5.0,
+     5.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": -0.0,
+    "z": 0.0
+   },
+   "dimensions": {
+    "x": 40.0,
+    "y": 30.0,
+    "z": 10.0
+   },
+   "edge_count": 24,
+   "face_count": 10,
+   "is_valid": true,
+   "surface_area": 3703.8584,
+   "volume": 11862.6548
+  },
+  "model/loft": {
+   "bounding_box": {
+    "x": [
+     -15.0,
+     15.0
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     -0.0,
+     25.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 10.3416
+   },
+   "dimensions": {
+    "x": 30.0,
+    "y": 20.0,
+    "z": 25.0
+   },
+   "edge_count": 15,
+   "face_count": 7,
+   "is_valid": true,
+   "surface_area": 2695.8523,
+   "volume": 9626.5689
+  },
+  "model/revolve": {
+   "bounding_box": {
+    "x": [
+     -19.0,
+     19.0
+    ],
+    "y": [
+     -19.0,
+     19.0
+    ],
+    "z": [
+     -4.0,
+     4.0
+    ]
+   },
+   "center_of_mass": {
+    "x": -3.2397,
+    "y": 3.2397,
+    "z": -0.0
+   },
+   "dimensions": {
+    "x": 38.0,
+    "y": 38.0,
+    "z": 8.0
+   },
+   "edge_count": 3,
+   "face_count": 3,
+   "is_valid": true,
+   "surface_area": 1877.0598,
+   "volume": 3553.0576
+  },
+  "model/shell": {
+   "bounding_box": {
+    "x": [
+     -20.0,
+     20.0
+    ],
+    "y": [
+     -15.0,
+     15.0
+    ],
+    "z": [
+     -10.0,
+     10.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": -0.0,
+    "z": -2.3557
+   },
+   "dimensions": {
+    "x": 40.0,
+    "y": 30.0,
+    "z": 20.0
+   },
+   "edge_count": 24,
+   "face_count": 11,
+   "is_valid": true,
+   "surface_area": 7432.0,
+   "volume": 7152.0
+  },
+  "model/sweep": {
+   "bounding_box": {
+    "x": [
+     -3.0,
+     17.8749
+    ],
+    "y": [
+     -3.0,
+     5.9283
+    ],
+    "z": [
+     0.0,
+     37.7105
+    ]
+   },
+   "center_of_mass": {
+    "x": 3.0783,
+    "y": 1.0767,
+    "z": 18.9659
+   },
+   "dimensions": {
+    "x": 20.8749,
+    "y": 8.9283,
+    "z": 37.7105
+   },
+   "edge_count": 5,
+   "face_count": 4,
+   "is_valid": true,
+   "surface_area": 827.8173,
+   "volume": 1089.7806
+  },
+  "model/taper": {
+   "bounding_box": {
+    "x": [
+     -10.0,
+     10.0
+    ],
+    "y": [
+     -10.0,
+     10.0
+    ],
+    "z": [
+     0.0,
+     15.0
+    ]
+   },
+   "center_of_mass": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 6.9136
+   },
+   "dimensions": {
+    "x": 20.0,
+    "y": 20.0,
+    "z": 15.0
+   },
+   "edge_count": 12,
+   "face_count": 6,
+   "is_valid": true,
+   "surface_area": 1733.1908,
+   "volume": 4824.0153
+  },
+  "recipe/pcb-enclosure": {
+   "bounding_box": {
+    "x": [
+     -2.3,
+     30.47
+    ],
+    "y": [
+     -2.3,
+     53.61
+    ],
+    "z": [
+     -4.6,
+     12.6
+    ]
+   },
+   "center_of_mass": {
+    "x": 14.0446,
+    "y": 24.9536,
+    "z": 3.6666
+   },
+   "dimensions": {
+    "x": 32.77,
+    "y": 55.91,
+    "z": 17.2
+   },
+   "edge_count": 180,
+   "face_count": 75,
+   "is_valid": true,
+   "surface_area": 12351.5231,
+   "volume": 10472.6801,
+   "volume_measurement": {
+    "basis": "occupied_space",
+    "status": "success"
+   }
+  }
+ },
+ "schema_version": 1,
+ "versions": {
+  "build123d": "0.10.0",
+  "cadquery-ocp": "7.8.1.1.post1"
+ }
+}
