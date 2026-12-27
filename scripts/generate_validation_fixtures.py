@@ -17,17 +17,17 @@ import re
 from pathlib import Path
 
 from build123d import Box, Face, Plane, Polyline, Pos, Shell, extrude, make_face
-from OCP.BRep import BRep_Builder
-from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
-from OCP.BRepBuilderAPI import (
+from nanocct.BRep import BRep_Builder
+from nanocct.BRepAlgoAPI import BRepAlgoAPI_Fuse
+from nanocct.BRepBuilderAPI import (
     BRepBuilderAPI_MakeFace,
     BRepBuilderAPI_MakePolygon,
     BRepBuilderAPI_Sewing,
 )
-from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
-from OCP.BRepTools import BRepTools
-from OCP.gp import gp_Pnt, gp_Vec
-from OCP.TopoDS import TopoDS_Compound
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakePrism
+from nanocct.BRepTools import BRepTools
+from nanocct.gp import gp_Pnt, gp_Vec
+from nanocct.TopoDS import TopoDS_Compound
 
 from agentcad.step_io import write_step_shape
 

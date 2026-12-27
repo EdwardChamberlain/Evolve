@@ -190,3 +190,20 @@ def test_cli_does_not_misclassify_exception_message_as_name_error(
     )
     assert "suggestion" not in payload
     assert "more_at" not in payload
+
+
+@pytest.mark.parametrize("source", [
+    "from OCP.gp import gp_Pnt\n",
+    "import OCP.gp\n",
+    "import importlib\nimportlib.import_module('OCP.gp')\n",
+])
+def test_scripts_importing_ocp_are_pointed_at_nanocct(runner, isolated_dir, source):
+    assert runner.invoke(cli, ["init", "--name", "old-binding"]).exit_code == 0
+    script = isolated_dir / "old.py"
+    script.write_text(source + "show_object(Box(4, 4, 4))\n")
+
+    result = runner.invoke(cli, ["run", str(script), "--dry-run", "--no-daemon"])
+
+    assert result.exit_code == 1, result.output
+    assert "from nanocct.X import" in result.stdout
+    assert "agentcad docs porting" in result.stdout

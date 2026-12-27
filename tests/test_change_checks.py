@@ -563,9 +563,9 @@ def test_thin_advisory_probe_keeps_the_required_dimension_usable(tmp_path):
 
 
 def test_reversed_brep_probe_evidence_is_unavailable_not_passing(tmp_path):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.BRepTools import BRepTools
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.BRepTools import BRepTools
+    from nanocct.gp import gp_Pnt
 
     reversed_box = BRepPrimAPI_MakeBox(
         gp_Pnt(0, 0, 0), gp_Pnt(10, 10, 10)

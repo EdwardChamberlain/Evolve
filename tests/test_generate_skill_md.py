@@ -6,10 +6,7 @@ import sys
 
 import yaml
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parent.parent

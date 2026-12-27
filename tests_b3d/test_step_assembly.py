@@ -13,18 +13,18 @@ from agentcad.topo_ids import face_entries, edge_entries
 
 def _nested_step(path, *, coincident=False, tilted=False):
     """One reusable asymmetric bracket, twice under a rotated parent."""
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPCAFControl import STEPCAFControl_Writer
-    from OCP.STEPControl import STEPControl_AsIs
-    from OCP.TCollection import TCollection_ExtendedString
-    from OCP.TDataStd import TDataStd_Name
-    from OCP.TDocStd import TDocStd_Document
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.TopoDS import TopoDS_Compound
-    from OCP.XCAFDoc import XCAFDoc_DocumentTool
-    from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPCAFControl import STEPCAFControl_Writer
+    from nanocct.STEPControl import STEPControl_AsIs
+    from nanocct.TCollection import TCollection_ExtendedString
+    from nanocct.TDataStd import TDataStd_Name
+    from nanocct.TDocStd import TDocStd_Document
+    from nanocct.TopLoc import TopLoc_Location
+    from nanocct.TopoDS import TopoDS_Compound
+    from nanocct.XCAFDoc import XCAFDoc_DocumentTool
+    from nanocct.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
     document = TDocStd_Document(TCollection_ExtendedString("XCAF"))
     tool = XCAFDoc_DocumentTool.ShapeTool_s(document.Main())
@@ -133,7 +133,7 @@ def test_source_members_match_inspection_then_normalized_reload_and_edit(tmp_pat
     assert after[0].volume < before[0].volume
     # Independent occupied-space checks protect the other instance, including
     # differences that equal volume or bounding boxes alone would miss.
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
     from agentcad.topo_ids import _solid_volume
 
     removed = BRepAlgoAPI_Cut(before[1].wrapped, after[1].wrapped).Shape()
@@ -186,10 +186,10 @@ def test_real_import_geometry_and_numeric_selectors_agree(name):
 
 
 def test_multiple_free_roots_are_all_retained(tmp_path):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPControl import STEPControl_AsIs, STEPControl_Writer
+    from nanocct.gp import gp_Pnt
 
     path = tmp_path / "roots.step"
     with silence_native_stdout():
@@ -218,7 +218,7 @@ def test_missing_input_is_actionable(tmp_path):
 
 
 def test_flat_step_labels_are_not_claimed_as_supplier_hierarchy(tmp_path):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
 
     path = tmp_path / "flat.step"
     write_step_shape(BRepPrimAPI_MakeBox(1, 2, 3).Shape(), path)
@@ -229,7 +229,7 @@ def test_flat_step_labels_are_not_claimed_as_supplier_hierarchy(tmp_path):
 
 
 def test_source_units_are_preserved_while_geometry_uses_millimeters(tmp_path):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
     from agentcad.topo_ids import solid_entries
 
     path = tmp_path / "meters.step"
@@ -247,9 +247,9 @@ def test_source_units_are_preserved_while_geometry_uses_millimeters(tmp_path):
 
 @pytest.mark.parametrize("ambient_unit", ["MM", "M", "INCH"])
 def test_geometry_and_nested_placements_ignore_ambient_target_units(tmp_path, ambient_unit):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.Interface import Interface_Static
-    from OCP.STEPCAFControl import STEPCAFControl_Controller
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.Interface import Interface_Static
+    from nanocct.STEPCAFControl import STEPCAFControl_Controller
     from agentcad.topo_ids import solid_entries
 
     STEPCAFControl_Controller.Init_s()

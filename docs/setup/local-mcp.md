@@ -1,6 +1,6 @@
 # Local MCP: connect your agent to CAD
 
-Install Python 3.10–3.12 and an MCP client that can launch a local stdio server.
+Install Python 3.12 or newer and an MCP client that can launch a local stdio server.
 Use Python 3.12 for this example. No cloud account or credentials are needed.
 
 ```sh

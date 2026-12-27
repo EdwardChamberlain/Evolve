@@ -42,7 +42,7 @@ class TestRunDispatchesStep:
 
     def test_run_brep_file_dispatches_to_import(self, runner, isolated_dir):
         """BREP files dispatch too — anything in Tier 0."""
-        from OCP.BRepTools import BRepTools
+        from nanocct.BRepTools import BRepTools
         plate = Box(20, 20, 5)
         brep_path = isolated_dir / "thing.brep"
         BRepTools.Write_s(plate.wrapped, str(brep_path))

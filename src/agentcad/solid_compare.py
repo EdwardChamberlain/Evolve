@@ -7,27 +7,27 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
-from io import BytesIO
 from pathlib import Path
 
-from OCP.BOPAlgo import BOPAlgo_CellsBuilder
-from OCP.BRep import BRep_Builder
-from OCP.BRepCheck import BRepCheck_Analyzer
-from OCP.BRepGProp import BRepGProp
-from OCP.BRepBuilderAPI import (
+from nanocct.BOPAlgo import BOPAlgo_CellsBuilder
+from nanocct.BRep import BRep_Builder
+from nanocct.BRepCheck import BRepCheck_Analyzer
+from nanocct.BRepGProp import BRepGProp
+from nanocct.BRepBuilderAPI import (
     BRepBuilderAPI_Copy,
     BRepBuilderAPI_MakeFace,
     BRepBuilderAPI_MakePolygon,
 )
-from OCP.BRepBndLib import BRepBndLib
-from OCP.Bnd import Bnd_Box
-from OCP.GProp import GProp_GProps
-from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopLoc import TopLoc_Location
-from OCP.TopTools import TopTools_ListOfShape
-from OCP.TopoDS import TopoDS, TopoDS_Compound
-from OCP.gp import gp_Pnt
+from nanocct.BRepBndLib import BRepBndLib
+from nanocct.Bnd import Bnd_Box
+from nanocct.GProp import GProp_GProps
+from nanocct.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
+from nanocct.TopExp import TopExp_Explorer
+from nanocct.TopLoc import TopLoc_Location
+from agentcad.kernel import TopTools_ListOfShape, box_limits
+import nanocct.TopoDS as TopoDS
+from nanocct.TopoDS import TopoDS_Compound
+from nanocct.gp import gp_Pnt
 
 
 _DEFAULT_TOLERANCE_MM = 1e-7
@@ -156,11 +156,10 @@ def _deep_copy_shape(shape):
 
 
 def _dump_kernel_messages(operation, method_name):
-    output = BytesIO()
-    getattr(operation, method_name)(output)
+    output = getattr(operation, method_name)()
     messages = [
         line.strip()
-        for line in output.getvalue().decode("utf-8", errors="replace").splitlines()
+        for line in output.splitlines()
         if line.strip()
     ]
     counts = {}
@@ -428,7 +427,7 @@ def _approximate_worker_argv(
 
 
 def _write_brep(shape, path):
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRepTools import BRepTools
     from agentcad.native_io import silence_native_stdout
 
     with silence_native_stdout():
@@ -544,7 +543,7 @@ def _shape_bounds(*shapes):
         BRepBndLib.Add_s(shape, bounds)
     if bounds.IsVoid():
         raise ValueError("The comparison inputs have no finite bounding box.")
-    values = bounds.Get()
+    values = box_limits(bounds)
     if not all(math.isfinite(value) for value in values):
         raise ValueError("The comparison inputs have a non-finite bounding box.")
     return values
@@ -576,15 +575,15 @@ def _voxel_grid(reference_shape, candidate_shape, resolution_mm=None):
 def _shape_polydata(shape, linear_deflection_mm):
     """Tessellate one solid into a VTK surface for bulk point classification."""
     import vtk
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepMesh import BRepMesh_IncrementalMesh
 
     BRepMesh_IncrementalMesh(shape, linear_deflection_mm)
     points = vtk.vtkPoints()
     triangles = vtk.vtkCellArray()
     explorer = TopExp_Explorer(shape, TopAbs_FACE)
     while explorer.More():
-        face = TopoDS.Face_s(explorer.Current())
+        face = TopoDS.Face(explorer.Current())
         location = TopLoc_Location()
         triangulation = BRep_Tool.Triangulation_s(face, location)
         if triangulation is not None:

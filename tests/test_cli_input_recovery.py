@@ -178,7 +178,7 @@ for args in (
     result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0, result.output
 loaded = {name.split('.')[0] for name in sys.modules}
-assert not loaded.intersection({'OCP', 'build123d'}), loaded
+assert not loaded.intersection({'nanocct', 'build123d'}), loaded
 """
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
     result = subprocess.run(

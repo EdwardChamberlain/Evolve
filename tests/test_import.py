@@ -41,15 +41,16 @@ def _box_step(directory: Path, name: str = "box.step") -> Path:
 
 def _invalid_brep(directory: Path, name: str = "invalid.brep") -> Path:
     """Write a solid containing an open one-face shell: parseable but invalid."""
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.BRepTools import BRepTools
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS, TopoDS_Shell, TopoDS_Solid
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.BRepTools import BRepTools
+    from nanocct.TopAbs import TopAbs_FACE
+    from nanocct.TopExp import TopExp_Explorer
+    import nanocct.TopoDS as TopoDS
+    from nanocct.TopoDS import TopoDS_Shell, TopoDS_Solid
 
     box = BRepPrimAPI_MakeBox(10, 10, 10).Shape()
-    face = TopoDS.Face_s(TopExp_Explorer(box, TopAbs_FACE).Current())
+    face = TopoDS.Face(TopExp_Explorer(box, TopAbs_FACE).Current())
     builder = BRep_Builder()
     shell = TopoDS_Shell()
     builder.MakeShell(shell)
@@ -560,7 +561,7 @@ class TestImportBrep:
     def test_brep_import_works(self, runner, isolated_dir):
         """BREP uses OCCT's BRepTools.Read directly — different code path than
         cadquery's STEP importer. Make sure it round-trips."""
-        from OCP.BRepTools import BRepTools
+        from nanocct.BRepTools import BRepTools
         # Make a real shape, write it as BREP, then import it.
         plate = Box(20, 20, 5)
         topo_shape = plate.wrapped

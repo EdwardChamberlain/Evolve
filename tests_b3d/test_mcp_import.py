@@ -23,8 +23,8 @@ def _source(root, kind="nested"):
     if kind == "cadgenbench":
         return Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
     if kind == "brep":
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-        from OCP.BRepTools import BRepTools
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+        from nanocct.BRepTools import BRepTools
 
         path = root / "supplier body.brep"
         assert BRepTools.Write_s(BRepPrimAPI_MakeBox(10, 20, 5).Shape(), str(path))

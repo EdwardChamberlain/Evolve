@@ -16,10 +16,7 @@ from urllib.parse import quote, urlencode, urlparse
 from urllib.request import Request, urlopen
 import zipfile
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 API = "https://api.github.com/repos/jdilla1277/agentcad"
 PYPI = "https://pypi.org/pypi/agentcad"

@@ -614,7 +614,7 @@ def _uncalled_part_topology_methods(source):
 
 
 def _same_topo_shape(left, right) -> bool:
-    """True when two raw OCP shapes are the same TopoDS entity."""
+    """True when two raw shapes are the same TopoDS entity."""
     if left is right:
         return True
     try:
@@ -718,7 +718,7 @@ def _transform_method_suggestion(msg, source):
             "`moved = shape.translate((x, y, z))`."
         )
     match = re.search(
-        r"\b(\w+)\.translate\(\) takes 2 positional arguments but \d+ were given",
+        r"\b(\w+)\.translate\(\) takes (?:from )?2 (?:to 3 )?positional arguments but \d+ were given",
         msg,
     )
     if match and _is_cad_class(match.group(1), source):
@@ -855,6 +855,11 @@ def _execution_error_guidance(msg, source):
     undefined_guidance = _undefined_name_guidance(msg)
     if undefined_guidance is not None:
         return undefined_guidance
+
+    if re.search(r"No module named 'OCP(\.|')", msg):
+        from agentcad.validate import OCP_GUIDANCE
+
+        return dict(OCP_GUIDANCE)
 
     suggestion = _coordinate_error_suggestion(msg)
     if "'Part' object has no attribute 'BoundingBox'" in msg:
@@ -1363,8 +1368,8 @@ def _sketch_next_actions(script, regions_meta):
     )
     return inspect[:1] + [
         f"{command} — after adding "
-        "show_object(extrude([<selector>, <selector>], amount=H)) with the "
-        "selector of each region you picked (items[].selector, e.g. "
+        "show_object(extrude(merge_regions(<selector>, <selector>), amount=H)) "
+        "with the selector of each region you picked (items[].selector, e.g. "
         "regions.where(...) or regions.at((x, y))). regions[i] also works, "
         "but indexes shift when the sketch changes",
     ]

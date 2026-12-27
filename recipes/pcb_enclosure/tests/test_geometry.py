@@ -8,13 +8,13 @@ from runpy import run_path
 import shutil
 
 import pytest
-from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-from OCP.BRepGProp import BRepGProp
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-from OCP.GProp import GProp_GProps
-from OCP.TopAbs import TopAbs_SOLID
-from OCP.TopExp import TopExp_Explorer
-from OCP.gp import gp_Pnt
+from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common
+from nanocct.BRepGProp import BRepGProp
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+from nanocct.GProp import GProp_GProps
+from nanocct.TopAbs import TopAbs_SOLID
+from nanocct.TopExp import TopExp_Explorer
+from nanocct.gp import gp_Pnt
 
 from agentcad.runners import build123d as b3d_runner
 

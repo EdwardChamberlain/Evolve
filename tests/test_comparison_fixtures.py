@@ -9,11 +9,11 @@ import sys
 
 import pytest
 from PIL import ImageStat
-from OCP.BRepCheck import BRepCheck_Analyzer
-from OCP.BRepGProp import BRepGProp
-from OCP.GProp import GProp_GProps
-from OCP.TopAbs import TopAbs_SOLID
-from OCP.TopExp import TopExp_Explorer
+from nanocct.BRepCheck import BRepCheck_Analyzer
+from nanocct.BRepGProp import BRepGProp
+from nanocct.GProp import GProp_GProps
+from nanocct.TopAbs import TopAbs_SOLID
+from nanocct.TopExp import TopExp_Explorer
 
 from agentcad.metrics import compute_metrics
 from agentcad.solid_compare import (

@@ -40,7 +40,7 @@ def _emit_unsupported(subcommand: str) -> None:
             "The agentcad daemon requires POSIX primitives (os.fork, AF_UNIX, "
             "os.getuid) and is disabled on this platform. Commands still run "
             "directly — behavior is correct, but each invocation pays the "
-            "full OCP import cost instead of routing through a warm worker. "
+            "full OpenCascade import cost instead of routing through a warm worker. "
             "Native Windows daemon support is not implemented yet."
         ),
     }))

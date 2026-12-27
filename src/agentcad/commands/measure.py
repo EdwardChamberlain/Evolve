@@ -564,11 +564,11 @@ def _cylindrical_features(topo_shape, *, precision: float = 0.1) -> list[dict]:
     offset from the origin. Slice 1 deliberately reports neutral cylinders
     instead of claiming hole vs boss.
     """
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Cylinder
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.GeomAbs import GeomAbs_Cylinder
+    from nanocct.TopAbs import TopAbs_FACE
+    from nanocct.TopExp import TopExp_Explorer
+    import nanocct.TopoDS as TopoDS
 
     unique: dict[
         tuple[float, tuple[float, float, float], tuple[float, float, float]],
@@ -577,7 +577,7 @@ def _cylindrical_features(topo_shape, *, precision: float = 0.1) -> list[dict]:
 
     explorer = TopExp_Explorer(topo_shape, TopAbs_FACE)
     while explorer.More():
-        face = TopoDS.Face_s(explorer.Current())
+        face = TopoDS.Face(explorer.Current())
         try:
             adaptor = BRepAdaptor_Surface(face)
             if adaptor.GetType() == GeomAbs_Cylinder:

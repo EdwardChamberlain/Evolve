@@ -11,17 +11,18 @@ from typing import Any
 
 def _shape_bbox(shape) -> dict[str, list[float]]:
     """Return exact OCCT bounding box as {'x': [min, max], 'y': [...], 'z': [...]}."""
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
+    from agentcad.kernel import add_exact_bounds, box_limits
+    from nanocct.BRepBndLib import BRepBndLib
 
     box = Bnd_Box()
     try:
-        BRepBndLib.AddOptimal_s(shape, box, True, False)
+        add_exact_bounds(shape, box)
     except Exception:
         BRepBndLib.Add_s(shape, box)
     if box.IsVoid():
         raise ValueError("Shape has an empty bounding box and cannot be sectioned.")
-    xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
+    xmin, ymin, zmin, xmax, ymax, zmax = box_limits(box)
     return {
         "x": [round(float(xmin), 6), round(float(xmax), 6)],
         "y": [round(float(ymin), 6), round(float(ymax), 6)],
@@ -30,8 +31,8 @@ def _shape_bbox(shape) -> dict[str, list[float]]:
 
 
 def _solid_volume(shape) -> float:
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
 
     props = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, props)
@@ -39,8 +40,8 @@ def _solid_volume(shape) -> float:
 
 
 def _surface_area(shape) -> float:
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
 
     props = GProp_GProps()
     BRepGProp.SurfaceProperties_s(shape, props)
@@ -54,8 +55,8 @@ def _make_half_space_box(bbox: dict[str, list[float]], axis: str, offset_mm: flo
       flip=False -> keeps coord <= offset_mm (removes coord > offset_mm)
       flip=True  -> keeps coord >= offset_mm (removes coord < offset_mm)
     """
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.gp import gp_Pnt
 
     span_x = bbox["x"][1] - bbox["x"][0]
     span_y = bbox["y"][1] - bbox["y"][0]
@@ -84,8 +85,8 @@ def _make_half_space_box(bbox: dict[str, list[float]], axis: str, offset_mm: flo
 
 def _make_section_plane_face(bbox: dict[str, list[float]], axis: str, offset_mm: float):
     """Build a large planar TopoDS_Face lying on coord == offset_mm."""
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.gp import gp_Ax3, gp_Dir, gp_Pln, gp_Pnt
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.gp import gp_Ax3, gp_Dir, gp_Pln, gp_Pnt
 
     cx = (bbox["x"][0] + bbox["x"][1]) / 2.0
     cy = (bbox["y"][0] + bbox["y"][1]) / 2.0
@@ -107,8 +108,8 @@ def _make_section_plane_face(bbox: dict[str, list[float]], axis: str, offset_mm:
 
 
 def _count_faces(shape) -> int:
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_FACE
+    from nanocct.TopExp import TopExp_Explorer
 
     count = 0
     exp = TopExp_Explorer(shape, TopAbs_FACE)
@@ -119,8 +120,8 @@ def _count_faces(shape) -> int:
 
 
 def _count_wires(shape) -> int:
-    from OCP.TopAbs import TopAbs_WIRE
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_WIRE
+    from nanocct.TopExp import TopExp_Explorer
 
     count = 0
     exp = TopExp_Explorer(shape, TopAbs_WIRE)
@@ -131,7 +132,7 @@ def _count_wires(shape) -> int:
 
 
 def _cut_single_shape(shape, half_box):
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
 
     cutter = BRepAlgoAPI_Cut(shape, half_box)
     cutter.Build()
@@ -146,7 +147,7 @@ def _cut_single_shape(shape, half_box):
 
 def _extract_section_cap_faces(shape, bbox: dict[str, list[float]], axis: str, offset_mm: float):
     """Compute the exact 2D planar cross-section faces where the plane cuts solid material."""
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common
 
     plane_face = _make_section_plane_face(bbox, axis, offset_mm)
     common = BRepAlgoAPI_Common(shape, plane_face)
@@ -265,25 +266,25 @@ def cut_shape_by_section(
 
 
 def _extract_solids(shape) -> list:
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
+    from nanocct.TopAbs import TopAbs_SOLID
+    from nanocct.TopExp import TopExp_Explorer
+    import nanocct.TopoDS as TopoDS
 
     solids = []
     exp = TopExp_Explorer(shape, TopAbs_SOLID)
     while exp.More():
-        solids.append(TopoDS.Solid_s(exp.Current()))
+        solids.append(TopoDS.Solid(exp.Current()))
         exp.Next()
     return solids
 
 
 def _solid_shells_info(solid) -> dict[str, Any]:
     """Inspect a solid's outer shell and any sealed internal void shells."""
-    from OCP.BRepClass3d import BRepClass3d
-    from OCP.ShapeAnalysis import ShapeAnalysis_Shell
-    from OCP.TopAbs import TopAbs_SHELL
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRepClass3d import BRepClass3d
+    from nanocct.ShapeAnalysis import ShapeAnalysis_Shell
+    from nanocct.TopAbs import TopAbs_SHELL
+    from nanocct.TopExp import TopExp_Explorer
+    import nanocct.TopoDS as TopoDS
 
     outer = None
     try:
@@ -294,7 +295,7 @@ def _solid_shells_info(solid) -> dict[str, Any]:
     shells = []
     exp = TopExp_Explorer(solid, TopAbs_SHELL)
     while exp.More():
-        shells.append(TopoDS.Shell_s(exp.Current()))
+        shells.append(TopoDS.Shell(exp.Current()))
         exp.Next()
 
     inner_shells = []
@@ -339,9 +340,9 @@ def _solid_shells_info(solid) -> dict[str, Any]:
 
 
 def _point_in_any_solid(solids: list, x: float, y: float, z: float, tol: float = 1e-6) -> bool:
-    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
-    from OCP.gp import gp_Pnt
-    from OCP.TopAbs import TopAbs_IN
+    from nanocct.BRepClass3d import BRepClass3d_SolidClassifier
+    from nanocct.gp import gp_Pnt
+    from nanocct.TopAbs import TopAbs_IN
 
     pt = gp_Pnt(x, y, z)
     for solid in solids:
@@ -364,8 +365,8 @@ def _probe_ray_intervals(
     Returns solid_intervals and air_intervals in coordinate values along the ray
     (assuming origin + w * direction gives the point at parameter w).
     """
-    from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
-    from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+    from nanocct.IntCurvesFace import IntCurvesFace_ShapeIntersector
+    from nanocct.gp import gp_Dir, gp_Lin, gp_Pnt
 
     ox, oy, oz = origin
     dx, dy, dz = direction

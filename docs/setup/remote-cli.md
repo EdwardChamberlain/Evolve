@@ -2,7 +2,7 @@
 
 Complete [cloud access](cloud-access.md): use production API origin
 `https://api.agentcad.dev` and privately load your personal `AGENTCAD_API_KEY`.
-Install Python 3.10–3.12 first. Even
+Install Python 3.12 or newer first. Even
 though CAD executes remotely, this package also installs local CAD dependencies.
 
 ```sh

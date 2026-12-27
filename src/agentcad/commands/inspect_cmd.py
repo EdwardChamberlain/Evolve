@@ -706,7 +706,7 @@ def inspect_cmd(
             validation_profile=validation_profile,
         )
         # Fork off the warm process as the daemon — only the Tier 0 path
-        # paid the OCP cost worth keeping around. Idempotent on its own.
+        # paid the OpenCascade cost worth keeping around. Idempotent on its own.
         maybe_spawn_daemon_for_next_run(no_daemon=no_daemon)
         return
 
@@ -992,7 +992,7 @@ def _inspect_tier0_impl(
                 payload["edges"] = topo_ids.edge_entries(
                     topo_shape, limit=id_limit
                 )
-                from OCP.TopAbs import TopAbs_VERTEX
+                from nanocct.TopAbs import TopAbs_VERTEX
                 counts["vertices"] = topo_ids._indexed_map(topo_shape, TopAbs_VERTEX).Extent()
                 payload["vertices"] = topo_ids.vertex_entries(topo_shape, limit=id_limit)
                 truncations.extend(_list_truncations(
@@ -1122,7 +1122,7 @@ def _inspect_tier0_impl(
         # via --ids or per-cluster via --summary) because the same caveat
         # always applies.
         notes.append(
-            "Feature IDs are 1-indexed and stable within this shape (OCP "
+            "Feature IDs are 1-indexed and stable within this shape (OpenCascade "
             "topology-traversal order) but not across edits — even a small "
             "boolean or fillet can renumber faces and edges. Re-run "
             "`inspect --ids` (or `--summary`) after each edit to get current IDs."
@@ -1367,14 +1367,18 @@ def _topology_report(
         return payload
 
     with tracker.observe("topology_extraction"):
-        from OCP.ShapeAnalysis import ShapeAnalysis_Shell
-        from OCP.TopAbs import (
-            TopAbs_EDGE, TopAbs_FACE, TopAbs_FORWARD, TopAbs_REVERSED,
-            TopAbs_SHELL, TopAbs_SOLID,
+        from nanocct.ShapeAnalysis import ShapeAnalysis_Shell
+        from nanocct.TopAbs import (
+            TopAbs_EDGE,
+            TopAbs_FACE,
+            TopAbs_FORWARD,
+            TopAbs_REVERSED,
+            TopAbs_SHELL,
+            TopAbs_SOLID,
         )
-        from OCP.TopExp import TopExp, TopExp_Explorer
-        from OCP.TopoDS import TopoDS
-        from OCP.TopTools import (
+        from nanocct.TopExp import TopExp, TopExp_Explorer
+        import nanocct.TopoDS as TopoDS
+        from agentcad.kernel import (
             TopTools_IndexedDataMapOfShapeListOfShape,
             TopTools_IndexedMapOfShape,
         )
@@ -1389,7 +1393,7 @@ def _topology_report(
             shells = []
             exp = TopExp_Explorer(shape, TopAbs_SHELL)
             while exp.More():
-                shell = TopoDS.Shell_s(exp.Current())
+                shell = TopoDS.Shell(exp.Current())
                 sa = ShapeAnalysis_Shell()
                 sa.LoadShells(shell)
                 sa.CheckOrientedShells(shell, True)

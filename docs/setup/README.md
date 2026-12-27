@@ -7,9 +7,9 @@ client. No repository checkout is needed.
 
 | Mode | Runs CAD on | Install on your computer | First-use guide |
 | --- | --- | --- | --- |
-| Local CLI | Your computer | Python 3.10–3.12 and `agentcad` | [Local CLI](local-cli.md) |
-| Local MCP | Your computer | Python 3.10–3.12 and `agentcad[mcp]` | [Local MCP](local-mcp.md) |
-| Remote CLI | AgentCAD Cloud | Python 3.10–3.12 and `agentcad[cloud]` | [Remote CLI](remote-cli.md) |
+| Local CLI | Your computer | Python 3.12 or newer and `agentcad` | [Local CLI](local-cli.md) |
+| Local MCP | Your computer | Python 3.12 or newer and `agentcad[mcp]` | [Local MCP](local-mcp.md) |
+| Remote CLI | AgentCAD Cloud | Python 3.12 or newer and `agentcad[cloud]` | [Remote CLI](remote-cli.md) |
 | Remote MCP | AgentCAD Cloud | An MCP client supporting Streamable HTTP and bearer headers | [Remote MCP](remote-mcp.md) |
 | REST API | AgentCAD Cloud | An HTTPS client | [API](api.md) |
 

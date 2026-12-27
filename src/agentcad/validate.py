@@ -83,12 +83,7 @@ def validate_script(source, output_calls=None, *, check_imports=True):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if not _can_import(alias.name):
-                    errors.append({
-                        "check": "import_error",
-                        "severity": "error",
-                        "message": f"Import error: module '{alias.name}' not found",
-                        **step_export_guidance(f"module '{alias.name}'"),
-                    })
+                    errors.append(_missing_module_error(alias.name))
         elif isinstance(node, ast.ImportFrom):
             if not node.module:
                 continue
@@ -563,6 +558,27 @@ def _can_import(module_name):
         return False
 
 
+# Scripts written for older build123d releases reach the kernel through OCP.
+OCP_GUIDANCE = {
+    "suggestion": (
+        "OpenCascade is now reached through `nanocct`: change "
+        "`from OCP.X import ...` to `from nanocct.X import ...`. "
+        "A few names differ; see the porting guide."
+    ),
+    "more_at": "agentcad docs porting",
+}
+
+
+def _missing_module_error(module_name):
+    is_ocp = module_name.split(".")[0] == "OCP"
+    return {
+        "check": "import_error",
+        "severity": "error",
+        "message": f"Import error: module '{module_name}' not found",
+        **(OCP_GUIDANCE if is_ocp else step_export_guidance(f"module '{module_name}'")),
+    }
+
+
 def _from_import_error(module_name, name, module_exists):
     """Return targeted guidance for an invalid ``from ... import ...``."""
     if module_exists:
@@ -632,12 +648,7 @@ def _from_import_error(module_name, name, module_exists):
         }
 
     if not module_exists:
-        return {
-            "check": "import_error",
-            "severity": "error",
-            "message": f"Import error: module '{module_name}' not found",
-            **step_export_guidance(f"module '{module_name}'"),
-        }
+        return _missing_module_error(module_name)
 
     return {
         "check": "import_error",

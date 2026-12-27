@@ -70,8 +70,8 @@ def test_source_frame_does_not_align_identical_translated_solids():
 
 
 def _compound(*shapes):
-    from OCP.BRep import BRep_Builder
-    from OCP.TopoDS import TopoDS_Compound
+    from nanocct.BRep import BRep_Builder
+    from nanocct.TopoDS import TopoDS_Compound
 
     compound = TopoDS_Compound()
     builder = BRep_Builder()
@@ -207,8 +207,8 @@ def test_kernel_warnings_are_exposed_on_success(monkeypatch):
 
 def test_repeated_kernel_messages_are_counted_once():
     class SyntheticOperation:
-        def DumpWarnings(self, output):
-            output.write(b"orientation warning\norientation warning\n")
+        def DumpWarnings(self):
+            return "orientation warning\norientation warning\n"
 
     warnings = solid_compare_module._dump_kernel_messages(
         SyntheticOperation(),

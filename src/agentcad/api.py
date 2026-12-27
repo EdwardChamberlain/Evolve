@@ -147,7 +147,7 @@ def _record_loaded_file(path) -> None:
 
 
 def assemble(*shapes):
-    """Return a build123d ``Compound`` from build123d or raw OCP shapes.
+    """Return a build123d ``Compound`` from build123d or raw OpenCascade shapes.
 
     Raw shapes are wrapped by topology type. ``Compound(raw_solid)`` is not
     the right idiom: it yields a wrapper with zero volume whose iteration

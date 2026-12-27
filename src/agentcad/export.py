@@ -2,23 +2,23 @@
 
 import math
 
-from OCP.BRep import BRep_Tool
-from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
-from OCP.BRepMesh import BRepMesh_IncrementalMesh
-from OCP.Message import Message_ProgressRange
-from OCP.RWGltf import RWGltf_CafWriter
-from OCP.TColStd import TColStd_IndexedDataMapOfStringString
-from OCP.TCollection import TCollection_AsciiString, TCollection_ExtendedString
-from OCP.TDataStd import TDataStd_Name
-from OCP.TDocStd import TDocStd_Document
-from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
-from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID, TopAbs_REVERSED
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopLoc import TopLoc_Location
-from OCP.TopoDS import TopoDS
-from OCP.gp import gp_Trsf
-from OCP.XCAFApp import XCAFApp_Application
-from OCP.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
+from nanocct.BRep import BRep_Tool
+from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
+from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+from nanocct.Message import Message_ProgressRange
+from nanocct.RWGltf import RWGltf_CafWriter
+from agentcad.kernel import TColStd_IndexedDataMapOfStringString
+from nanocct.TCollection import TCollection_AsciiString, TCollection_ExtendedString
+from nanocct.TDataStd import TDataStd_Name
+from nanocct.TDocStd import TDocStd_Document
+from nanocct.Quantity import Quantity_Color, Quantity_TOC_RGB
+from nanocct.TopAbs import TopAbs_FACE, TopAbs_SOLID, TopAbs_REVERSED
+from nanocct.TopExp import TopExp_Explorer
+from nanocct.TopLoc import TopLoc_Location
+import nanocct.TopoDS as TopoDS
+from nanocct.gp import gp_Trsf
+from nanocct.XCAFApp import XCAFApp_Application
+from nanocct.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
 
 
 _GLB_PALETTE = [
@@ -96,13 +96,13 @@ def _set_label_name(label, name):
 
 
 def export_glb(shape, output_path, linear_deflection=0.1, parts=None):
-    """Export an OCP TopoDS_Shape to binary glTF (.glb).
+    """Export a nanocct TopoDS_Shape to binary glTF (.glb).
 
     When `parts` is provided, each part's `topo_shape`, id/name, and requested
     color drive the GLB nodes/materials. Otherwise compounds are decomposed into
     individual solids and assigned fallback palette colors.
     """
-    # Rotate Z-up (OCP) → Y-up (glTF standard).
+    # Rotate Z-up (OpenCascade) → Y-up (glTF standard).
     shape = _transform_y_up(shape)
 
     BRepMesh_IncrementalMesh(shape, linear_deflection)
@@ -139,7 +139,7 @@ def export_glb(shape, output_path, linear_deflection=0.1, parts=None):
         solids = []
         explorer = TopExp_Explorer(shape, TopAbs_SOLID)
         while explorer.More():
-            solids.append(TopoDS.Solid_s(explorer.Current()))
+            solids.append(TopoDS.Solid(explorer.Current()))
             explorer.Next()
 
         if not solids:
@@ -176,8 +176,8 @@ def _cross_normalize(ax, ay, az, bx, by, bz):
 
 
 def export_stl(shape, output_path, linear_deflection=0.1):
-    """Export an OCP TopoDS_Shape to STL via OCCT's writer."""
-    from OCP.StlAPI import StlAPI_Writer
+    """Export a nanocct TopoDS_Shape to STL via OCCT's writer."""
+    from nanocct.StlAPI import StlAPI_Writer
 
     BRepMesh_IncrementalMesh(shape, linear_deflection)
     writer = StlAPI_Writer()
@@ -186,7 +186,7 @@ def export_stl(shape, output_path, linear_deflection=0.1):
 
 
 def export_obj(shape, output_path, linear_deflection=0.1):
-    """Export an OCP TopoDS_Shape to Wavefront OBJ.
+    """Export a nanocct TopoDS_Shape to Wavefront OBJ.
 
     Tessellates the shape, then walks faces to extract triangles.
     Computes per-face normals from triangle vertices.
@@ -200,7 +200,7 @@ def export_obj(shape, output_path, linear_deflection=0.1):
 
     explorer = TopExp_Explorer(shape, TopAbs_FACE)
     while explorer.More():
-        face = TopoDS.Face_s(explorer.Current())
+        face = TopoDS.Face(explorer.Current())
         location = TopLoc_Location()
         triangulation = BRep_Tool.Triangulation_s(face, location)
         if triangulation is None:

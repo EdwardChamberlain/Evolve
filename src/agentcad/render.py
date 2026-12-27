@@ -3,18 +3,18 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from OCP.AIS import AIS_InteractiveContext, AIS_Shape
-from OCP.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow
-from OCP.Graphic3d import (
+from nanocct.AIS import AIS_InteractiveContext, AIS_Shape
+from nanocct.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow
+from nanocct.Graphic3d import (
     Graphic3d_MaterialAspect,
     Graphic3d_NameOfMaterial_Plastered,
     Graphic3d_NameOfMaterial_Silver,
 )
-from OCP.Image import Image_AlienPixMap
-from OCP.OpenGl import OpenGl_GraphicDriver
-from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
-from OCP.TCollection import TCollection_AsciiString
-from OCP.V3d import (
+from nanocct.Image import Image_AlienPixMap
+from nanocct.OpenGl import OpenGl_GraphicDriver
+from nanocct.Quantity import Quantity_Color, Quantity_TOC_RGB
+from nanocct.TCollection import TCollection_AsciiString
+from nanocct.V3d import (
     V3d_AmbientLight,
     V3d_DirectionalLight,
     V3d_TypeOfOrientation_Zup_AxoRight,
@@ -26,8 +26,9 @@ from OCP.V3d import (
     V3d_TypeOfOrientation_Zup_Top,
     V3d_Viewer,
 )
-from OCP.gp import gp_Dir
+from nanocct.gp import gp_Dir
 
+from agentcad.kernel import add_exact_bounds, box_limits
 from agentcad.export import _GLB_PALETTE, _parse_color
 from agentcad.view_spec import ALL_VIEWS, NAMED_VIEWS, parse_view_spec
 
@@ -59,13 +60,13 @@ def _linux_render_unavailable_error(exc):
 def _create_render_window(display_connection, width, height):
     """Create the platform window backing an otherwise offscreen render.
 
-    The OCP wheels use GLX on Linux.  GLX requires a real X11
+    The OpenCascade wheels use GLX on Linux.  GLX requires a real X11
     drawable even when the final image is read from a framebuffer, so a
     size-only ``Aspect_NeutralWindow`` leaves OCCT querying window handle 0.
     Keep the X11 window virtual so it is never mapped on the user's desktop.
     """
     if sys.platform.startswith("linux"):
-        from OCP.Xw import Xw_Window
+        from nanocct.Xw import Xw_Window
 
         window = Xw_Window(
             display_connection,
@@ -182,7 +183,7 @@ def _setup_render(
         context.Display(ais_shape, 1, -1, True)
 
     if section_cap_shape is not None:
-        from OCP.Aspect import Aspect_POM_Fill
+        from nanocct.Aspect import Aspect_POM_Fill
 
         cap = AIS_Shape(section_cap_shape)
         cap.SetMaterial(Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial_Plastered))
@@ -193,8 +194,8 @@ def _setup_render(
         context.UpdateCurrentViewer()
 
     if highlight_shape is not None:
-        from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
-        from OCP.TopAbs import TopAbs_EDGE
+        from nanocct.Graphic3d import Graphic3d_ZLayerId_Topmost
+        from nanocct.TopAbs import TopAbs_EDGE
 
         overlay = AIS_Shape(highlight_shape)
         overlay.SetColor(Quantity_Color(1.0, 0.45, 0.02, Quantity_TOC_RGB))
@@ -205,10 +206,10 @@ def _setup_render(
         context.UpdateCurrentViewer()
 
     if validation_markers:
-        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakeSphere
-        from OCP.gp import gp_Pnt
-        from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
+        from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakeSphere
+        from nanocct.gp import gp_Pnt
+        from nanocct.Graphic3d import Graphic3d_ZLayerId_Topmost
         from agentcad.validation import deflection_for_shape
         radius = max(deflection_for_shape(shape) * 3, 0.05)
         for marker in validation_markers:
@@ -510,12 +511,11 @@ def render_geometry_sheet(shape, output_path, *, annotations, dimensions, title,
 
 
 def _projected_shape_extent(shape, view_spec):
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
 
     bbox = Bnd_Box()
-    BRepBndLib.AddOptimal_s(shape, bbox)
-    xmin, ymin, zmin, xmax, ymax, zmax = bbox.Get()
+    add_exact_bounds(shape, bbox)
+    xmin, ymin, zmin, xmax, ymax, zmax = box_limits(bbox)
     dimensions = (xmax - xmin, ymax - ymin, zmax - zmin)
 
     if view_spec in {"top", "bottom"}:

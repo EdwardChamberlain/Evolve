@@ -3,9 +3,9 @@
 from pathlib import Path
 
 import pytest
-from OCP.BRepCheck import BRepCheck_Analyzer
-from OCP.BRepGProp import BRepGProp
-from OCP.GProp import GProp_GProps
+from nanocct.BRepCheck import BRepCheck_Analyzer
+from nanocct.BRepGProp import BRepGProp
+from nanocct.GProp import GProp_GProps
 
 from agentcad.helpers import rotate, safe_intersection
 from agentcad.step_io import load_cad_shape

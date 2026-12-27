@@ -1,15 +1,20 @@
 """Geometric metrics computed from a TopoDS_Shape."""
 
-from OCP.Bnd import Bnd_Box
-from OCP.BRepBndLib import BRepBndLib
-from OCP.BRepCheck import BRepCheck_Analyzer
-from OCP.BRepTools import BRepTools
-from OCP.BRepGProp import BRepGProp
-from OCP.GProp import GProp_GProps
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID, TopAbs_WIRE
-from OCP.TopExp import TopExp_Explorer as TopExp_Exp
-from OCP.TopExp import TopExp
-from OCP.TopTools import TopTools_IndexedMapOfShape
+from nanocct.Bnd import Bnd_Box
+from nanocct.BRepCheck import BRepCheck_Analyzer
+from nanocct.BRepTools import BRepTools
+from nanocct.BRepGProp import BRepGProp
+from nanocct.GProp import GProp_GProps
+from nanocct.TopAbs import (
+    TopAbs_EDGE,
+    TopAbs_FACE,
+    TopAbs_SHELL,
+    TopAbs_SOLID,
+    TopAbs_WIRE,
+)
+from nanocct.TopExp import TopExp_Explorer as TopExp_Exp
+from nanocct.TopExp import TopExp
+from agentcad.kernel import TopTools_IndexedMapOfShape, add_exact_bounds, box_limits
 
 
 def extract_validity_errors(analyzer, topo_shape):
@@ -50,21 +55,21 @@ def compute_metrics(topo_shape, *, check_validity=True):
     """
     # Bounding box.
     #
-    # Use AddOptimal_s, not Add_s. Add_s derives each face/edge bound from the
+    # Use add_exact_bounds, not Add_s. Add_s derives each face/edge bound from the
     # *poles* (control points) of its B-spline/NURBS geometry, which for
     # rational curves and swept/lofted surfaces lie well outside the actual
     # trimmed geometry. STEP exporters routinely emit circles, cylinders, and
     # blade surfaces as NURBS, so Add_s can inflate `dimensions` far past the
     # real envelope (CADGenBench 203 impeller: 586.7 reported vs 360 real).
-    # AddOptimal_s computes a tight box from the trimmed geometry and matches
-    # build123d's `bounding_box()` (which is what produced the correct 360
-    # envelope in that benchmark). Clean_s first to drop any cached
+    # add_exact_bounds computes a tight box from the trimmed geometry. It matches
+    # build123d's `bounding_box()`, except on swept bends, where that method is
+    # loose with OpenCascade 8. Clean_s first to drop any cached
     # triangulation that AddOptimal would otherwise prefer over the exact
     # geometry — same sequence build123d uses.
     BRepTools.Clean_s(topo_shape)
     bbox = Bnd_Box()
-    BRepBndLib.AddOptimal_s(topo_shape, bbox)
-    xmin, ymin, zmin, xmax, ymax, zmax = bbox.Get()
+    add_exact_bounds(topo_shape, bbox)
+    xmin, ymin, zmin, xmax, ymax, zmax = box_limits(bbox)
 
     bb = {
         "x": [round(xmin, 4), round(xmax, 4)],

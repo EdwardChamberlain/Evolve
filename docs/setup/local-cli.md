@@ -1,6 +1,6 @@
 # Local CLI: install, build, and review
 
-Use Python **3.10–3.12**; the example pins 3.12. Install Python first if
+Use Python **3.12 or newer**; the example pins 3.12. Install Python first if
 `python3.12` is unavailable. No AgentCAD account or cloud credentials are needed.
 
 ```sh

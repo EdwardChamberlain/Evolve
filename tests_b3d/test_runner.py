@@ -164,9 +164,9 @@ def test_load_step_preserves_multi_solid_volume(tmp_path):
 
 
 _RAW_TOPODS_COMPOUND_SCRIPT = """\
-from OCP.BRep import BRep_Builder
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-from OCP.TopoDS import TopoDS_Compound
+from nanocct.BRep import BRep_Builder
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+from nanocct.TopoDS import TopoDS_Compound
 
 compound = TopoDS_Compound()
 builder = BRep_Builder()
@@ -279,8 +279,8 @@ def test_show_assembly_accepts_multi_element_shapelist(tmp_path):
     """Intentional multi-body output should not require callers to manually
     construct Compound(children=list(result))."""
     from build123d import export_step
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_SOLID
+    from nanocct.TopExp import TopExp_Explorer
     from agentcad.step_io import load_cad_shape
 
     result = b3d_runner.execute(_ASSEMBLY_SHAPELIST_SCRIPT)
@@ -324,7 +324,7 @@ def test_show_assembly_rejects_non_shape_elements():
     result = b3d_runner.execute(_BAD_ASSEMBLY_ELEMENT_SCRIPT)
     assert not result.success
     assert result.status == "execution_error"
-    assert "expects build123d Shape objects or raw OCP TopoDS_Shape" in (result.exception or "")
+    assert "expects build123d Shape objects or raw OpenCascade TopoDS_Shape" in (result.exception or "")
 
 
 def test_show_object_rejects_empty_shapelist_with_hint():

@@ -25,7 +25,7 @@ def bounded_overlaps(shapes, pairs, *, max_pairs=MAX_PAIRS, timeout_s=TIMEOUT_S)
     with tempfile.TemporaryDirectory(prefix='agentcad-part-overlap-') as directory:
         root = Path(directory)
         try:
-            from OCP.BRepTools import BRepTools
+            from nanocct.BRepTools import BRepTools
             for i in sorted({i for pair in selected for i in pair}):
                 if not BRepTools.Write_s(shapes[i], str(root / f'{i}.brep')):
                     raise ValueError('Could not serialize part')

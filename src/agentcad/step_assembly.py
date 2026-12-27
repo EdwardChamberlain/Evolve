@@ -64,15 +64,15 @@ def read_step_assembly(path: str | Path) -> StepAssembly:
     hierarchy whose geometry cannot be mapped exactly. Native parser output
     is sent to stderr, consistent with ``load_cad_shape``.
     """
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPCAFControl import STEPCAFControl_Reader
-    from OCP.TColStd import TColStd_SequenceOfAsciiString
-    from OCP.TCollection import TCollection_ExtendedString
-    from OCP.TDF import TDF_LabelSequence
-    from OCP.TDocStd import TDocStd_Document
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SOLID
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.XCAFDoc import XCAFDoc_DocumentTool
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPCAFControl import STEPCAFControl_Reader
+    from agentcad.kernel import TColStd_SequenceOfAsciiString
+    from nanocct.TCollection import TCollection_ExtendedString
+    from agentcad.kernel import TDF_LabelSequence
+    from nanocct.TDocStd import TDocStd_Document
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SOLID
+    from nanocct.TopLoc import TopLoc_Location
+    from nanocct.XCAFDoc import XCAFDoc_DocumentTool
 
     from agentcad.native_io import silence_native_stdout
     from agentcad.step_io import _is_empty_compound
@@ -117,7 +117,7 @@ def read_step_assembly(path: str | Path) -> StepAssembly:
         occurrences: list[StepOccurrence] = []
 
         def visit(label, parent_id, parent_location, ancestors):
-            from OCP.TDF import TDF_Label
+            from nanocct.TDF import TDF_Label
 
             target = TDF_Label()
             if not tool.GetReferredShape_s(label, target):
@@ -203,9 +203,9 @@ def write_step_assembly(assembly: StepAssembly, path: str | Path) -> None:
     Unlike exporting OneShape(), this retains source component names and the
     assembly tree. Re-read the result before assigning normalized entity IDs.
     """
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPCAFControl import STEPCAFControl_Writer
-    from OCP.STEPControl import STEPControl_AsIs
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPCAFControl import STEPCAFControl_Writer
+    from nanocct.STEPControl import STEPControl_AsIs
     from agentcad.native_io import silence_native_stdout
 
     with silence_native_stdout():
@@ -218,8 +218,8 @@ def write_step_assembly(assembly: StepAssembly, path: str | Path) -> None:
 
 
 def _label_id(label) -> str:
-    from OCP.TCollection import TCollection_AsciiString
-    from OCP.TDF import TDF_Tool
+    from nanocct.TCollection import TCollection_AsciiString
+    from nanocct.TDF import TDF_Tool
 
     entry = TCollection_AsciiString()
     TDF_Tool.Entry_s(label, entry)
@@ -227,10 +227,10 @@ def _label_id(label) -> str:
 
 
 def _label_name(label) -> str | None:
-    from OCP.TDataStd import TDataStd_Name
+    from nanocct.TDataStd import TDataStd_Name
 
-    name = TDataStd_Name()
-    if not label.FindAttribute(TDataStd_Name.GetID_s(), name):
+    found, name = label.FindAttribute(TDataStd_Name.GetID_s())
+    if not found:
         return None
     # Preserve Unicode, punctuation, and spaces; source names are not IDs.
     value = name.Get().ToExtString()

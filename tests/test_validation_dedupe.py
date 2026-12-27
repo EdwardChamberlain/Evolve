@@ -20,7 +20,7 @@ from tests.test_written_mesh_validation import FIXTURES
 
 
 def _box(x=10, y=10, z=10):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
     return BRepPrimAPI_MakeBox(x, y, z).Shape()
 
 
@@ -67,8 +67,8 @@ def test_compare_ignores_skipped_layers_and_names_them():
 
 
 def test_compare_with_skipped_layers_still_detects_a_lost_body(tmp_path):
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_SOLID
+    from nanocct.TopExp import TopExp_Explorer
     from agentcad.step_io import write_step_shape
     source = load_cad_shape(FIXTURES / "disjoint_solids.step")
     before = validate_shape(source, skip_layers=("brep_check", "mesh_manifold"))
@@ -113,12 +113,12 @@ class _CountingAnalyzer:
 
 
 def _count_kernel_checks(monkeypatch):
-    import OCP.BRepCheck
+    import nanocct.BRepCheck
     from agentcad import metrics
     _CountingAnalyzer.calls = []
-    _CountingAnalyzer.real = OCP.BRepCheck.BRepCheck_Analyzer
+    _CountingAnalyzer.real = nanocct.BRepCheck.BRepCheck_Analyzer
     monkeypatch.setattr(metrics, "BRepCheck_Analyzer", _CountingAnalyzer)
-    monkeypatch.setattr(OCP.BRepCheck, "BRepCheck_Analyzer", _CountingAnalyzer)
+    monkeypatch.setattr(nanocct.BRepCheck, "BRepCheck_Analyzer", _CountingAnalyzer)
     return _CountingAnalyzer.calls
 
 
@@ -176,9 +176,9 @@ def test_run_multi_part_keeps_per_part_kernel_verdicts(runner, isolated_dir, mon
 
 
 def _load_brep(path):
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepTools import BRepTools
-    from OCP.TopoDS import TopoDS_Shape
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepTools import BRepTools
+    from nanocct.TopoDS import TopoDS_Shape
     shape = TopoDS_Shape()
     assert BRepTools.Read_s(shape, str(path), BRep_Builder())
     return shape
@@ -188,7 +188,7 @@ class _StatusCountingAnalyzer:
     """Wrap BRepCheck_Analyzer and count how many entity results are read."""
 
     def __init__(self, shape):
-        from OCP.BRepCheck import BRepCheck_Analyzer
+        from nanocct.BRepCheck import BRepCheck_Analyzer
         self._real = BRepCheck_Analyzer(shape)
         self.result_reads = 0
 
@@ -217,8 +217,8 @@ def test_kernel_evidence_reads_statuses_only_for_invalid_entities():
 
 
 def _iter_entities(shape):
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SHELL, TopAbs_WIRE
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SHELL, TopAbs_WIRE
+    from nanocct.TopExp import TopExp_Explorer
     for kind in (TopAbs_FACE, TopAbs_EDGE, TopAbs_WIRE, TopAbs_SHELL):
         explorer = TopExp_Explorer(shape, kind)
         while explorer.More():

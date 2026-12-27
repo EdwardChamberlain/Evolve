@@ -264,17 +264,23 @@ def _current_builder() -> _BuilderInfo | None:
     """Describe the innermost active build123d builder, if any."""
     try:
         from build123d import Plane
-        from build123d.build_common import Builder
+        from build123d.build_common import BaseObjectMeta, Builder
     except ImportError:  # pragma: no cover - build123d missing entirely
         return None
     context = Builder._get_context(log=False)
     if context is None:
+        # A class derived from a wrapped primitive reaches this from inside its
+        # own construction, where build123d hides the surrounding builder.
+        scope = BaseObjectMeta._get_context()
+        context = scope.publication_target if scope is not None else None
+    if context is None:
         return None
     plane = None
-    workplanes = getattr(context, "workplanes", None) or []
-    if len(workplanes) == 1:
+    placements = context.output_placements
+    if len(placements) == 1:
+        placed_on = Plane(placements[0])
         for name in _PLANE_NAMES:
-            if workplanes[0] == getattr(Plane, name):
+            if placed_on == getattr(Plane, name):
                 plane = f"Plane.{name}"
                 break
     return _BuilderInfo(type(context).__name__, plane)
@@ -799,6 +805,18 @@ def make_compat_primitive(native_cls: type) -> type:
     """Subclass ``native_cls`` so its constructor accepts the aliases above."""
     class_name = native_cls.__name__
 
+    class CompatMeta(type(native_cls)):
+        # build123d rejects a sketch primitive inside a BuildPart before it
+        # calls __init__. Checking the arguments first keeps the message that
+        # shows how to repair the call.
+        def __call__(cls, *args, **kwargs):
+            if _COMPAT_MARKER in cls.__dict__:
+                kwargs = normalize_primitive_kwargs(
+                    class_name, native_cls, args, kwargs,
+                    builder=_current_builder(),
+                )
+            return super().__call__(*args, **kwargs)
+
     def __init__(self, *args, **kwargs):
         kwargs = normalize_primitive_kwargs(
             class_name, native_cls, args, kwargs, builder=_current_builder(),
@@ -808,7 +826,7 @@ def make_compat_primitive(native_cls: type) -> type:
     __init__.__wrapped__ = native_cls.__init__  # inspect.signature parity
     __init__.__doc__ = native_cls.__init__.__doc__
 
-    return type(class_name, (native_cls,), {
+    return CompatMeta(class_name, (native_cls,), {
         "__init__": __init__,
         "__doc__": native_cls.__doc__,
         "__module__": __name__,

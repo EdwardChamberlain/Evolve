@@ -109,7 +109,7 @@ def test_real_import_edit_inspect_and_second_edit_preserve_other_solid(runner, i
         newest.pick_edge(edge["id"])
     original_solid = max(context.shape.solids(), key=lambda s: s.volume)
     retained_solid = max(newest.shape.solids(), key=lambda s: s.volume)
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
     from agentcad.topo_ids import _solid_volume
 
     for before, after in ((original_solid, retained_solid), (retained_solid, original_solid)):

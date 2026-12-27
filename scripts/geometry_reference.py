@@ -110,7 +110,10 @@ def _measure(item: tuple[str, tuple[str, str]], work: Path) -> tuple[str, dict]:
             path = _run_script(copy / source.name, work, project=copy)
         else:
             path = Path(value)
-        return name, compute_metrics(load_cad_shape(path))
+        metrics = compute_metrics(load_cad_shape(path))
+        if abs(metrics.get("volume") or 0) < 1e-6:
+            metrics.pop("center_of_mass", None)  # Divided by nothing: noise.
+        return name, metrics
     except Exception as exc:  # A failure is itself a comparable result.
         return name, {"error": type(exc).__name__, "detail": str(exc)[-2000:]}
 
@@ -119,7 +122,7 @@ def capture(jobs: int) -> dict:
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         cases = dict(pool.map(measure, _sources().items()))
     versions = {}
-    for package in ("build123d", "cadquery-ocp", "nanocct"):
+    for package in ("build123d", "nanocct"):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:

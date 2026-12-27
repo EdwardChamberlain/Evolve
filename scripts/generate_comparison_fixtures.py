@@ -69,8 +69,8 @@ def shared_location_pair():
     """
     import math
 
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf
+    from nanocct.TopLoc import TopLoc_Location
+    from nanocct.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf
 
     reference = Box(20, 10, 5).wrapped
     transform = gp_Trsf()

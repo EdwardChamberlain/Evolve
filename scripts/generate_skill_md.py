@@ -20,10 +20,7 @@ from pathlib import Path
 
 import yaml
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -75,7 +72,7 @@ def main() -> int:
         "openclaw": {
             "requires": {
                 "bins": ["agentcad"],
-                "anyBins": ["python3.12", "python3.11", "python3.10"],
+                "anyBins": ["python3.13", "python3.12"],
             }
         }
     }

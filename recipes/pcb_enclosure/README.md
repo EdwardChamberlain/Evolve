@@ -25,7 +25,7 @@ Its helpers and board format live in `enclosure.py`, ready to copy and change.
 
 ## Copy and run
 
-Use Python 3.10–3.12 with `agentcad` installed. Copy this entire directory into
+Use Python 3.12 or newer with `agentcad` installed. Copy this entire directory into
 your project and run the commands **from the copied directory**:
 
 ```console

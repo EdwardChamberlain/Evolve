@@ -74,9 +74,9 @@ def test_unsampled_edge_image_cli_mcp_and_selector_agree(runner, isolated_dir):
     assert sheet["annotations"][0]["id"] == edge
     point = sheet["annotations"][0]["point"]
     assert 90 <= point[1] <= 100
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
+    from nanocct.gp import gp_Pnt
     distance = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex(), context.pick_edge(edge).wrapped)
     assert distance.Value() < 1e-6
     metadata = _assert_sheet(sheet)

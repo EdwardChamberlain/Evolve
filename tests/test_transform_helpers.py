@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from build123d import Box, Compound, Vector
 from build123d.topology import Shape as B3dShape
-from OCP.TopAbs import TopAbs_FACE
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopoDS import TopoDS_Shape
+from nanocct.TopAbs import TopAbs_FACE
+from nanocct.TopExp import TopExp_Explorer
+from nanocct.TopoDS import TopoDS_Shape
 
 from agentcad.commands.run import _execution_error_guidance
 from agentcad.helpers import bbox_point, place_at, rotate, translate

@@ -85,9 +85,9 @@ def test_mesh_budget_failure_does_not_suggest_rebuilding_faces():
 
 
 def test_mesh_edge_ids_match_shared_topology():
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
-    from OCP.TopExp import TopExp
-    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from nanocct.TopExp import TopExp
+    from agentcad.kernel import TopTools_IndexedDataMapOfShapeListOfShape
     from agentcad.topo_ids import pick_edge_topods
     case = next(k for k, v in CATALOG.items() if v["expected_layer"] == "mesh_manifold"
                 and "sewn" in k)
@@ -105,12 +105,12 @@ def test_mesh_edge_ids_match_shared_topology():
 
 
 def test_pinch_vertex_is_identified_in_the_topology_inventory():
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
-    from OCP.BRep import BRep_Builder
-    from OCP.TopoDS import TopoDS_Compound
-    from OCP.BRepTools import BRepTools_ReShape
-    from OCP.TopAbs import TopAbs_VERTEX
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.gp import gp_Pnt
+    from nanocct.BRep import BRep_Builder
+    from nanocct.TopoDS import TopoDS_Compound
+    from nanocct.BRepTools import BRepTools_ReShape
+    from nanocct.TopAbs import TopAbs_VERTEX
     from agentcad.topo_ids import _indexed_map, vertex_entries
 
     # Two closed bodies with one actual shared vertex, unlike two independent

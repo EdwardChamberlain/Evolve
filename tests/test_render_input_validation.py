@@ -58,7 +58,7 @@ import sys
 
 class NoCAD(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] in {{'OCP', 'build123d'}} or fullname == 'agentcad.render':
+        if fullname.split('.')[0] in {{'nanocct', 'build123d'}} or fullname == 'agentcad.render':
             raise AssertionError('Imported CAD/renderer: ' + fullname)
 
 sys.meta_path.insert(0, NoCAD())
@@ -81,7 +81,7 @@ assert payload['next_actions'] == ['agentcad render --help'], payload
 for action in payload['next_actions']:
     followed = CliRunner().invoke(cli, shlex.split(action)[1:])
     assert followed.exit_code == 0, (followed.output, followed.exception)
-assert not any(name.split('.')[0] in {{'OCP', 'build123d'}} for name in sys.modules)
+assert not any(name.split('.')[0] in {{'nanocct', 'build123d'}} for name in sys.modules)
 '''
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
     result = subprocess.run(

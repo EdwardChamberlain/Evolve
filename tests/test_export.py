@@ -99,9 +99,9 @@ def _parse_glb_json(path):
 
 def _make_compound():
     """Two non-touching solids in a compound."""
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
-    from OCP.TopoDS import TopoDS_Compound, TopoDS_Builder
-    from OCP.gp import gp_Pnt, gp_Ax2, gp_Dir
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+    from nanocct.TopoDS import TopoDS_Compound, TopoDS_Builder
+    from nanocct.gp import gp_Pnt, gp_Ax2, gp_Dir
     box = BRepPrimAPI_MakeBox(10, 10, 10).Shape()
     cyl = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(50, 0, 0), gp_Dir(0, 0, 1)), 5, 20).Shape()
     builder = TopoDS_Builder()

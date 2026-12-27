@@ -1,36 +1,34 @@
 # agentcad.helpers — Organic geometry primitives for agent scripts
 
-from io import BytesIO
 import math
 from numbers import Integral, Real
 import warnings
 from pathlib import Path
 
-from OCP.Bnd import Bnd_Box
-from OCP.BOPAlgo import (
+from nanocct.Bnd import Bnd_Box
+from nanocct.BOPAlgo import (
     BOPAlgo_BOP,
     BOPAlgo_CellsBuilder,
     BOPAlgo_COMMON,
     BOPAlgo_CUT,
     BOPAlgo_FUSE,
 )
-from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
-from OCP.BRep import BRep_Builder
-from OCP.BRepBndLib import BRepBndLib
-from OCP.BRepCheck import BRepCheck_Analyzer
-from OCP.BRepGProp import BRepGProp
-from OCP.BRepBuilderAPI import (
+from nanocct.BRepAlgoAPI import BRepAlgoAPI_Fuse
+from nanocct.BRep import BRep_Builder
+from nanocct.BRepCheck import BRepCheck_Analyzer
+from nanocct.BRepGProp import BRepGProp
+from nanocct.BRepBuilderAPI import (
     BRepBuilderAPI_Copy,
     BRepBuilderAPI_MakeEdge,
     BRepBuilderAPI_MakeWire,
     BRepBuilderAPI_Transform,
 )
-from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
-from OCP.GC import GC_MakeArcOfCircle
-from OCP.GeomAPI import GeomAPI_PointsToBSpline
-from OCP.GProp import GProp_GProps
-from OCP.TColgp import TColgp_Array1OfPnt
-from OCP.TopAbs import (
+from nanocct.BRepOffsetAPI import BRepOffsetAPI_ThruSections
+from nanocct.GC import GC_MakeArcOfCircle
+from nanocct.GeomAPI import GeomAPI_PointsToBSpline
+from nanocct.GProp import GProp_GProps
+from agentcad.kernel import TColgp_Array1OfPnt, add_exact_bounds, box_limits
+from nanocct.TopAbs import (
     TopAbs_COMPOUND,
     TopAbs_COMPSOLID,
     TopAbs_EDGE,
@@ -40,10 +38,21 @@ from OCP.TopAbs import (
     TopAbs_VERTEX,
     TopAbs_WIRE,
 )
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopTools import TopTools_ListOfShape
-from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Iterator, TopoDS_Shape
-from OCP.gp import gp_Ax1, gp_Ax2, gp_Ax3, gp_Circ, gp_Dir, gp_Elips, gp_Pnt, gp_Trsf, gp_Vec
+from nanocct.TopExp import TopExp_Explorer
+from agentcad.kernel import TopTools_ListOfShape
+import nanocct.TopoDS as TopoDS
+from nanocct.TopoDS import TopoDS_Compound, TopoDS_Iterator, TopoDS_Shape
+from nanocct.gp import (
+    gp_Ax1,
+    gp_Ax2,
+    gp_Ax3,
+    gp_Circ,
+    gp_Dir,
+    gp_Elips,
+    gp_Pnt,
+    gp_Trsf,
+    gp_Vec,
+)
 
 
 def loft_sections(sections, smooth=True):
@@ -61,7 +70,7 @@ def loft_sections(sections, smooth=True):
 
     loft = BRepOffsetAPI_ThruSections(True, not smooth)
     for wire in sections:
-        loft.AddWire(TopoDS.Wire_s(wire))
+        loft.AddWire(TopoDS.Wire(wire))
     loft.Build()
 
     if not loft.IsDone():
@@ -363,7 +372,7 @@ def mirror_fuse(shape, plane="XZ"):
             # Unwrap compound if it contains a single solid
             explorer = TopExp_Explorer(result, TopAbs_SOLID)
             if explorer.More():
-                solid = TopoDS.Solid_s(explorer.Current())
+                solid = TopoDS.Solid(explorer.Current())
                 explorer.Next()
                 if not explorer.More():
                     return _rewrap_like(solid, shape)
@@ -533,11 +542,10 @@ def _shape_list(shapes):
 
 
 def _boolean_messages(operation, method_name):
-    output = BytesIO()
-    getattr(operation, method_name)(output)
+    output = getattr(operation, method_name)()
     return [
         line.strip()
-        for line in output.getvalue().decode("utf-8", errors="replace").splitlines()
+        for line in output.splitlines()
         if line.strip()
     ]
 
@@ -932,19 +940,19 @@ def bbox_size(shape):
 
 
 def _bbox_extents(topo):
-    # AddOptimal_s, not Add_s — Add_s reads B-spline/NURBS bounds off the
+    # add_exact_bounds, not Add_s — Add_s reads B-spline/NURBS bounds off the
     # control-point poles, which sit outside the trimmed geometry. For a
     # placement helper that's a real footgun: bbox_point(shape, x="max")
     # would return a point floating in space beyond the actual body, so
-    # place_at / assemble would mis-seat NURBS parts. AddOptimal_s gives a
+    # place_at / assemble would mis-seat NURBS parts. add_exact_bounds gives a
     # tight box from the underlying geometry. Ignore cached triangulation
     # without removing it: a bounds query must not force later exports or
     # previews to remesh the caller's shape.
     box = Bnd_Box()
-    BRepBndLib.AddOptimal_s(topo, box, False)
+    add_exact_bounds(topo, box, use_triangulation=False)
     if box.IsVoid():
         raise ValueError("Cannot query the bounding box of an empty shape.")
-    return box.Get()
+    return box_limits(box)
 
 
 def place_at(shape, from_pt, to_pt):
@@ -1033,10 +1041,10 @@ def annular_boss(
         z = z_min
     cx, cy, cz = _coerce_annulus_center(center, z)
 
-    # Outer cylinder minus a coaxial inner cylinder, built straight on OCP so
+    # Outer cylinder minus a coaxial inner cylinder, built straight on OpenCascade so
     # the STEP-edit path works on the default build123d-only installation.
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeCylinder
 
     axis = gp_Ax2(gp_Pnt(cx, cy, cz), gp_Dir(0, 0, 1))
     outer_cyl = BRepPrimAPI_MakeCylinder(axis, float(outer), float(height)).Shape()
@@ -1663,7 +1671,7 @@ def rounded_rect_wire(width, height, fillet_radius, center=(0, 0, 0), normal=(0,
         trsf = gp_Trsf()
         trsf.SetTransformation(ax_target, ax_origin)
         wire = BRepBuilderAPI_Transform(wire, trsf, True).Shape()
-        wire = TopoDS.Wire_s(wire)
+        wire = TopoDS.Wire(wire)
 
     return wire
 

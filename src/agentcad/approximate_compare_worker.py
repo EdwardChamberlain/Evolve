@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def _write_shape(shape, path):
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRepTools import BRepTools
 
     if not BRepTools.Write_s(shape, str(path)):
         raise RuntimeError(f"Could not write worker result {path.name}")

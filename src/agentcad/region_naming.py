@@ -255,7 +255,7 @@ class CurveContext(NamingContext):
 
     def _edge_cycle(self, face, sides):
         from build123d import Edge
-        from OCP.BRepTools import BRepTools_WireExplorer
+        from nanocct.BRepTools import BRepTools_WireExplorer
 
         cycle = []
         explorer = BRepTools_WireExplorer(face.outer_wire().wrapped)

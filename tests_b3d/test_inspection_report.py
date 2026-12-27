@@ -30,18 +30,18 @@ def _baseline(root, source=None):
 
 
 def _distinct_parts(path, count=12):
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.STEPCAFControl import STEPCAFControl_Writer
-    from OCP.STEPControl import STEPControl_AsIs
-    from OCP.TCollection import TCollection_ExtendedString
-    from OCP.TDataStd import TDataStd_Name
-    from OCP.TDocStd import TDocStd_Document
-    from OCP.TopoDS import TopoDS_Compound
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.XCAFDoc import XCAFDoc_DocumentTool
-    from OCP.gp import gp_Trsf, gp_Vec
-    from OCP.IFSelect import IFSelect_RetDone
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.STEPCAFControl import STEPCAFControl_Writer
+    from nanocct.STEPControl import STEPControl_AsIs
+    from nanocct.TCollection import TCollection_ExtendedString
+    from nanocct.TDataStd import TDataStd_Name
+    from nanocct.TDocStd import TDocStd_Document
+    from nanocct.TopoDS import TopoDS_Compound
+    from nanocct.TopLoc import TopLoc_Location
+    from nanocct.XCAFDoc import XCAFDoc_DocumentTool
+    from nanocct.gp import gp_Trsf, gp_Vec
+    from nanocct.IFSelect import IFSelect_RetDone
     from agentcad.native_io import silence_native_stdout
 
     document = TDocStd_Document(TCollection_ExtendedString("XCAF"))
@@ -156,9 +156,9 @@ def test_recompaction_preserves_media_accounting_and_source(isolated_dir, mode):
 
 
 def test_sphere_samples_exclude_collapsed_poles_but_keep_explicit_ids(runner, isolated_dir):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeSphere
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeSphere
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPControl import STEPControl_AsIs, STEPControl_Writer
     from agentcad.geometry_manifest import load_geometry
     from agentcad.native_io import silence_native_stdout
 

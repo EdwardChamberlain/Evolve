@@ -20,14 +20,14 @@ def _invalid_large_brep(directory, name="invalid_large.brep", count=600):
     invalidity on a STEP round-trip; a BREP compound of bowtie faces survives
     as genuinely invalid (BRepCheck reports SelfIntersectingWire +
     UnorientableShape, the same classes the issue observed)."""
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepBuilderAPI import (
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepBuilderAPI import (
         BRepBuilderAPI_MakeFace,
         BRepBuilderAPI_MakePolygon,
     )
-    from OCP.BRepTools import BRepTools
-    from OCP.gp import gp_Pnt
-    from OCP.TopoDS import TopoDS_Compound
+    from nanocct.BRepTools import BRepTools
+    from nanocct.gp import gp_Pnt
+    from nanocct.TopoDS import TopoDS_Compound
 
     builder = BRep_Builder()
     comp = TopoDS_Compound()

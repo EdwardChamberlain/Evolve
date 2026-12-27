@@ -168,7 +168,7 @@ def main():
         "memory_note": "Each mode has an isolated worker; RSS includes imports and all its requests, not fixture construction. RSS is null where resource is unavailable. Fresh CLI subprocess RSS is not measured.",
         "excluded": ["fixture setup", "import/report generation", "selection-context construction", "MCP transport/client overhead", "daemon routing", "cold filesystem guarantees"],
         "python": platform.python_version(), "platform": platform.platform(),
-        "versions": {p: importlib.metadata.version(p) for p in ("build123d", "cadquery-ocp", "mcp")},
+        "versions": {p: importlib.metadata.version(p) for p in ("build123d", "nanocct", "mcp")},
         "measurements": measurements,
     }, indent=2))
 

@@ -3,6 +3,7 @@
 from copy import deepcopy
 import math
 
+from agentcad.kernel import add_exact_bounds, box_limits
 from agentcad.geometry_manifest import BaselineGeometry, record
 from agentcad.geometry_query import InvalidQuery, in_range, referenced_ids
 
@@ -15,11 +16,10 @@ def xyz(point):
 
 def precise_bounds(shape):
     """Preserve geometric precision for plane predicates, without rounding."""
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
     box = Bnd_Box()
-    BRepBndLib.AddOptimal_s(shape, box, False, False)
-    low_x, low_y, low_z, high_x, high_y, high_z = box.Get()
+    add_exact_bounds(shape, box, use_triangulation=False)
+    low_x, low_y, low_z, high_x, high_y, high_z = box_limits(box)
     return {"x": [low_x, high_x], "y": [low_y, high_y], "z": [low_z, high_z]}
 
 
@@ -57,22 +57,22 @@ class ExactIndex:
     def analytic(self, object_id):
         if object_id in self.analytics:
             return self.analytics[object_id]
-        from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
-        from OCP.BRep import BRep_Tool
-        from OCP.TopoDS import TopoDS
-        from OCP import GeomAbs
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+        from nanocct.BRep import BRep_Tool
+        import nanocct.TopoDS as TopoDS
+        from nanocct import GeomAbs
 
         entry = self.saved["entities"][object_id]
         result = {"axis": None, "orientation": None, "radius": None, "diameter": None}
         kind = entry["kind"]
         if kind == "face":
-            adaptor = BRepAdaptor_Surface(TopoDS.Face_s(self.shape(object_id)))
+            adaptor = BRepAdaptor_Surface(TopoDS.Face(self.shape(object_id)))
             mapping = {"Plane": "plane", "Cylinder": "cylinder", "Cone": "cone", "Sphere": "sphere", "Torus": "torus",
                        "BezierSurface": "bezier", "BSplineSurface": "bspline", "SurfaceOfRevolution": "revolution",
                        "SurfaceOfExtrusion": "extrusion", "OffsetSurface": "offset", "OtherSurface": "other"}
             result["surface_type"] = next((name for code, name in mapping.items() if adaptor.GetType() == getattr(GeomAbs, "GeomAbs_" + code)), "other")
             if result["surface_type"] == "plane":
-                from OCP.TopAbs import TopAbs_REVERSED
+                from nanocct.TopAbs import TopAbs_REVERSED
                 normal = adaptor.Plane().Axis().Direction()
                 if self.shape(object_id).Orientation() == TopAbs_REVERSED:
                     normal.Reverse()
@@ -86,7 +86,7 @@ class ExactIndex:
                 if result["surface_type"] in {"cylinder", "sphere"}:
                     result["radius"] = analytic.Radius()
         elif kind == "edge":
-            edge = TopoDS.Edge_s(self.shape(object_id))
+            edge = TopoDS.Edge(self.shape(object_id))
             if BRep_Tool.Degenerated_s(edge):
                 result["curve_type"] = "degenerate"
             else:
@@ -218,14 +218,14 @@ class ExactIndex:
         if spec["type"] in {"coaxial", "shared_axis"}:
             return coaxial(self.analytic(object_id).get("axis"), self.analytic(target).get("axis"), spec["tolerance"], spec["angle_tolerance_deg"])
         if spec["type"] == "distance":
-            from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+            from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
             operation = BRepExtrema_DistShapeShape(self.shape(object_id), self.shape(target))
             if not operation.IsDone():
                 raise ValueError("Minimum-distance evaluation did not complete.")
             return in_range(operation.Value(), spec["distance"])
         if object_id == target:
             return False
-        from OCP.TopAbs import TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE
+        from nanocct.TopAbs import TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE
         from agentcad.topo_ids import _indexed_map
         kind = self.saved["entities"][object_id]["kind"]
         target_kind = self.saved["entities"][target]["kind"]
@@ -235,8 +235,11 @@ class ExactIndex:
         return any(right.Contains(left.FindKey(i)) for i in range(1, left.Extent() + 1))
 
     def _plane(self, object_id, spec):
-        from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform, BRepBuilderAPI_MakeFace
-        from OCP.gp import gp_Trsf, gp_Ax3, gp_Dir, gp_Pnt, gp_Pln
+        from nanocct.BRepBuilderAPI import (
+            BRepBuilderAPI_Transform,
+            BRepBuilderAPI_MakeFace,
+        )
+        from nanocct.gp import gp_Trsf, gp_Ax3, gp_Dir, gp_Pnt, gp_Pln
 
         frame = gp_Ax3(gp_Pnt(*spec["origin"]), gp_Dir(*spec["normal"]))
         transform = gp_Trsf()
@@ -249,7 +252,7 @@ class ExactIndex:
             return max(abs(v) for v in z) <= tolerance
         # A bounding box straddling a plane is insufficient for disconnected
         # geometry. Minimum distance to a covering plane checks the real shape.
-        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+        from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
         extent = max(1, *(abs(v) for a in "xy" for v in bounds[a])) + tolerance + 1
         plane = BRepBuilderAPI_MakeFace(gp_Pln(frame), -extent, extent, -extent, extent).Face()
         operation = BRepExtrema_DistShapeShape(self.shape(object_id), plane)

@@ -3,7 +3,7 @@
 The daemon was originally wired only into ``agentcad run``. This module
 extracts the routing pattern so any heavy command (``render``, ``export``,
 ``inspect``, ``import``, ``diff``) can opt in and benefit from the warm
-OCP state. Closes #177.
+OpenCascade state. Closes #177.
 
 Server side: ``daemon._run_in_child`` is runtime-agnostic — it just invokes
 the Click CLI with whatever argv arrives. We don't need a new daemon request
@@ -21,7 +21,7 @@ Public API:
 ``maybe_spawn_daemon_for_next_run(no_daemon=False)``
     Fork off the warm process as the daemon after a successful direct
     execution. Subsequent commands in the same venv route through the
-    forked daemon at ~0.1s instead of paying the cold OCP cost again.
+    forked daemon at ~0.1s instead of paying the cold OpenCascade cost again.
 
 Tests monkeypatch ``agentcad.daemon.send_request`` to simulate a
 running daemon — see ``test_run.py::test_run_via_daemon_field_in_output``

@@ -14,10 +14,7 @@ from pathlib import Path
 
 import click
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 
 class ProjectError(Exception):

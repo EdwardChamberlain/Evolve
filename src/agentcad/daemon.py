@@ -1,6 +1,6 @@
 """Persistent worker daemon for agentcad.
 
-Architecture: a long-lived parent process keeps build123d/OCP loaded in memory.
+Architecture: a long-lived parent process keeps build123d/OpenCascade loaded in memory.
 For each ``run`` request, the parent ``fork()``s a child that handles the
 single request and exits. That command child forks a tiny heartbeat monitor so
 progress remains observable even when native CAD code holds Python's execution
@@ -8,7 +8,7 @@ lock. Operational requests (``ping``, ``shutdown``) are answered by the parent
 directly.
 
 Why preforked-per-request rather than handle-in-process:
-  - per-request crash isolation: a segfault in OCP only kills that one child;
+  - per-request crash isolation: a segfault in OpenCascade only kills that one child;
     the parent stays serving.
   - no module-state accumulation: ``sys.modules``, ``os.chdir``, env vars are
     born fresh in every child.
@@ -1224,7 +1224,7 @@ def stop_daemon(socket_path=None, pid_path=None):
     return {"stopped": True, "method": method or "force"}
 
 
-# Default cold-start timeout. Generous enough to cover OCP's cold import on a
+# Default cold-start timeout. Generous enough to cover OpenCascade's cold import on a
 # fresh install where the kernel page cache hasn't seen the .so files yet —
 # observed at 30+s on a freshly pip-installed venv.
 _DEFAULT_START_TIMEOUT_S = 90.0
@@ -1322,7 +1322,7 @@ def _start_owned(socket_path, pid_path, lease_fd, timeout_s):
     else:
         msg = (
             f"Daemon did not confirm a matching startup identity within {timeout_s:.0f}s — "
-            "OCP cold import may be unusually slow on this machine. "
+            "OpenCascade cold import may be unusually slow on this machine. "
             "Try `agentcad daemon start` again (the import should be cached "
             "now), or increase the timeout."
         )
@@ -1363,10 +1363,10 @@ def spawn_daemon_via_fork(socket_path=None, pid_path=None):
     """Spawn a daemon by forking off the calling process — no extra cold OCP.
 
     Hooked from ``agentcad run`` after the script's runtime has imported OCP.
-    The fork inherits OCP in memory (copy-on-write), so the daemon "boots"
+    The fork inherits OpenCascade in memory (copy-on-write), so the daemon "boots"
     for free off the same import the parent already paid for. Subsequent
     ``agentcad run`` invocations in this venv find the socket and route
-    through the daemon at ~0.1s instead of paying the warm OCP cost again.
+    through the daemon at ~0.1s instead of paying the warm OpenCascade cost again.
 
     No-op when:
       * a daemon is already running for this venv (per-venv socket path),
@@ -1519,7 +1519,7 @@ def _warm_step_reader():
     from pathlib import Path
 
     try:
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
         from agentcad.native_io import suppress_native_output
         from agentcad.runners.build123d import export_step
         from agentcad.step_io import load_cad_shape
@@ -1559,7 +1559,7 @@ def _main():
         _leave_start_directory()
 
         # Eager imports — warm up all expensive modules in the parent so each
-        # forked child inherits OCP in memory via copy-on-write. build123d is
+        # forked child inherits OpenCascade in memory via copy-on-write. build123d is
         # the modelling library every script uses.
         from agentcad import helpers, metrics, render, export, validation  # noqa: F401
         import build123d  # noqa: F401

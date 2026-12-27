@@ -22,6 +22,10 @@ MAX_POSITIONED_CYLINDERS = 200
 MIN_PROBE_EXTENT_MM = 1e-6
 
 
+def _xyz(value):
+    return [value.X(), value.Y(), value.Z()]
+
+
 def _number(value, name, *, minimum=None):
     if type(value) not in (int, float):
         raise ValueError(f"{name} must be a finite number.")
@@ -93,25 +97,25 @@ def extract_cylinders(shape):
     center is the perpendicular projection of the axis location, so a Z-axis
     hole reports ``(x, y, 0)``.
     """
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Cylinder
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.GeomAbs import GeomAbs_Cylinder
+    from nanocct.TopAbs import TopAbs_FACE
+    import nanocct.TopoDS as TopoDS
 
     from agentcad.topo_ids import _iter_indexed_map
 
     shape = _shape(shape)
     cylinders = {}
     for index, raw in enumerate(_iter_indexed_map(shape, TopAbs_FACE), 1):
-        face = TopoDS.Face_s(raw)
+        face = TopoDS.Face(raw)
         adaptor = BRepAdaptor_Surface(face)
         if adaptor.GetType() == GeomAbs_Cylinder:
             cylinder = adaptor.Cylinder()
             axis = cylinder.Axis()
-            direction = list(axis.Direction().Coord())
+            direction = _xyz(axis.Direction())
             if next((v for v in direction if abs(v) > 1e-12), 1) < 0:
                 direction = [-v for v in direction]
-            point = list(axis.Location().Coord())
+            point = _xyz(axis.Location())
             projection = sum(p * d for p, d in zip(point, direction))
             center = [p - projection * d for p, d in zip(point, direction)]
             diameter = cylinder.Radius() * 2
@@ -138,17 +142,17 @@ def validate_solid_occupancy(shape):
     claims. A compound needs every solid to be positive; a positive aggregate
     volume does not prove the individual solids are consistent.
     """
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
+    from nanocct.TopAbs import TopAbs_SOLID
+    import nanocct.TopoDS as TopoDS
 
     from agentcad.topo_ids import _iter_indexed_map
 
     solids = []
     for index, raw in enumerate(_iter_indexed_map(_shape(shape), TopAbs_SOLID), 1):
         props = GProp_GProps()
-        BRepGProp.VolumeProperties_s(TopoDS.Solid_s(raw), props)
+        BRepGProp.VolumeProperties_s(TopoDS.Solid(raw), props)
         solids.append({"solid_index": index, "volume_mm3": props.Mass()})
     if not solids:
         raise ValueError(
@@ -182,11 +186,11 @@ def material_volumes(shape, boxes):
     stays usable. Callers must treat error rows as unavailable evidence, never
     as zero material.
     """
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    from OCP.BRepGProp import BRepGProp
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.GProp import GProp_GProps
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.GProp import GProp_GProps
+    from nanocct.gp import gp_Pnt
 
     shape = _shape(shape)
     result = {}
