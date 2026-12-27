@@ -38,6 +38,13 @@ pip install -e ".[mcp,dev]"
 pytest
 ```
 
+On headless Linux, run tests that render under a virtual display that does not
+reset between images. Without `-noreset`, renders go missing at random:
+
+```bash
+xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" pytest
+```
+
 ## Product Contract
 
 - Commands return structured JSON, except live `agentcad cloud docs` reads:

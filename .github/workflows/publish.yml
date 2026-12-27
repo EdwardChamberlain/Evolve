@@ -33,7 +33,7 @@ jobs:
       - name: Verify installed default Inspect contract
         run: |
           pip install dist/*.whl
-          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 python scripts/check_inspect_release_gate.py
 
       - name: Publish to PyPI

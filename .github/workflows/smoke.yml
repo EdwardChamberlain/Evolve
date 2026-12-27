@@ -54,7 +54,7 @@ jobs:
         run: |
           pip wheel --no-deps . --wheel-dir /tmp/inspect-wheels
           pip install --no-deps --target /tmp/inspect-installed /tmp/inspect-wheels/*.whl
-          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 PYTHONPATH=/tmp/inspect-installed \
             python scripts/check_inspect_release_gate.py
 
@@ -69,12 +69,12 @@ jobs:
       - name: Run interface and recovery guardrails under Xvfb
         # Copied CLI recovery actions include real PNG rendering.
         run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 pytest tests/test_delivery_readiness.py tests/test_spec_evidence.py tests/test_validation_contract.py tests/test_feedback.py tests/test_feedback_reports.py tests/test_feedback_sharing.py tests/test_feedback_viewer.py tests/test_build_root_recovery.py tests/test_cli_input_recovery.py tests/test_session_logging_integration.py tests/test_text_encoding.py tests/test_help_consistency.py tests/test_package_positioning.py tests/test_docs.py tests/test_help.py tests/test_public_surface.py tests/test_project_viewer.py tests/test_canonical_viewer.py -q
 
       - name: Run Linux render guardrails under Xvfb
         run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 pytest \
             tests/test_part_rendering.py tests/test_diff_part_colors.py \
             tests/test_change_contract.py tests/test_change_checks.py tests/test_change_store.py tests/test_change_promotion.py tests/test_change_staging.py tests/test_run_retries.py tests/test_versioning.py tests/test_change_retention.py \
@@ -165,7 +165,7 @@ jobs:
 
       - name: Run the optional-extra contract + build123d command suites
         run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 pytest \
             tests/test_part_rendering.py tests/test_diff_part_colors.py \
             tests/test_change_contract.py tests/test_change_checks.py tests/test_change_store.py tests/test_change_promotion.py tests/test_change_staging.py tests/test_run_retries.py tests/test_versioning.py tests/test_change_retention.py \
@@ -205,7 +205,7 @@ jobs:
       - name: Run interface and recovery guardrails under Xvfb
         # Copied CLI recovery actions include real PNG rendering.
         run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 pytest tests/test_delivery_readiness.py tests/test_spec_evidence.py tests/test_validation_contract.py tests/test_feedback.py tests/test_feedback_reports.py tests/test_feedback_sharing.py tests/test_feedback_viewer.py tests/test_build_root_recovery.py tests/test_cli_input_recovery.py tests/test_session_logging_integration.py tests/test_text_encoding.py tests/test_help_consistency.py tests/test_package_positioning.py tests/test_docs.py tests/test_help.py tests/test_public_surface.py tests/test_canonical_viewer.py tests/test_viewer_config.py tests/test_section_cavity.py -q
 
       - name: Run the PCB enclosure recipe tests
@@ -272,7 +272,7 @@ jobs:
           AGENTCAD_BROWSER_SMOKE: "1"
         # WebKit is also exercised locally on macOS; this job installs Chromium.
         run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 pytest \
             tests/test_viewer_browser.py tests/test_viewer_regressions_browser.py tests/test_live_viewer_browser.py tests/test_working_viewer_browser.py tests/test_live_review_browser.py tests/test_canonical_viewer_browser.py tests/test_viewer_ux_browser.py tests/test_section_viewer_browser.py tests/test_feedback_viewer.py \
             tests/test_validation_guidance.py tests/test_mcp_image_ui_browser.py -q -k 'not webkit'
