@@ -1,6 +1,6 @@
 """Declarative ViewerConfig schema, validation, and option normalization.
 
-No CAD imports: safe to import from ``project_viewer``, ``viewer_service``,
+No CAD imports: safe to import from the viewer service,
 CLI commands, and MCP tools without loading OCCT.
 """
 from __future__ import annotations

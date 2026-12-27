@@ -85,7 +85,7 @@ def test_complete_cli_mcp_report_budgets_and_saved_full_retrieval(runner, isolat
 
 
 def test_import_retry_new_delivery_limits_preserve_acceptance_and_job(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.project_viewer.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
     build_name = "CAD — owner's files"
     (isolated_dir / "agentcad.toml").write_text("build_dir = " + json.dumps(build_name) + "\n")
     args = ["import", "--experimental-changes", str(REAL), "--init", "--no-view", "--no-diff", "--idempotency-key", "delivery",
@@ -146,7 +146,7 @@ def test_import_retry_new_delivery_limits_preserve_acceptance_and_job(runner, is
 
 
 def test_unknown_vision_profile_and_tiny_limit_keep_core_success(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.project_viewer.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
     imported, payload = _invoke(runner, ["import", "--experimental-changes", str(REAL), "--init", "--no-view", "--no-diff",
         "--context-window", "20", "--max-images", "1"])
     assert imported.exit_code == 0
@@ -202,7 +202,7 @@ def test_invalid_caller_limits_do_not_import(runner, isolated_dir, monkeypatch, 
 
 
 def test_mcp_attachment_failure_remains_bounded_and_successful(isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.project_viewer.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
     original = server._invoke
 
     def tamper(args, cwd=None):

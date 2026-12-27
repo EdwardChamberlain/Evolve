@@ -7,7 +7,7 @@ import time
 import pytest
 
 from agentcad.cli import cli
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 
 SOURCE = """length=60
 plate=Box(length,30,6)-Pos(-20,0,0)*Cylinder(3,12)-Pos(20,0,0)*Cylinder(3,12)
@@ -159,7 +159,7 @@ def test_evidence_ignores_old_baseline_response_and_refreshes_after_reopen():
     if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
         pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
-    from agentcad.project_viewer_page import PAGE
+    from agentcad.viewer.snapshot import built_file
 
     selected = "r_" + "1" * 32
     baseline = {"revision_id": "r_" + "2" * 32, "version": 1}
@@ -202,7 +202,7 @@ def test_evidence_ignores_old_baseline_response_and_refreshes_after_reopen():
                 else:
                     request.fulfill(json=response_for(captured))
             else:
-                request.fulfill(body=PAGE, content_type="text/html")
+                request.fulfill(body=built_file("project.html"), content_type="text/html")
 
         page.route("http://127.0.0.1:38765/**", route)
         try:

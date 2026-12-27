@@ -64,7 +64,7 @@ def test_report_snapshot_expiry_cli_mcp_and_fresh_recovery(runner, isolated_dir,
 
 
 def test_import_quota_eviction_and_oversized_retry_keep_accepted_geometry(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.project_viewer.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
     monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1000)
     build_name = "CAD — owner's files"
     config = isolated_dir / "agentcad.toml"

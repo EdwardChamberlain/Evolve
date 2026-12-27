@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from agentcad.commands.view import _render_unified
+from agentcad.viewer.snapshot import write_snapshot
 
 
 pytestmark = pytest.mark.browser
@@ -26,25 +26,25 @@ def test_camera_fit_while_loading_in_hidden_canvas(engine, mode, button, tmp_pat
     glb = tmp_path / "model.glb"
     glb.write_bytes(trimesh.creation.box(extents=[20, 10, 5]).export(file_type="glb"))
     html = tmp_path / "viewer.html"
-    _render_unified(html, glb, parts=[{"id": "box"}], part_review={"ghost_rest": False})
-    # Hold the final load callback until the user has switched out of 3D.
-    source = html.read_text().replace(
-        "].filter(Boolean)).then(() => {",
-        "].filter(Boolean)).then(async () => { await new Promise(resolve => { window.finishModelLoad = resolve; });",
-    )
-    html.write_text(source)
+    write_snapshot(html, glb, parts=[{"id": "box"}], part_review={"ghost_rest": False})
     with sync_playwright() as playwright:
         browser = getattr(playwright, engine).launch(headless=True)
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        # Hold the model's bytes until the user has switched out of 3D.
+        page.add_init_script("""
+            const load = window.fetch;
+            const released = new Promise(resolve => { window.finishModelLoad = resolve; });
+            window.fetch = async (...request) => { await released; return load(...request); };
+        """)
         try:
             page.goto(html.as_uri())
             page.wait_for_function("typeof window.finishModelLoad === 'function'", timeout=45_000)
             page.click(button)
             assert not page.locator("#canvas").is_visible()
             page.evaluate("window.finishModelLoad()")
-            page.wait_for_function("window.agentcadViewer.debugState().ready")
+            page.wait_for_function("window.agentcadViewer?.debugState().ready")
             state = page.evaluate("window.agentcadViewer.captureState()")
             assert state["mode"] == mode
             assert all(math.isfinite(value) for value in state["position"] + state["target"])
@@ -81,21 +81,7 @@ def test_comparison_pin_updates_do_not_repeat_part_name_matching(engine, tmp_pat
     glb = tmp_path / "assembly.glb"
     glb.write_bytes(scene.export(file_type="glb"))
     html = tmp_path / "viewer.html"
-    _render_unified(html, glb, glb, parts=parts, parts_model="b", default_mode="side-by-side")
-    source = html.read_text().replace(
-        "function detectPartId(mesh, parts=PARTS) {",
-        "function detectPartId(mesh, parts=PARTS) { window.partNameMatches = (window.partNameMatches || 0) + 1;",
-    ).replace(
-        "setupReviewComments();\n</script>",
-        """setupReviewComments();
-reviewComments = Array.from({length: 20}, (_, i) => ({
-  id: `C${i + 1}`, text: 'Assembly review', status: 'open',
-  target: {part_id: `part_${String(i).padStart(4, '0')}`, scope: 'both', source_model: 'b'},
-  anchor: {kind: 'part'},
-}));
-</script>""",
-    )
-    html.write_text(source)
+    write_snapshot(html, glb, glb, parts=parts, parts_model="b", default_mode="side-by-side")
     with sync_playwright() as playwright:
         browser = getattr(playwright, engine).launch(headless=True)
         page = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -103,7 +89,17 @@ reviewComments = Array.from({length: 20}, (_, i) => ({
             page.goto(html.as_uri())
             page.wait_for_function("window.agentcadViewer?.debugState().ready", timeout=45_000)
             page.click("#pause-btn")
-            initial_matches = page.evaluate("window.partNameMatches")
+            page.evaluate("""() => {
+                const viewer = window.agentcadViewer;
+                viewer.reviewDebugState().comments.push(...Array.from({length: 20}, (_, i) => ({
+                    id: `C${i + 1}`, text: 'Assembly review', status: 'open',
+                    target: {part_id: `part_${String(i).padStart(4, '0')}`, scope: 'both', source_model: 'b'},
+                    anchor: {kind: 'part'},
+                })));
+                viewer.restoreState(viewer.captureState());
+            }""")
+            matches = "window.agentcadViewer.reviewDebugState().part_name_matches"
+            initial_matches = page.evaluate(matches)
             assert initial_matches > 0
 
             def check_pins(expected):
@@ -114,7 +110,7 @@ reviewComments = Array.from({length: 20}, (_, i) => ({
                 )
                 # No time threshold: even a slow CI runner must do no further
                 # name matching as pins are updated on animation frames.
-                assert page.evaluate("window.partNameMatches") == initial_matches
+                assert page.evaluate(matches) == initial_matches
 
             check_pins(40)
             page.click("#btn-overlay")

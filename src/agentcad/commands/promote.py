@@ -114,7 +114,7 @@ def promote(revision, idempotency_key, status_only, target_id):
                 payload["outputs"] = dict(plan["meta"]["outputs"])
             if advanced:
                 try:
-                    from agentcad.project_viewer import record_failure
+                    from agentcad.viewer.state import record_failure
 
                     record_failure(
                         store.root,

@@ -1,202 +1,91 @@
-"""Persistent project shell; model snapshots remain independently usable."""
+/**
+ * The live project page. It asks the local service what the newest build is and
+ * shows that build's viewer in a frame, carrying the engineer's view across.
+ */
+import './styles.css';
+import { byId } from '../viewer/dom';
+import { feedbackPolicyLoaded, loadFeedbackPolicy } from './feedback';
 
-import base64
-
-FAVICON_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" '
-    'role="img" aria-label="AgentCAD AC logo">'
-    '<rect width="100" height="100" rx="20" fill="#4a2a4a"/>'
-    '<g transform="translate(-3 -3) scale(1.06)">'
-    '<path d="M13 74L13 35L29 26L45 35L45 74L34 74L34 60L24 60L24 74ZM24 41L29 38L34 41L34 49L24 49Z" fill="#b79bae" fill-rule="evenodd" transform="translate(3 -2.5)"/>'
-    '<polygon points="13,74 13,35 16,32.5 16,71.5" fill="#b79bae"/>'
-    '<polygon points="13,35 29,26 32,23.5 16,32.5" fill="#e8bbcc"/>'
-    '<polygon points="29,26 45,35 48,32.5 32,23.5" fill="#e8bbcc"/>'
-    '<polygon points="45,35 45,74 48,71.5 48,32.5" fill="#b79bae"/>'
-    '<polygon points="45,74 34,74 37,71.5 48,71.5" fill="#e8bbcc"/>'
-    '<polygon points="34,74 34,60 37,57.5 37,71.5" fill="#b79bae"/>'
-    '<polygon points="34,60 24,60 27,57.5 37,57.5" fill="#e8bbcc"/>'
-    '<polygon points="24,60 24,74 27,71.5 27,57.5" fill="#b79bae"/>'
-    '<polygon points="24,74 13,74 16,71.5 27,71.5" fill="#e8bbcc"/>'
-    '<polygon points="24,41 29,38 32,35.5 27,38.5" fill="#e8bbcc"/>'
-    '<polygon points="29,38 34,41 37,38.5 32,35.5" fill="#e8bbcc"/>'
-    '<polygon points="34,41 34,49 37,46.5 37,38.5" fill="#b79bae"/>'
-    '<polygon points="34,49 24,49 27,46.5 37,46.5" fill="#e8bbcc"/>'
-    '<polygon points="24,49 24,41 27,38.5 27,46.5" fill="#b79bae"/>'
-    '<path d="M13 74L13 35L29 26L45 35L45 74L34 74L34 60L24 60L24 74ZM24 41L29 38L34 41L34 49L24 49Z" fill="#faf4e1" fill-rule="evenodd"/>'
-    '<path d="M85 35L69 26L53 35L53 65L69 74L85 65L76 60L69 64L63 60L63 40L69 36L76 40Z" fill="#b79bae" fill-rule="evenodd" transform="translate(3 -2.5)"/>'
-    '<polygon points="85,35 69,26 72,23.5 88,32.5" fill="#e8bbcc"/>'
-    '<polygon points="69,26 53,35 56,32.5 72,23.5" fill="#e8bbcc"/>'
-    '<polygon points="53,35 53,65 56,62.5 56,32.5" fill="#b79bae"/>'
-    '<polygon points="53,65 69,74 72,71.5 56,62.5" fill="#e8bbcc"/>'
-    '<polygon points="69,74 85,65 88,62.5 72,71.5" fill="#e8bbcc"/>'
-    '<polygon points="85,65 76,60 79,57.5 88,62.5" fill="#e8bbcc"/>'
-    '<polygon points="76,60 69,64 72,61.5 79,57.5" fill="#e8bbcc"/>'
-    '<polygon points="69,64 63,60 66,57.5 72,61.5" fill="#e8bbcc"/>'
-    '<polygon points="63,60 63,40 66,37.5 66,57.5" fill="#b79bae"/>'
-    '<polygon points="63,40 69,36 72,33.5 66,37.5" fill="#e8bbcc"/>'
-    '<polygon points="69,36 76,40 79,37.5 72,33.5" fill="#e8bbcc"/>'
-    '<polygon points="76,40 85,35 88,32.5 79,37.5" fill="#e8bbcc"/>'
-    '<path d="M85 35L69 26L53 35L53 65L69 74L85 65L76 60L69 64L63 60L63 40L69 36L76 40Z" fill="#faf4e1" fill-rule="evenodd"/>'
-    '</g></svg>'
-)
-FAVICON_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(FAVICON_SVG.encode("utf-8")).decode("ascii")
-
-PAGE = (r'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="__FAVICON_URL__">
-<title>AgentCAD · Live project</title>''').replace("__FAVICON_URL__", FAVICON_DATA_URI) + r'''
-<style>
-* { box-sizing:border-box } body { margin:0; background:#efefef; color:#222;
-font:14px system-ui,sans-serif } header { height:46px; display:flex; gap:16px;
-align-items:center; padding:0 16px; border-bottom:1px solid #ccc; }
-#status { flex:1 } a { color:#365a74 } #frames { position:absolute; inset:46px 0 0 }
-iframe { position:absolute; width:100%; height:100%; border:0; background:#efefef }
-iframe.pending { opacity:0; pointer-events:none } .warning { color:#9a4916 } .static-mode { color:#52606d }
-button { font:inherit; cursor:pointer } [hidden] { display:none !important }
-body.experimental header { height:108px; flex-wrap:wrap; gap:6px 12px }
-body.experimental #status { flex-basis:100%; order:2; font-size:12px; overflow:auto; max-height:58px }
-body.experimental #frames { top:108px }
-#evidence-panel { position:absolute; top:108px; right:0; z-index:5; width:min(480px,100%);
- max-height:calc(100vh - 108px); overflow:auto; background:#fff; border:1px solid #bbb; padding:16px }
-#evidence-panel pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px }
-#evidence-panel p { margin:6px 0 16px; font-size:13px }
-#feedback-panel { position:fixed; inset:55px 12px auto auto; z-index:10; width:min(520px,calc(100vw - 24px)); max-height:calc(100vh - 70px); overflow:auto; padding:20px; background:white; border:1px solid #aaa; box-shadow:0 4px 24px #0003 }
-#feedback-panel label { display:block; margin:12px 0 }
-#feedback-payload { width:100%; height:220px; font:12px monospace; white-space:pre; overflow:auto }
-#feedback-panel p { overflow-wrap:anywhere }
-</style></head><body>
-<header><button id="feedback-toggle">Feedback sharing: loading…</button><strong>AgentCAD · Live</strong><span id="status" role="status">Connecting…</span>
-<button id="pin" hidden>Pin this revision</button><button id="follow" hidden>Follow working</button>
-<a id="accepted" hidden>Review accepted</a><a id="latest-build" hidden>Latest build</a><button id="evidence-toggle" hidden>Checks and diagnostics</button>
-<a id="snapshot" target="_blank" rel="noopener" hidden>Version snapshot ↗</a></header>
-<main id="frames"></main>
-<aside id="feedback-panel" aria-label="Feedback sharing" hidden>
-<button id="feedback-close">Close</button><h2>Feedback sharing</h2>
-<p>Help improve AgentCAD by sharing brief tool feedback automatically.</p>
-<p id="feedback-recipient"></p><p id="feedback-scope"></p>
-<p>Off by default. When enabled, future brief agent observations (up to 2,000 characters) and the AgentCAD version go to the AgentCAD team at the recipient above. No command history, results, project files, paths or runtime details are attached. Observation text itself is shared: agents should omit private design details. Files and longer reports require a separate one-off sharing request. The receiving service also records your IP address. Enabling does not upload saved observations.</p>
-<label><input id="feedback-enabled" type="checkbox" disabled> Share brief tool feedback automatically for this build root</label>
-<button id="feedback-save" disabled>Save sharing choice</button>
-<p>This choice persists across restarts for this build root and recipient only. Uncheck and save to revoke it. A request already in flight may finish.</p>
-<h3>Share diagnostics separately</h3>
-<p>Prepare a local payload with <code>agentcad feedback "observation" --diagnostics</code>. Open its JSON file here. Review the complete payload below; remove fields or redact values before sending. Only this edited JSON object will be uploaded to the recipient above.</p>
-<input id="feedback-file" type="file" accept="application/json,.json" aria-label="Open local diagnostic JSON">
-<textarea id="feedback-payload" aria-label="Complete diagnostic payload; edit to redact" spellcheck="false"></textarea>
-<label><input id="feedback-authorize" type="checkbox"> I reviewed the complete edited payload and authorize this diagnostic upload to the recipient above.</label>
-<button id="feedback-send" disabled>Send reviewed diagnostics once</button>
-<p id="feedback-result" role="status"></p>
-</aside>
-<aside id="evidence-panel" hidden><h2>Checks and diagnostics</h2><div id="evidence-content"></div></aside>
-<script>
-const feedbackPanel = document.querySelector('#feedback-panel');
-const feedbackToggle = document.querySelector('#feedback-toggle');
-const feedbackEnabled = document.querySelector('#feedback-enabled');
-const feedbackSave = document.querySelector('#feedback-save');
-const feedbackPayload = document.querySelector('#feedback-payload');
-const feedbackAuthorize = document.querySelector('#feedback-authorize');
-const feedbackSend = document.querySelector('#feedback-send');
-const feedbackResult = document.querySelector('#feedback-result');
-let feedbackPolicy = null, feedbackFileSequence = 0;
-const feedbackToken = location.pathname.split('/')[2];
-async function feedbackRequest(route, payload) {
-  const response = await fetch('feedback/' + route, {
-    method:payload ? 'POST' : 'GET', cache:'no-store',
-    headers:{'Content-Type':'application/json', 'X-AgentCAD-Feedback-Token':feedbackToken},
-    ...(payload ? {body:JSON.stringify({...payload, human_authorized:true, recipient:feedbackPolicy.recipient})} : {})
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Feedback unavailable');
-  return data;
+interface Build {
+  artifact?: string;
+  label?: string;
+  message?: string;
+  geometry_available?: boolean;
+  revision_id?: string | null;
+  status?: string;
+  version?: number;
+  view_id?: string;
+  viewer_config?: ViewerUpdate | null;
 }
-async function loadFeedbackPolicy() {
-  feedbackSave.disabled = true; feedbackEnabled.disabled = true;
-  try {
-    feedbackPolicy = await feedbackRequest('policy');
-    feedbackEnabled.checked = feedbackPolicy.enabled;
-    feedbackToggle.textContent = 'Feedback sharing: ' + (feedbackPolicy.enabled ? 'on' : 'off');
-    document.querySelector('#feedback-recipient').textContent = 'Recipient: AgentCAD team — ' + feedbackPolicy.recipient;
-    document.querySelector('#feedback-scope').textContent = 'Build root: ' + feedbackPolicy.scope;
-    feedbackSave.disabled = false; feedbackEnabled.disabled = false;
-    feedbackSend.disabled = !feedbackAuthorize.checked;
-  } catch (error) {
-    feedbackPolicy = null; feedbackSend.disabled = true;
-    feedbackToggle.textContent = 'Feedback sharing: unavailable';
-    feedbackResult.textContent = error.message;
-  }
+
+interface ViewerUpdate {
+  config_nonce?: string;
 }
-feedbackToggle.onclick = () => { feedbackPanel.hidden = !feedbackPanel.hidden; if (!feedbackPanel.hidden) loadFeedbackPolicy(); };
-document.querySelector('#feedback-close').onclick = () => { feedbackPanel.hidden = true; };
-feedbackSave.onclick = async () => {
-  feedbackSave.disabled = true;
-  try {
-    await feedbackRequest('policy', {enabled:feedbackEnabled.checked});
-    await loadFeedbackPolicy();
-    feedbackResult.textContent = 'Sharing choice saved.';
-  } catch (error) { feedbackResult.textContent = error.message; feedbackSave.disabled = false; }
-};
-function resetDiagnosticAuthorization() { feedbackAuthorize.checked = false; feedbackSend.disabled = true; }
-feedbackPayload.oninput = resetDiagnosticAuthorization;
-document.querySelector('#feedback-file').onchange = async event => {
-  resetDiagnosticAuthorization();
-  const file = event.target.files[0], sequence = ++feedbackFileSequence;
-  if (!file) return;
-  try {
-    if (file.size > 2_000_000) throw new Error('Choose diagnostic JSON smaller than 2 MB.');
-    const text = await file.text();
-    if (sequence !== feedbackFileSequence) return;
-    feedbackPayload.value = text;
-    resetDiagnosticAuthorization();
-  } catch (error) { feedbackResult.textContent = error.message; }
-};
-feedbackAuthorize.onchange = () => { feedbackSend.disabled = !feedbackPolicy || !feedbackAuthorize.checked; };
-feedbackSend.onclick = async () => {
-  feedbackSend.disabled = true;
-  try {
-    const payload = JSON.parse(feedbackPayload.value);
-    if (!payload || Array.isArray(payload) || typeof payload !== 'object' || !Object.keys(payload).length) throw new Error('Enter a nonempty JSON object.');
-    const result = await feedbackRequest('diagnostics', {payload});
-    feedbackResult.textContent = result.remote === 'sent'
-      ? 'Diagnostics stored remotely. Notification: ' + (result.discord || 'unknown') + '.'
-      : 'Upload not confirmed; local copy saved. ' + result.remote;
-    resetDiagnosticAuthorization();
-  } catch (error) { feedbackResult.textContent = error.message; resetDiagnosticAuthorization(); }
-};
+
+/** What the service answers at `state`. */
+interface ProjectState {
+  accepted?: Build | null;
+  attempt?: Build | null;
+  experimental_changes?: boolean;
+  latest?: Build | null;
+  latest_build?: Build | null;
+  pinned_version?: Build | null;
+  pinned_view?: Build | null;
+  selected?: Build | null;
+  viewer_config?: ViewerUpdate | null;
+  viewer_config_reset_nonce?: string | null;
+}
+
+/** A build that has a frame on the page. */
+interface Shown extends Build {
+  artifact: string;
+  element: HTMLIFrameElement;
+  ready?: boolean;
+  snapshotBlobUrl?: string | null;
+  snapshotCaching?: boolean;
+  timer?: number;
+}
+
 loadFeedbackPolicy();
-const status = document.querySelector('#status');
-const frames = document.querySelector('#frames');
-const snapshot = document.querySelector('#snapshot');
+const status = byId('status');
+const frames = byId('frames');
+const snapshot = byId<HTMLAnchorElement>('snapshot');
 const client = crypto.randomUUID();
 const OFFLINE_GRACE_FAILURES = 3;
 const OFFLINE_BACKOFF_MS = [1000, 1000, 2000, 5000, 15000];
-let current = null, pending = null, latestState = null;
-let connectionState = 'live'; // 'live' | 'offline' | 'archived'
+let current: Shown | null = null, pending: Shown | null = null;
+let latestState: ProjectState | null = null;
+let connectionState: 'live' | 'offline' | 'archived' = 'live';
 let archivedReason = '';
 let missingViewerReason = '';
 let consecutiveFailures = 0;
-let pollTimer = null;
+let pollTimer: number | null = null;
 let pollInFlight = false;
 let restoreWarning = '';
-let lastAppliedConfigNonce = null;
-let lastAppliedResetNonce = undefined;
+let lastAppliedConfigNonce: string | null = null;
+let lastAppliedResetNonce: string | null | undefined;
 let pinnedRevision = new URL(location.href).searchParams.get('revision');
 let pinnedView = new URL(location.href).searchParams.get('view');
 let pinnedVersion = new URL(location.href).searchParams.get('version');
-let evidenceKey = null;
-let evidenceInFlight = null, evidenceSequence = 0;
-function acceptedIdentity(value) {
+let evidenceKey: string | null = null;
+let evidenceInFlight: string | null = null, evidenceSequence = 0;
+
+function acceptedIdentity(value: Build | null | undefined) {
   return JSON.stringify([value?.revision_id ?? null, value?.version ?? null]);
 }
+
 function evidenceContext() {
   return JSON.stringify([latestState?.selected?.revision_id, latestState?.selected?.status,
     pinnedRevision, acceptedIdentity(latestState?.accepted)]);
 }
-const pin = document.querySelector('#pin'), follow = document.querySelector('#follow');
-const accepted = document.querySelector('#accepted');
-const latestBuildLink = document.querySelector('#latest-build');
-const evidenceToggle = document.querySelector('#evidence-toggle');
-const evidencePanel = document.querySelector('#evidence-panel');
-function setPin(revision) {
+
+const pin = byId('pin'), follow = byId('follow');
+const accepted = byId<HTMLAnchorElement>('accepted');
+const latestBuildLink = byId<HTMLAnchorElement>('latest-build');
+const evidenceToggle = byId('evidence-toggle');
+const evidencePanel = byId('evidence-panel');
+
+function setPin(revision: string | null) {
   pinnedRevision = revision;
   const url = new URL(location.href);
   if (revision) url.searchParams.set('revision', revision); else url.searchParams.delete('revision');
@@ -205,7 +94,9 @@ function setPin(revision) {
 }
 pin.onclick = () => { if (current?.revision_id) setPin(current.revision_id); };
 follow.onclick = () => setPin(null);
+
 evidenceToggle.onclick = () => { evidencePanel.hidden = !evidencePanel.hidden; if (!evidencePanel.hidden) loadEvidence(); };
+
 async function loadEvidence() {
   const revision = latestState?.selected?.revision_id;
   if (!revision || (pinnedRevision && pinnedRevision !== revision)) return;
@@ -214,7 +105,7 @@ async function loadEvidence() {
   const baseline = acceptedIdentity(latestState?.accepted);
   const sequence = ++evidenceSequence;
   evidenceInFlight = key;
-  const container = document.querySelector('#evidence-content');
+  const container = byId('evidence-content');
   container.textContent = 'Loading saved checks…';
   try {
     const response = await fetch('evidence/' + revision + '.json', {cache:'no-store', signal:AbortSignal.timeout(4000)});
@@ -225,7 +116,7 @@ async function loadEvidence() {
     if (sequence !== evidenceSequence || key !== evidenceContext()
         || acceptedIdentity(data.accepted) !== baseline) return;
     container.textContent = '';
-    const text = (tag, value) => { const node = document.createElement(tag); node.textContent = value; container.appendChild(node); };
+    const text = (tag: string, value: string) => { const node = document.createElement(tag); node.textContent = value; container.appendChild(node); };
     text('p', 'Revision ' + revision + '. Viewing does not accept this candidate.');
     for (const check of data.checks.results || []) {
       const observed = check.observed;
@@ -254,22 +145,30 @@ async function loadEvidence() {
     if (sequence === evidenceSequence) evidenceInFlight = null;
   }
 }
-function snapshotFilename(item) {
+
+/** The same view as one file that opens without this server. */
+function standaloneUrl(item: Shown) {
+  return item.artifact.replace(/viewer\.html$/, 'snapshot.html');
+}
+
+function snapshotFilename(item: Shown) {
   const raw = (item?.label || (item?.version ? 'v' + item.version : '') || item?.view_id || 'snapshot')
     .toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
   return `agentcad-${raw || 'snapshot'}.html`;
 }
-function revokeSnapshotBlob(item) {
+
+function revokeSnapshotBlob(item: Shown | null) {
   if (item?.snapshotBlobUrl) {
     URL.revokeObjectURL(item.snapshotBlobUrl);
     item.snapshotBlobUrl = null;
   }
 }
-async function cacheSnapshotBlob(item) {
+
+async function cacheSnapshotBlob(item: Shown) {
   if (!item?.artifact || item.snapshotCaching || item.snapshotBlobUrl) return;
   item.snapshotCaching = true;
   try {
-    const resp = await fetch(item.artifact, {cache:'no-store', signal:AbortSignal.timeout(8000)});
+    const resp = await fetch(standaloneUrl(item), {cache:'no-store', signal:AbortSignal.timeout(8000)});
     if (!resp.ok) return;
     const html = await resp.text();
     if (current !== item && pending !== item) return;
@@ -281,6 +180,7 @@ async function cacheSnapshotBlob(item) {
     item.snapshotCaching = false;
   }
 }
+
 function syncSnapshotLink() {
   if (!current?.artifact) {
     snapshot.hidden = true;
@@ -289,7 +189,7 @@ function syncSnapshotLink() {
   if (connectionState === 'live') {
     snapshot.hidden = false;
     snapshot.textContent = 'Version snapshot ↗';
-    snapshot.href = current.artifact;
+    snapshot.href = standaloneUrl(current);
     snapshot.target = '_blank';
     snapshot.rel = 'noopener';
     snapshot.removeAttribute('download');
@@ -308,12 +208,14 @@ function syncSnapshotLink() {
     snapshot.hidden = true;
   }
 }
-function connectionStatusSuffix(liveSuffix) {
+
+function connectionStatusSuffix(liveSuffix: string) {
   if (connectionState === 'offline') return current ? ' — Offline · Static view' : ' — Offline';
   if (connectionState === 'archived') return current ? ' — Archived · Static view' : ' — Project unavailable';
   return liveSuffix;
 }
-function applyConnectionMeta(isWarning) {
+
+function applyConnectionMeta(isWarning: boolean) {
   status.dataset.connectionState = connectionState;
   status.classList.toggle('warning', Boolean(isWarning));
   status.classList.toggle('static-mode', connectionState !== 'live' && !isWarning);
@@ -329,11 +231,13 @@ function applyConnectionMeta(isWarning) {
     status.removeAttribute('title');
   }
 }
+
 function notifyFrameConnection(targetFrame = current) {
   if (targetFrame?.element?.contentWindow) {
     send(targetFrame, 'agentcad:connection', {state: connectionState});
   }
 }
+
 function showStatus() {
   if (missingViewerReason && connectionState === 'live') {
     document.body.classList.remove('experimental');
@@ -355,9 +259,9 @@ function showStatus() {
     pin.hidden = !shown?.revision_id || Boolean(pinnedRevision);
     follow.hidden = !pinnedRevision;
     accepted.hidden = !latestState.accepted?.revision_id;
-    if (!accepted.hidden) accepted.href = '?revision=' + latestState.accepted.revision_id;
+    accepted.href = '?revision=' + (latestState.accepted?.revision_id ?? '');
     evidenceToggle.hidden = !selected?.revision_id;
-    const identity = item => item?.revision_id || (item?.version ? 'v' + item.version : 'none');
+    const identity = (item: Build | null | undefined) => item?.revision_id || (item?.version ? 'v' + item.version : 'none');
     const older = shown && shown.revision_id !== selected?.revision_id;
     status.textContent = `${pinnedRevision ? 'Pinned' : 'Working'} — ${selected?.status || 'Checking'} · ${selected?.label || ''} · ${identity(selected)}`
       + ` — ${older ? 'Showing older geometry' : 'Showing'} ${identity(shown)}`
@@ -368,7 +272,7 @@ function showStatus() {
     status.dataset.selectedRevision = selected?.revision_id || '';
     status.dataset.displayedRevision = shown?.revision_id || '';
     status.dataset.acceptedRevision = latestState.accepted?.revision_id || '';
-    applyConnectionMeta(Boolean(older) || ['Failed','Unavailable','Not accepted'].includes(selected?.status));
+    applyConnectionMeta(Boolean(older) || ['Failed','Unavailable','Not accepted'].includes(selected?.status ?? ''));
     if (!evidencePanel.hidden) loadEvidence();
     return;
   }
@@ -398,41 +302,46 @@ function showStatus() {
   const failed = attempt && attempt.status !== 'success';
   const label = current ? (current.revision_id ? `Showing retained revision ${current.revision_id}` : current.view_id ? `Viewing ${current.label || current.view_id}` : `Showing v${current.version} · ${current.label}`) : 'Waiting for a completed viewer';
   const newer = latestState?.latest?.artifact !== current?.artifact;
-  const checkStatus = {
+  const checkStatuses: Record<string, string> = {
     checks_failed: 'blocked by failed checks',
     checks_pending: 'awaiting checks',
     checks_unavailable: 'blocked by unavailable checks',
     not_promoted: 'not accepted; selection or evidence changed',
     staged: 'staged; checks passed',
-  }[attempt?.status];
+  };
+  const checkStatus = checkStatuses[attempt?.status ?? ''];
   const liveSuffix = attempt?.status === 'preview_unavailable' ? ' — Latest build succeeded; preview unavailable'
-    : attempt?.status === 'accepted_without_viewer' ? ` — Accepted ${attempt.label}; showing previous model. Open the accepted STEP to review.`
-    : checkStatus ? ` — Latest edit ${checkStatus} (${attempt.label || 'unlabeled'}); keeping last accepted model`
+    : attempt?.status === 'accepted_without_viewer' ? ` — Accepted ${attempt?.label}; showing previous model. Open the accepted STEP to review.`
+    : checkStatus ? ` — Latest edit ${checkStatus} (${attempt?.label || 'unlabeled'}); keeping last accepted model`
     : failed ? ` — Latest build failed (${attempt.label || 'unlabeled'}); keeping last good model`
     : newer ? ' — Loading latest build…' : ' — Up to date';
   status.textContent = label + connectionStatusSuffix(liveSuffix) + restoreWarning;
   applyConnectionMeta(Boolean(failed) || Boolean(restoreWarning));
 }
-function send(frame, type, extra = {}) {
-  frame.element.contentWindow.postMessage({type, ...extra}, location.origin);
+
+function send(frame: Shown, type: string, extra: object = {}) {
+  frame.element.contentWindow?.postMessage({type, ...extra}, location.origin);
 }
-function discardPending(message) {
+
+function discardPending(message: string) {
   if (!pending) return;
   clearTimeout(pending.timer);
   revokeSnapshotBlob(pending);
   pending.element.remove(); pending = null;
   restoreWarning = message; showStatus();
 }
-function load(latest) {
+
+function load(latest: Build & { artifact: string }) {
   const element = document.createElement('iframe');
   element.className = 'pending'; element.title = latest.version ? `Version ${latest.version}` : (latest.label || latest.view_id || 'Model viewer');
-  const item = {...latest, element};
+  const item: Shown = {...latest, element};
   pending = item;
-  item.timer = setTimeout(() => discardPending(' — Preview did not load; retrying'), 45000);
+  item.timer = window.setTimeout(() => discardPending(' — Preview did not load; retrying'), 45000);
   element.src = latest.artifact + '?live=1';
   frames.appendChild(element);
   cacheSnapshotBlob(item);
 }
+
 function maybeApplyViewerConfig() {
   if (!current || pending) return;
   const cfg = latestState?.viewer_config;
@@ -450,6 +359,7 @@ function maybeApplyViewerConfig() {
   if (cfg.config_nonce === lastAppliedConfigNonce) return;
   send(current, 'agentcad:configure', {config: cfg, reset: false});
 }
+
 window.addEventListener('message', event => {
   if (event.origin !== location.origin) return;
   const data = event.data || {};
@@ -509,14 +419,16 @@ window.addEventListener('message', event => {
     discardPending(' — Preview did not load; keeping last good model');
   }
 });
-function schedulePoll(delayMs) {
+
+function schedulePoll(delayMs: number) {
   if (connectionState === 'archived' || missingViewerReason) return;
   if (pollTimer !== null) clearTimeout(pollTimer);
-  pollTimer = setTimeout(() => {
+  pollTimer = window.setTimeout(() => {
     pollTimer = null;
     poll();
   }, delayMs);
 }
+
 function triggerPollNow({ allowArchived = false } = {}) {
   if ((connectionState === 'archived' && !allowArchived) || missingViewerReason || pollInFlight) return;
   if (pollTimer !== null) {
@@ -525,6 +437,7 @@ function triggerPollNow({ allowArchived = false } = {}) {
   }
   poll({ allowArchived });
 }
+
 async function poll({ allowArchived = false } = {}) {
   if (pollInFlight || (connectionState === 'archived' && !allowArchived) || missingViewerReason) return;
   pollInFlight = true;
@@ -564,7 +477,7 @@ async function poll({ allowArchived = false } = {}) {
       return;
     }
     if (!response.ok) throw new Error('unavailable');
-    const result = await response.json();
+    const result: ProjectState = await response.json();
     if (requestedPin !== pinnedRevision || requestedView !== pinnedView || requestedVersion !== pinnedVersion) {
       nextDelay = 0;
     } else {
@@ -574,8 +487,8 @@ async function poll({ allowArchived = false } = {}) {
       archivedReason = '';
       missingViewerReason = '';
       consecutiveFailures = 0;
-      if (wasOffline && !feedbackPolicy) loadFeedbackPolicy();
-      const latest = latestState.latest;
+      if (wasOffline && !feedbackPolicyLoaded()) loadFeedbackPolicy();
+      const latest = result.latest?.artifact ? { ...result.latest, artifact: result.latest.artifact } : null;
       if (pending && latest && pending.artifact !== latest.artifact) discardPending('');
       if (latest && latest.artifact !== current?.artifact && !pending) load(latest);
       else if (pending?.ready && current) send(current, 'agentcad:capture');
@@ -602,16 +515,18 @@ async function poll({ allowArchived = false } = {}) {
   schedulePoll(nextDelay);
 }
 poll();
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     if (connectionState === 'live') consecutiveFailures = 0;
     triggerPollNow({ allowArchived: true });
   }
 });
+
 window.addEventListener('online', () => triggerPollNow());
+
 window.addEventListener('pagehide', () => {
   revokeSnapshotBlob(pending);
   revokeSnapshotBlob(current);
   navigator.sendBeacon('leave', JSON.stringify({client}));
 });
-</script></body></html>'''

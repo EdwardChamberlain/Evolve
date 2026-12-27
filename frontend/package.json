@@ -1,0 +1,26 @@
+{
+  "name": "evolve-frontend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "types": "node scripts/generate-types.mjs",
+    "check": "node scripts/generate-types.mjs --check && tsc --noEmit",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "gif.js": "0.2.0",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/three": "0.160.0",
+    "json-schema-to-typescript": "17.0.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

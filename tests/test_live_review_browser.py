@@ -71,11 +71,11 @@ def test_live_comments_survive_builds_and_preserve_unsent_text(
             assert frame.locator("#comment-text").input_value() == "Please soften this edge."
             frame.click("#save-comment-btn")
             frame = showing(2)
-            frame.wait_for_function("window.agentcadViewer.reviewDebugState().comments.length === 1")
+            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments.length === 1")
             row = frame.locator('.comment-row[data-comment-id="C1"]')
             assert row.locator(".draft-note").inner_text() == "Not visible to the agent yet"
             row.get_by_role("button", name="Send", exact=True).click()
-            frame.wait_for_function("window.agentcadViewer.reviewDebugState().comments[0].status === 'open'")
+            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments[0].status === 'open'")
             # v1 current was A; v2 current is B. The thread follows Current.
             assert frame.locator('.comment-pin[data-comment-id="C1"]').get_attribute("data-role") == "b"
             row.get_by_role("button", name="Reply…").click()
@@ -89,7 +89,7 @@ def test_live_comments_survive_builds_and_preserve_unsent_text(
             assert row.locator(".comment-reply-text").input_value() == "And leave the mounting face flat."
             row.get_by_role("button", name="Send reply").click()
             frame = showing(3)
-            frame.wait_for_function("window.agentcadViewer.reviewDebugState().comments[0]?.replies.length === 1")
+            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments[0]?.replies.length === 1")
             # No comparison was generated for v3, despite successful prior builds.
             previous = runner.invoke(cli, [
                 "review", "comment", "--part", "plate", "--scope", "previous", "--message", "Compare",
@@ -99,13 +99,13 @@ def test_live_comments_survive_builds_and_preserve_unsent_text(
             assert agent["comment"]["target"]["model"] == "a"
             # Move focus away from an empty reply box so background polling resumes.
             frame.click("#comments-panel h2")
-            frame.wait_for_function("window.agentcadViewer.reviewDebugState().comments.length === 2", timeout=8000)
+            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments.length === 2", timeout=8000)
             agent_row = frame.locator('.comment-row[data-comment-id="C2"]')
             assert agent_row.locator(".author").inner_text().lower() == "agent"
             agent_row.get_by_role("button", name="Reply…").click()
             agent_row.locator(".comment-reply-text").fill("Yes, thank you.")
             agent_row.get_by_role("button", name="Resolve", exact=True).click()
-            frame.wait_for_function("window.agentcadViewer.reviewDebugState().comments[1].status === 'resolved'")
+            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments[1].status === 'resolved'")
             stored = invoke("review", "show", "C2")["comment"]
             assert stored["replies"][-1]["actor"] == "human"
             assert stored["replies"][-1]["text"] == "Yes, thank you."

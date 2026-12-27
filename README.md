@@ -407,6 +407,19 @@ hosted remote MCP endpoint or a general remote mode for local commands.
 
 - Python 3.12 or newer
 
+## Work on Evolve from source
+
+The viewer's pages are written in TypeScript in `frontend/` and built into the
+Python package, so a source checkout also needs Node 22.19 or newer:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run build
+pip install -e '.[mcp,dev]'
+```
+
+Node is not needed to use an installed wheel.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).

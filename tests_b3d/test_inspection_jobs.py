@@ -214,7 +214,7 @@ def test_configuration_and_baseline_binding(isolated_dir, monkeypatch):
 
 @pytest.mark.parametrize("source_marker", [True, False])
 def test_import_deadline_retry_cli_mcp_and_executable_actions(runner, isolated_dir, monkeypatch, source_marker):
-    monkeypatch.setattr("agentcad.project_viewer.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
     if source_marker:
         (isolated_dir / "agentcad.toml").write_text('build_dir = "CAD artifacts"\n', encoding="utf-8")
     args = ["import", str(REAL), "--init", "--no-view", "--no-diff", "--no-inspection-image",

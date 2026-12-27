@@ -1,0 +1,161 @@
+"""The contract between the Python side and the viewer pages."""
+import json
+import re
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+import jsonschema
+import pytest
+
+import agentcad.viewer
+from agentcad.viewer import ViewerUnavailable, snapshot
+from agentcad.viewer import state as live
+from agentcad.viewer.payload import build_payload, media, with_media_links
+from agentcad.viewer.revisions import list_revisions
+
+SCHEMA = json.loads(
+    (Path(agentcad.viewer.__file__).parent / "payload.schema.json").read_text(encoding="utf-8")
+)
+GLB = b"glTF model bytes"
+PNG = b"\x89PNG picture bytes"
+
+
+def check(payload):
+    jsonschema.validate(payload, SCHEMA)
+    return payload
+
+
+@pytest.fixture
+def files(tmp_path):
+    (tmp_path / "model.glb").write_bytes(GLB)
+    (tmp_path / "preview.png").write_bytes(PNG)
+    return tmp_path
+
+
+def test_smallest_and_fullest_views_match_the_schema(files):
+    check(build_payload(files / "model.glb"))
+    check(build_payload(
+        files / "model.glb",
+        files / "model.glb",
+        label_a="before",
+        label_b="after",
+        default_mode="side-by-side",
+        preview_png=files / "preview.png",
+        parts=[{"id": "deck", "name": "Deck", "color": "gray", "metrics": {"volume": 1}}],
+        parts_model="b",
+        previous_parts=[{"id": "deck"}],
+        groups=[{"id": "frame", "part_ids": ["deck"], "color": None}],
+    ))
+
+
+def test_a_view_without_required_data_fails_the_schema(files):
+    payload = build_payload(files / "model.glb")
+    del payload["models"]
+    with pytest.raises(jsonschema.ValidationError):
+        check(payload)
+
+
+def test_snapshot_returns_exactly_the_data_written(files):
+    hostile = 'x</script><script>alert(1)</script><!-- "quoted" \u2028 \u2192'
+    out = files / "viewer.html"
+    snapshot.write_snapshot(out, files / "model.glb", label_a=hostile)
+    html = out.read_text(encoding="utf-8")
+    assert "alert(1)</script>" not in html
+    payload = check(snapshot.read_payload(html))
+    assert payload["models"]["a"]["label"] == hostile
+    assert media(payload, "model-a.glb") == (GLB, "application/octet-stream")
+
+
+def test_snapshot_page_needs_no_other_files(files):
+    out = files / "viewer.html"
+    snapshot.write_snapshot(out, files / "model.glb")
+    page = re.sub(r"<script\b(?![^>]*\bsrc=).*?</script>", "", out.read_text(encoding="utf-8"), flags=re.DOTALL)
+    assert not re.search(r"<(script|link|img)\b[^>]*(src|href)=\"(?!data:)[^\"]+\"", page)
+
+
+def test_links_replace_only_the_files_a_view_has(files):
+    payload = build_payload(files / "model.glb", preview_png=files / "preview.png")
+    linked = check(with_media_links(payload))
+    assert linked["models"] == {"a": {"url": "model-a.glb", "label": "model.glb"}, "b": None}
+    assert linked["images"]["preview"] == "preview.png"
+    assert linked["images"]["diff_side"] is None
+    assert payload["models"]["a"]["url"].startswith("data:")
+    assert media(payload, "model-b.glb") is None
+    assert media(payload, "preview.png") == (PNG, "image/png")
+
+
+def test_missing_frontend_says_how_to_build_it(files, monkeypatch):
+    monkeypatch.setattr(snapshot, "DIST", files / "nowhere")
+    with pytest.raises(ViewerUnavailable, match="npm --prefix frontend run build"):
+        snapshot.write_snapshot(files / "viewer.html", files / "model.glb")
+    assert not (files / "viewer.html").exists()
+
+
+def test_commands_report_a_missing_frontend_as_json(files, monkeypatch, runner):
+    from agentcad.cli import cli
+
+    monkeypatch.chdir(files)
+    monkeypatch.setattr(snapshot, "DIST", files / "nowhere")
+    result = runner.invoke(cli, ["view", "model.glb", "--no-open"])
+    assert result.exit_code == 1
+    response = json.loads(result.stdout)
+    assert response["command"] == "view" and response["status"] == "error"
+    assert "npm --prefix frontend run build" in response["message"]
+
+
+def test_revisions_are_listed_newest_first_whatever_their_store():
+    record = {
+        "versions": {"2": "x", "10": "x", "1": "x"},
+        "version_labels": {"2": "second", "10": "tenth"},
+        "latest": {"version": 10, "label": "tenth"},
+        "working_snapshots": {
+            "r_a": {"revision_id": "r_a", "label": "older", "generation": 1, "artifact": "revisions/a"},
+            "r_b": {"revision_id": "r_b", "label": "newer", "generation": 2, "artifact": "revisions/b"},
+        },
+    }
+    rows = list_revisions(record)
+    assert [row["id"] for row in rows] == ["r_b", "r_a", "v10", "v2", "v1"]
+    assert [row["id"] for row in rows if row["latest"]] == ["v10"]
+    assert rows[-1] == {
+        "id": "v1", "kind": "build", "label": "v1", "page": "artifacts/1/viewer.html", "latest": False,
+    }
+    assert list_revisions({}) == []
+
+
+def test_service_serves_page_data_and_files_separately(files, monkeypatch):
+    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(files / "runtime"))
+    root = files / "project"
+    version = root / "v1_part"
+    version.mkdir(parents=True)
+    (version / "output.glb").write_bytes(GLB)
+    (version / "meta.json").write_text(json.dumps({
+        "status": "success", "version": 1, "label": "part",
+        "artifacts": {"viewer": {"status": "success"}},
+    }))
+    snapshot.write_snapshot(
+        version / "viewer.html", version / "output.glb",
+        label_a="part", preview_png=files / "preview.png",
+    )
+    live.publish(root, version, started_ns=1)
+
+    def read(url):
+        with urlopen(url, timeout=3) as response:
+            return response.read(), response.headers["Content-Type"]
+
+    try:
+        base = live.open_project(root, lambda url: True)["url"]
+        view = base + "artifacts/1/"
+        page, _ = read(view + "viewer.html")
+        assert snapshot.read_payload(page.decode("utf-8")) is None
+        data = check(json.loads(read(view + "data.json")[0]))
+        assert read(view + data["models"]["a"]["url"]) == (GLB, "application/octet-stream")
+        assert read(view + data["images"]["preview"]) == (PNG, "image/png")
+        assert read(view + "snapshot.html")[0] == (version / "viewer.html").read_bytes()
+        assert [row["id"] for row in json.loads(read(base + "revisions")[0])["revisions"]] == ["v1"]
+        for missing in ("model-b.glb", "meta.json", "output.glb", "viewer.html/x"):
+            with pytest.raises(HTTPError) as caught:
+                read(view + missing)
+            assert caught.value.code == 404
+    finally:
+        live.stop_service()

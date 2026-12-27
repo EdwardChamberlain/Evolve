@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="%FAVICON%">
+<title>AgentCAD · Live project</title>
+</head><body>
+<header><button id="feedback-toggle">Feedback sharing: loading…</button><strong>AgentCAD · Live</strong><span id="status" role="status">Connecting…</span>
+<button id="pin" hidden>Pin this revision</button><button id="follow" hidden>Follow working</button>
+<a id="accepted" hidden>Review accepted</a><a id="latest-build" hidden>Latest build</a><button id="evidence-toggle" hidden>Checks and diagnostics</button>
+<a id="snapshot" target="_blank" rel="noopener" hidden>Version snapshot ↗</a></header>
+<main id="frames"></main>
+<aside id="feedback-panel" aria-label="Feedback sharing" hidden>
+<button id="feedback-close">Close</button><h2>Feedback sharing</h2>
+<p>Help improve AgentCAD by sharing brief tool feedback automatically.</p>
+<p id="feedback-recipient"></p><p id="feedback-scope"></p>
+<p>Off by default. When enabled, future brief agent observations (up to 2,000 characters) and the AgentCAD version go to the AgentCAD team at the recipient above. No command history, results, project files, paths or runtime details are attached. Observation text itself is shared: agents should omit private design details. Files and longer reports require a separate one-off sharing request. The receiving service also records your IP address. Enabling does not upload saved observations.</p>
+<label><input id="feedback-enabled" type="checkbox" disabled> Share brief tool feedback automatically for this build root</label>
+<button id="feedback-save" disabled>Save sharing choice</button>
+<p>This choice persists across restarts for this build root and recipient only. Uncheck and save to revoke it. A request already in flight may finish.</p>
+<h3>Share diagnostics separately</h3>
+<p>Prepare a local payload with <code>agentcad feedback "observation" --diagnostics</code>. Open its JSON file here. Review the complete payload below; remove fields or redact values before sending. Only this edited JSON object will be uploaded to the recipient above.</p>
+<input id="feedback-file" type="file" accept="application/json,.json" aria-label="Open local diagnostic JSON">
+<textarea id="feedback-payload" aria-label="Complete diagnostic payload; edit to redact" spellcheck="false"></textarea>
+<label><input id="feedback-authorize" type="checkbox"> I reviewed the complete edited payload and authorize this diagnostic upload to the recipient above.</label>
+<button id="feedback-send" disabled>Send reviewed diagnostics once</button>
+<p id="feedback-result" role="status"></p>
+</aside>
+<aside id="evidence-panel" hidden><h2>Checks and diagnostics</h2><div id="evidence-content"></div></aside>
+<script type="module" src="/src/project/main.ts"></script>
+</body>
+</html>

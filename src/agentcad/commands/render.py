@@ -12,7 +12,7 @@ from agentcad.commands._daemon_routing import (
 )
 from agentcad.commands._input_recovery import missing_step_payload
 from agentcad.view_spec import parse_view_spec
-from agentcad.viewer_config import parse_section_spec
+from agentcad.viewer.config import parse_section_spec
 
 MAX_RENDER_DIMENSION = 8192
 MAX_RENDER_PIXELS = 32_000_000

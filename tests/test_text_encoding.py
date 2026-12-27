@@ -15,7 +15,7 @@ import pytest
 
 from agentcad.commands.instructions import install_instructions, instructions_status
 from agentcad.commands.skill import install_skill, skill_status
-from agentcad.commands.view import _render_unified
+from agentcad.viewer.snapshot import read_payload, write_snapshot
 from agentcad.project import ProjectError
 
 
@@ -51,10 +51,11 @@ def test_encoding_fixture_controls_actual_file_io(tmp_path, cp1252_default, enco
 
 def test_viewer_html_is_written_as_utf8(tmp_path, cp1252_default):
     out = tmp_path / "viewer.html"
-    _render_unified(out, None, label_a="contour \u2192 mold")
+    write_snapshot(out, None, label_a="contour \u2192 mold")
     data = out.read_bytes()
-    data.decode("utf-8")
-    assert "\u2192".encode("utf-8") in data
+    page = data.decode("utf-8")
+    assert not page.isascii()
+    assert read_payload(page)["models"]["a"]["label"] == "contour \u2192 mold"
 
 
 def test_instruction_files_are_written_as_utf8(tmp_path, cp1252_default):

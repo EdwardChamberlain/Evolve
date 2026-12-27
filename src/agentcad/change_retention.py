@@ -166,7 +166,7 @@ def begin_change(*, command: str, label: str, source: bytes, source_name: str, m
     if request is not None:
         request.bind_attempt(attempt)
     try:
-        from agentcad.working_viewer import enable
+        from agentcad.viewer.working import enable
         enable(layout.build_root)
     except Exception:
         pass  # Optional viewer availability cannot prevent a retained edit.

@@ -10,6 +10,7 @@ from pathlib import Path
 import click
 
 from agentcad.project import ProjectError, format_response, get_project
+from agentcad.viewer import ViewerUnavailable
 
 from agentcad.session_log import SessionLogger
 from agentcad.commands.check_spec import check_spec
@@ -479,7 +480,7 @@ class _InvocationOutput:
                         from agentcad.change_retention import attach_change
 
                         payload = attach_change(payload)
-                        from agentcad.working_viewer import finish_response as finish_working_view
+                        from agentcad.viewer.working import finish_response as finish_working_view
                         payload = finish_working_view(payload)
                         from agentcad.change_recovery import finish_response as finish_recovery
                         payload = finish_recovery(payload)
@@ -857,6 +858,12 @@ class _LoggingGroup(click.Group):
                                outputs={"step": None})
             click.echo(json.dumps(payload))
             sys.exit(1)
+        except ViewerUnavailable as exc:
+            ctx.meta["command_exit_code"] = 1
+            click.echo(json.dumps({
+                "command": ctx.invoked_subcommand, "status": "error", "message": str(exc),
+            }))
+            sys.exit(1)
         except click.exceptions.Exit:
             # Help and explicit Click exits are control flow, not import failures.
             raise
@@ -892,7 +899,7 @@ class _LoggingGroup(click.Group):
             return
         if not ctx.meta.get("experimental_changes"):
             try:
-                from agentcad.working_viewer import use_standard
+                from agentcad.viewer.working import use_standard
                 use_standard(root)
             except Exception:
                 pass  # Viewer availability cannot change an ordinary CAD result.
@@ -923,7 +930,7 @@ class _LoggingGroup(click.Group):
         )
         if failed or unavailable:
             try:
-                from agentcad.project_viewer import record_failure
+                from agentcad.viewer.state import record_failure
                 attempt_status = result["status"] if checks_blocked else (
                     "failed" if failed else "preview_unavailable"
                 )

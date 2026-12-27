@@ -25,3 +25,4 @@ v[0-9][0-9]_*/
 
 # Agent friction-check artefacts
 .context/
+node_modules/

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from agentcad.viewer.snapshot import read_payload
 from agentcad.cli import cli
 from agentcad.step_io import load_cad_shape
 from agentcad.validation import validate_shape, _layer_structure
@@ -263,10 +264,10 @@ def test_validation_view_embeds_actual_failure_markers(runner, isolated_dir):
     data = json.loads(result.stdout)
     assert data["mode"] == "validation" and data["is_valid"] is False
     assert data["url"].startswith("http://127.0.0.1:")
-    html = Path(data["snapshot"]).read_text()
-    assert '"validation_markers": [{"kind": "edge"' in html
-    assert 'sew_coincident_faces' in html
-    assert "marker.points.map(cadPointToViewer)" in html
+    review = read_payload(Path(data["snapshot"]).read_text(encoding="utf-8"))["review"]
+    assert review["validation_markers"][0]["kind"] == "edge"
+    assert review["validation_markers"][0]["points"]
+    assert "sew_coincident_faces" in json.dumps(review)
 
 
 @pytest.mark.parametrize("case", [k for k, v in CATALOG.items() if v["expected_gate"] == "fail"])

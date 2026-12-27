@@ -30,7 +30,7 @@ REAL_SOURCE = REPO / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
 
 @pytest.fixture(autouse=True)
 def no_viewer_service(monkeypatch):
-    monkeypatch.setattr("agentcad.project_viewer.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
 
 
 def _args(source=REAL_SOURCE, key="supplier:1", *options):
@@ -81,7 +81,7 @@ def test_lost_response_replays_without_new_version_or_side_effects(runner, isola
         pytest.fail("Replay attempted new CAD/viewer work")
 
     monkeypatch.setattr("agentcad.commands.import_cmd._import_impl", unexpected)
-    monkeypatch.setattr("agentcad.project_viewer.record_failure", unexpected)
+    monkeypatch.setattr("agentcad.viewer.state.record_failure", unexpected)
     result, replay = _invoke(runner, _args())
     assert result.exit_code == 0
     expected = deepcopy(recorded)
@@ -672,7 +672,7 @@ import importlib, json, os, sys, time
 from pathlib import Path
 from agentcad.cli import cli
 import agentcad.import_requests as requests
-import agentcad.project_viewer as viewer
+import agentcad.viewer.state as viewer
 import agentcad.versioning as versioning
 
 viewer.handoff = lambda *a, **kw: None

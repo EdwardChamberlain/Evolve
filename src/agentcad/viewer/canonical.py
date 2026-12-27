@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 from agentcad.project import ProjectLayout, get_project
 
 

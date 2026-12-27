@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 from agentcad.cli import cli
 
 

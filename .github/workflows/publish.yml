@@ -20,6 +20,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: ./.github/actions/build-frontend
+
       - name: Build package
         run: |
           pip install build

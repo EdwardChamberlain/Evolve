@@ -48,7 +48,7 @@ def source(root, kind):
 
 @pytest.mark.parametrize('kind', ['real', 'assembly', 'many'])
 def test_default_import(runner, isolated_dir, monkeypatch, kind):
-    monkeypatch.setattr('agentcad.project_viewer.handoff', lambda *a, **kw: None)
+    monkeypatch.setattr('agentcad.viewer.state.handoff', lambda *a, **kw: None)
     result, data = invoke(runner, ['import', str(source(isolated_dir, kind)), '--init', '--no-view', '--no-diff'])
     assert result.exit_code == 0 and data['core']['status'] == 'success', data
     _assert_budget(data)
@@ -118,7 +118,7 @@ def test_default_mcp(isolated_dir, kind):
 
 
 def test_same_key_delivery_modes(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr('agentcad.project_viewer.handoff', lambda *a, **kw: None)
+    monkeypatch.setattr('agentcad.viewer.state.handoff', lambda *a, **kw: None)
     args = ['import', str(REAL), '--init', '--no-view', '--no-diff', '--idempotency-key', 'default']
     first, data = invoke(runner, args)
     assert first.exit_code == 0
@@ -141,7 +141,7 @@ def test_same_key_delivery_modes(runner, isolated_dir, monkeypatch):
 
 @pytest.mark.parametrize('options', [['--no-report'], ['--no-inspection-image'], ['--max-images', '0']])
 def test_default_opt_outs(runner, isolated_dir, monkeypatch, options):
-    monkeypatch.setattr('agentcad.project_viewer.handoff', lambda *a, **kw: None)
+    monkeypatch.setattr('agentcad.viewer.state.handoff', lambda *a, **kw: None)
     result, data = invoke(runner, ['import', str(REAL), '--init', '--no-view', '--no-diff', *options])
     assert result.exit_code == 0
     _assert_budget(data)
@@ -157,7 +157,7 @@ def test_default_opt_outs(runner, isolated_dir, monkeypatch, options):
 
 
 def test_default_quota_recovery(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr('agentcad.project_viewer.handoff', lambda *a, **kw: None)
+    monkeypatch.setattr('agentcad.viewer.state.handoff', lambda *a, **kw: None)
     config = isolated_dir / 'agentcad.toml'
     config.write_text('[inspection.cache]\nmax_bytes = 1\n')
     result, data = invoke(runner, ['import', str(REAL), '--init', '--no-view', '--no-diff'])
@@ -191,7 +191,7 @@ def test_default_snapshot_failure(isolated_dir, monkeypatch):
 
 
 def test_default_preserves_live_success(runner, isolated_dir, monkeypatch):
-    from agentcad import project_viewer as live
+    from agentcad.viewer import state as live
 
     runtime = isolated_dir / 'viewer-runtime'
     runtime.mkdir()

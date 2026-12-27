@@ -35,8 +35,22 @@ Use Python 3.12 or newer, as build123d 0.15 requires.
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[mcp,dev]"
+npm --prefix frontend ci
+npm --prefix frontend run build
 pytest
 ```
+
+### Frontend and backend
+
+- `frontend/` holds the viewer pages (TypeScript, built by Vite). Rebuild after
+  changing it; `src/agentcad/viewer/dist/` is generated and not committed.
+- `src/agentcad/viewer/` holds the data, snapshots and local service. Python
+  contains no page markup, and nothing there runs model code.
+- `src/agentcad/viewer/payload.schema.json` is the contract between them. After
+  changing it, run `npm --prefix frontend run types`. `npm --prefix frontend run
+  check` fails if the generated types are stale.
+- A snapshot is one HTML file that must open without a server or a network, so
+  bundle every library.
 
 On headless Linux, run tests that render under a virtual display that does not
 reset between images. Without `-noreset`, renders go missing at random:

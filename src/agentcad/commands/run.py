@@ -903,94 +903,6 @@ def _find_prev_success(versions):
     return None
 
 
-def _normalized_part_value(value):
-    """Normalize nested metric values so harmless float noise is ignored."""
-    if isinstance(value, float):
-        return round(value, 6)
-    if isinstance(value, dict):
-        return {key: _normalized_part_value(value[key]) for key in sorted(value)}
-    if isinstance(value, list):
-        return [_normalized_part_value(item) for item in value]
-    return value
-
-
-def _part_change_summary(previous_parts, current_parts, previous_label):
-    """Build the compact stable-ID part delta embedded in viewer.html."""
-    previous_by_id = {
-        str(part["id"]): part
-        for part in (previous_parts or [])
-        if part.get("id") is not None
-    }
-    current_by_id = {
-        str(part["id"]): part
-        for part in (current_parts or [])
-        if part.get("id") is not None
-    }
-
-    def snapshot(part):
-        return {
-            "id": str(part["id"]),
-            **({"name": part["name"]} if part.get("name") else {}),
-        }
-
-    added = [
-        snapshot(current_by_id[part_id])
-        for part_id in sorted(current_by_id.keys() - previous_by_id.keys())
-    ]
-    removed = [
-        snapshot(previous_by_id[part_id])
-        for part_id in sorted(previous_by_id.keys() - current_by_id.keys())
-    ]
-    renamed = []
-    changed = []
-    for part_id in sorted(previous_by_id.keys() & current_by_id.keys()):
-        before = previous_by_id[part_id]
-        after = current_by_id[part_id]
-        if before.get("name") != after.get("name"):
-            renamed.append({
-                "id": part_id,
-                "from": before.get("name") or part_id,
-                "to": after.get("name") or part_id,
-            })
-
-        fields = []
-        if _normalized_part_value(before.get("metrics")) != _normalized_part_value(
-            after.get("metrics")
-        ):
-            fields.append("geometry")
-        if before.get("part_of") != after.get("part_of"):
-            fields.append("group")
-        if before.get("color") != after.get("color"):
-            fields.append("color")
-        if fields:
-            changed.append({
-                "id": part_id,
-                "name": after.get("name") or part_id,
-                "fields": fields,
-            })
-
-    counts = [
-        (len(added), "added"),
-        (len(removed), "removed"),
-        (len(renamed), "renamed"),
-        (len(changed), "changed"),
-    ]
-    changed_count = sum(count for count, _label in counts)
-    summary = (
-        "No named part changes"
-        if changed_count == 0
-        else " · ".join(f"{count} {label}" for count, label in counts if count)
-    )
-    return {
-        "against": previous_label,
-        "summary": summary,
-        "added": added,
-        "removed": removed,
-        "renamed": renamed,
-        "changed": changed,
-    }
-
-
 def _record_failure(
     script_path,
     label,
@@ -2670,7 +2582,8 @@ def _run_impl(
     # core-only fast path and bypasses this entire visual pipeline.
     if not fast_path:
         from agentcad.export import export_glb
-        from agentcad.commands.view import _render_unified
+        from agentcad.viewer.payload import part_change_summary
+        from agentcad.viewer.snapshot import write_snapshot
 
     viewer_glb_path = version_dir / "output.glb"
     if not fast_path and not viewer_glb_path.exists():
@@ -2711,7 +2624,7 @@ def _run_impl(
                         previous_parts = []
                 except (OSError, json.JSONDecodeError):
                     previous_parts = []
-                part_changes = _part_change_summary(
+                part_changes = part_change_summary(
                     previous_parts, parts_output, prev["label"]
                 )
                 from agentcad.step_io import load_cad_shape
@@ -2888,7 +2801,7 @@ def _run_impl(
                 except Exception:
                     prev_glb_path = None
 
-    from agentcad.canonical_viewer import (
+    from agentcad.viewer.canonical import (
         build_viewer_context,
         viewer_capabilities,
         viewer_handoff_context,
@@ -2911,7 +2824,7 @@ def _run_impl(
     if not fast_path:
         _heartbeat("writing viewer.html…")
         def _write_viewer():
-            _render_unified(
+            write_snapshot(
                 viewer_path,
                 glb_a=prev_glb_path or viewer_glb_path,
                 glb_b=viewer_glb_path if prev_glb_path else None,
@@ -2959,7 +2872,7 @@ def _run_impl(
 
     project_viewer = None
     if viewer_meta:
-        from agentcad.project_viewer import handoff
+        from agentcad.viewer.state import handoff
         project_viewer = handoff(get_project().build_root, version_dir, open_view=open_view)
 
     viewer_opened = bool(project_viewer and project_viewer.get("opened"))

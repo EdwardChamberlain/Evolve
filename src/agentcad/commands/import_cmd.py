@@ -609,7 +609,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff,
     # 8. Visual artifacts (preview, glb, viewer).
     from agentcad.render import render_composite_4view
     from agentcad.export import export_glb
-    from agentcad.commands.view import _render_unified
+    from agentcad.viewer.snapshot import write_snapshot
 
     preview_path = version_dir / "preview.png"
 
@@ -782,7 +782,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff,
         cand = get_project().version_dir(prev) / "output.glb"
         if cand.exists():
             prev_glb = cand
-    from agentcad.canonical_viewer import (
+    from agentcad.viewer.canonical import (
         build_viewer_context,
         viewer_capabilities,
         viewer_handoff_context,
@@ -806,7 +806,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff,
     if glb_ok:
         def _write_viewer():
             def _render():
-                _render_unified(
+                write_snapshot(
                     viewer_path,
                     prev_glb or glb_path,
                     glb_path if prev_glb else None,
@@ -851,7 +851,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff,
 
     project_viewer = None
     if viewer_ok:
-        from agentcad.project_viewer import handoff
+        from agentcad.viewer.state import handoff
         project_viewer = handoff(get_project().build_root, version_dir, open_view=open_view)
     viewer_opened = bool(project_viewer and project_viewer.get("opened"))
     if open_view and viewer_ok:

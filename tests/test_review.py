@@ -6,8 +6,8 @@ import urllib.request
 import pytest
 
 from agentcad.cli import cli
-from agentcad import project_viewer as live
-from agentcad.commands.view import _render_unified
+from agentcad.viewer import state as live
+from agentcad.viewer.snapshot import read_payload, write_snapshot
 from agentcad.reviews import (
     create_comment,
     delete_draft_comment,
@@ -130,7 +130,7 @@ def test_generated_viewer_embeds_review_context_and_comment_ui(isolated_dir):
     glb = isolated_dir / "model.glb"
     glb.write_bytes(b"glb")
     viewer = isolated_dir / "viewer.html"
-    _render_unified(
+    write_snapshot(
         viewer,
         glb,
         parts=[{"id": "plate", "name": "Plate"}],
@@ -141,7 +141,7 @@ def test_generated_viewer_embeds_review_context_and_comment_ui(isolated_dir):
         },
     )
     html = viewer.read_text()
-    assert 'const VIEWER_CONTEXT = {"version": 2' in html
+    assert read_payload(html)["context"]["version"] == 2
     assert 'id="comment-toggle-btn"' in html
     assert 'id="new-comment-btn"' in html
     assert 'id="comment-placement-hud"' in html
@@ -150,10 +150,6 @@ def test_generated_viewer_embeds_review_context_and_comment_ui(isolated_dir):
     assert 'id="comment-scope-options"' in html
     assert 'id="add-surface-comment-btn"' not in html
     assert 'id="add-view-comment-btn"' not in html
-    assert "part_relative" in html
-    assert "Open · Human response needed" in html
-    assert "comment.author === 'agent' ? 'Agent' : 'Human'" in html
-    assert "X-AgentCAD-Review-Token" in html
 
 
 def test_review_store_assigns_unique_ids_across_tabs(isolated_dir):

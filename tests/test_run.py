@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from agentcad.viewer.snapshot import read_payload
 from agentcad.cli import cli
 from agentcad.manifest import MANIFEST_FILE
 
@@ -527,7 +528,7 @@ def test_run_preview_timeout_preserves_registered_core(
         ),
         (
             "viewer",
-            "agentcad.commands.view._render_unified",
+            "agentcad.viewer.snapshot.write_snapshot",
             ["--no-preview"],
         ),
     ],
@@ -562,7 +563,7 @@ def test_run_optional_phase_exception_never_reverses_core_success(
     ("phase", "target"),
     [
         ("diff", "agentcad.render.render_diff_side_by_side"),
-        ("viewer", "agentcad.commands.view._render_unified"),
+        ("viewer", "agentcad.viewer.snapshot.write_snapshot"),
     ],
 )
 def test_run_optional_phase_timeout_never_reverses_core_success(
@@ -1425,7 +1426,7 @@ def test_run_comparison_viewer_failure_is_attributed_to_viewer_phase(
     def fail_viewer(*_args, **_kwargs):
         raise RuntimeError("injected comparison viewer failure")
 
-    monkeypatch.setattr("agentcad.commands.view._render_unified", fail_viewer)
+    monkeypatch.setattr("agentcad.viewer.snapshot.write_snapshot", fail_viewer)
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "second", "--no-preview",
         "--no-view", "--no-daemon",
@@ -1520,8 +1521,8 @@ def test_run_no_diff_skips_every_automatic_comparison_call(
     assert not list(version_dir.glob("diff_*"))
     meta = json.loads((version_dir / "meta.json").read_text())
     assert meta["artifacts"]["diff"]["status"] == "skipped"
-    viewer_html = (version_dir / "viewer.html").read_text()
-    assert 'DEFAULT_MODE = "single-a"' in viewer_html
+    view = read_payload((version_dir / "viewer.html").read_text(encoding='utf-8'))
+    assert view["default_mode"] == "single-a"
 
 
 def test_run_fast_path_writes_core_ids_and_explicit_exports_without_visuals(
@@ -1545,7 +1546,7 @@ def test_run_fast_path_writes_core_ids_and_explicit_exports_without_visuals(
             "agentcad.solid_compare.bounded_compare_solid_volumes",
             "agentcad.solid_compare.write_solid_comparison_artifacts",
             "agentcad.export.export_glb",
-            "agentcad.commands.view._render_unified",
+            "agentcad.viewer.snapshot.write_snapshot",
         ):
             fast_path_patches.setattr(target, forbidden)
 
@@ -1591,8 +1592,8 @@ def test_run_no_preview_second_run_viewer_includes_prior(runner, isolated_dir):
         'show_object(result)\n'
     ))
     runner.invoke(cli, ["run", "script.py", "--output", "second", "--no-preview"])
-    viewer_html = (isolated_dir / "v2_second" / "viewer.html").read_text()
-    assert 'DEFAULT_MODE = "side-by-side"' in viewer_html
+    view = read_payload((isolated_dir / "v2_second" / "viewer.html").read_text(encoding='utf-8'))
+    assert view["default_mode"] == "side-by-side"
 
 
 def test_run_dry_run_skips_preview(runner, isolated_dir):
@@ -2384,9 +2385,8 @@ def test_run_first_run_viewer_defaults_to_single_a(runner, isolated_dir):
     result = runner.invoke(cli, ["run", "script.py", "--output", "v1"])
     assert result.exit_code == 0, result.output
 
-    viewer_html = (isolated_dir / "v1" / "viewer.html").read_text()
-    assert 'DEFAULT_MODE = "single-a"' in viewer_html
-    assert 'DEFAULT_MODE = "side-by-side"' not in viewer_html
+    view = read_payload((isolated_dir / "v1" / "viewer.html").read_text(encoding='utf-8'))
+    assert view["default_mode"] == "single-a"
 
 
 def test_run_second_run_viewer_defaults_to_side_by_side(runner, isolated_dir):
@@ -2396,10 +2396,10 @@ def test_run_second_run_viewer_defaults_to_side_by_side(runner, isolated_dir):
     result = runner.invoke(cli, ["run", "script.py", "--output", "v2"])
     assert result.exit_code == 0, result.output
 
-    viewer_html = (isolated_dir / "v2" / "viewer.html").read_text()
-    assert 'DEFAULT_MODE = "side-by-side"' in viewer_html
-    assert 'LABEL_A = "v1"' in viewer_html
-    assert 'LABEL_B = "v2"' in viewer_html
+    view = read_payload((isolated_dir / "v2" / "viewer.html").read_text(encoding='utf-8'))
+    assert view["default_mode"] == "side-by-side"
+    assert view["models"]["a"]["label"] == "v1"
+    assert view["models"]["b"]["label"] == "v2"
 
 
 def test_run_opens_generated_viewer_by_default(runner, isolated_dir, monkeypatch):
@@ -2464,23 +2464,11 @@ def test_run_viewer_parts_panel_includes_named_parts(runner, isolated_dir):
     result = runner.invoke(cli, ["run", "script.py", "--output", "v1"])
     assert result.exit_code == 0, result.output
 
-    viewer_html = (isolated_dir / "v1" / "viewer.html").read_text()
+    view = read_payload((isolated_dir / "v1" / "viewer.html").read_text(encoding='utf-8'))
     # Parts JSON is embedded; the names must round-trip through templating.
-    import re
-    match = re.search(r"const PARTS = (\[.*?\]);", viewer_html)
-    assert match, "PARTS const not found in viewer.html"
-    parts = json.loads(match.group(1))
+    parts = view["parts"]
     assert [p.get("name") for p in parts] == ["deck", "pin", "arm"]
     assert [p.get("color") for p in parts] == ["gray", "blue", "red"]
-    assert "className = 'swatch'" in viewer_html
-    assert "swatch.style.background = part.color" in viewer_html
-    assert "registerPartMeshes(m)" in viewer_html
-    assert "attach(sceneA_single, MODEL_A_URL" in viewer_html
-    assert "partMatchesNameExact" in viewer_html
-    assert "Longest IDs first avoids" in viewer_html
-    assert "&& !partState.ghostRest" in viewer_html
-    assert "attach(sceneA_split, MODEL_A_URL, {" in viewer_html
-    assert "onMesh: m => reviewSplitModelA = m" in viewer_html
 
     from PIL import Image
     preview_img = Image.open(isolated_dir / "v1" / "preview.png").convert("RGB")
@@ -2517,11 +2505,8 @@ show_object(arm, id="arm", name="Arm")
     second_result = runner.invoke(cli, ["run", "script.py", "--output", "second"])
     assert second_result.exit_code == 0, second_result.output
 
-    viewer_html = (isolated_dir / "v2_second" / "viewer.html").read_text()
-    import re
-    match = re.search(r"const PART_CHANGES = (\{.*?\});", viewer_html)
-    assert match, "PART_CHANGES const not found in viewer.html"
-    changes = json.loads(match.group(1))
+    view = read_payload((isolated_dir / "v2_second" / "viewer.html").read_text(encoding='utf-8'))
+    changes = view["part_changes"]
     assert changes["against"] == "first"
     assert changes["added"] == [{"id": "arm", "name": "Arm"}]
     assert changes["removed"] == [{"id": "pin", "name": "Pin"}]
@@ -2532,8 +2517,7 @@ show_object(arm, id="arm", name="Arm")
         {"id": "deck", "name": "Main Deck", "fields": ["geometry", "color"]}
     ]
     assert changes["summary"] == "1 added · 1 removed · 1 renamed · 1 changed"
-    assert 'PARTS_MODEL = "b"' in viewer_html
-    assert 'id="parts-changes"' in viewer_html
+    assert view["parts_model"] == "b"
 
 def test_run_viewer_embeds_part_groups(runner, isolated_dir):
     _init_project(runner)
@@ -2541,15 +2525,8 @@ def test_run_viewer_embeds_part_groups(runner, isolated_dir):
     result = runner.invoke(cli, ["run", "script.py", "--output", "grouped_viewer"])
     assert result.exit_code == 0, result.output
 
-    viewer_html = (isolated_dir / "v1_grouped_viewer" / "viewer.html").read_text()
-    import re
-    parts_match = re.search(r"const PARTS = (\[.*?\]);", viewer_html)
-    groups_match = re.search(r"const GROUPS = (\[.*?\]);", viewer_html)
-    assert parts_match, "PARTS const not found in viewer.html"
-    assert groups_match, "GROUPS const not found in viewer.html"
-
-    parts = json.loads(parts_match.group(1))
-    groups = json.loads(groups_match.group(1))
+    view = read_payload((isolated_dir / "v1_grouped_viewer" / "viewer.html").read_text(encoding='utf-8'))
+    parts, groups = view["parts"], view["groups"]
     assert [p.get("part_of") for p in parts] == ["frame", "frame", None]
     assert groups == [{
         "id": "frame",
@@ -2557,26 +2534,19 @@ def test_run_viewer_embeds_part_groups(runner, isolated_dir):
         "color": "steelblue",
         "part_ids": ["base_plate", "center_rib"],
     }]
-    assert 'id="parts-groups-section"' in viewer_html
-    assert "makeStaticGroupRow" in viewer_html
-    assert "part-group-tag" in viewer_html
-    assert "Parts ${PARTS.length} · Groups ${GROUPS.length}" in viewer_html
-    assert "toggleGroupHidden" in viewer_html
-    assert "toggleGroupIsolated" in viewer_html
 
 
-def test_render_unified_empty_parts_payload_when_none(isolated_dir):
+def test_snapshot_has_empty_parts_payload_when_none(isolated_dir):
     """No parts → embedded JSON is empty array, JS path will grey the button."""
-    from agentcad.commands.view import _render_unified
+    from agentcad.viewer.snapshot import write_snapshot
 
     glb = isolated_dir / "fake.glb"
     glb.write_bytes(b"")
     out = isolated_dir / "v.html"
-    _render_unified(out, glb_a=glb, label_a="x")
+    write_snapshot(out, glb_a=glb, label_a="x")
 
-    html = out.read_text()
-    assert "const PARTS = [];" in html
-    assert "const GROUPS = [];" in html
+    view = read_payload(out.read_text(encoding='utf-8'))
+    assert view["parts"] == [] and view["groups"] == []
 
 
 def test_run_default_does_not_auto_render_preview_gif(runner, isolated_dir):
@@ -2594,57 +2564,6 @@ def test_run_default_does_not_auto_render_preview_gif(runner, isolated_dir):
 
     meta = json.loads((isolated_dir / "v1" / "meta.json").read_text())
     assert "preview_gif" not in meta
-
-
-def test_render_unified_includes_export_gif_button(isolated_dir):
-    """Client-side Export GIF button is present in every viewer.html."""
-    from agentcad.commands.view import _render_unified
-
-    glb = isolated_dir / "fake.glb"
-    glb.write_bytes(b"")
-    out = isolated_dir / "v.html"
-    _render_unified(out, glb_a=glb, label_a="x")
-
-    html = out.read_text()
-    assert 'id="export-gif-btn"' in html
-    assert "agentcad.dev" in html  # watermark text
-
-
-def test_render_unified_pauses_rotation_on_viewer_interaction(isolated_dir):
-    """Auto-rotation pauses when OrbitControls reports user interaction."""
-    from agentcad.commands.view import _render_unified
-
-    glb = isolated_dir / "fake.glb"
-    glb.write_bytes(b"")
-    out = isolated_dir / "v.html"
-    _render_unified(out, glb_a=glb, label_a="x")
-
-    html = out.read_text()
-    assert "function setAutoRotate(enabled)" in html
-    assert "function pauseAutoRotate()" in html
-    assert "controls.addEventListener('start', pauseAutoRotate);" in html
-    assert "setAutoRotate(wasRotating);" in html
-
-
-def test_render_unified_keeps_preserve_drawing_buffer(isolated_dir):
-    """The WebGL renderer must be constructed with `preserveDrawingBuffer: true`.
-
-    Without it, the live canvas is cleared after each render, so the Export
-    GIF button's frame-capture loop (toDataURL / drawImage on
-    renderer.domElement) produces blank frames — the GIF downloads but is
-    empty. This guardrail catches that flag being silently removed for a
-    "perf" reason later; PR #200 made client-side GIF the only path, so
-    keeping this on is load-bearing for the social-post workflow.
-    """
-    from agentcad.commands.view import _render_unified
-
-    glb = isolated_dir / "fake.glb"
-    glb.write_bytes(b"")
-    out = isolated_dir / "v.html"
-    _render_unified(out, glb_a=glb, label_a="x")
-
-    html = out.read_text()
-    assert "preserveDrawingBuffer: true" in html
 
 
 def test_run_surfaces_script_warnings_in_json(runner, isolated_dir):
