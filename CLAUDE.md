@@ -1,26 +1,31 @@
-# agentcad
+# Evolve
 
-agentcad is a local CLI and MCP server for AI-agent CAD workflows.
+Evolve is a local-first mechanical CAD application built around AI agents. It
+is a fork of [agentcad](https://github.com/jdilla1277/agentcad); the Python
+package and command are still named `agentcad`.
 
-## Repo Identity
+Engineers describe intent to Claude Code, review the generated model in the
+local workbench, leave spatial feedback, and approve revisions.
 
-This checkout is the **public** `jdilla1277/agentcad` repo. It is for
-externally safe package code, public docs, and examples.
+## Project direction
 
-Do **not** open PRs here for internal planning material: PRDs, roadmap notes,
-marketing drafts, promotional plans, feedback logs, launch notes, private
-operational context, or anything that should not be public.
+- **Python is the authoritative geometry.** Models are build123d scripts:
+  text, reviewable, and compatible with git. STEP, GLB and images are outputs.
+- **Claude Code is the only agent interface**, through MCP and the CLI. Evolve
+  has no built-in chat and runs no agent sessions.
+- **The workbench never executes model code.** It shows evidence and records
+  human decisions: comments, change requests, approvals.
+- **Out of scope:** manual CAD modelling, PCB design, advanced simulation.
 
-If the user asks for internal planning, promotion work, or website work for
-`agentcad.dev`, use the internal repo (`jdilla1277/agentcad-internal`) instead.
-Before creating any PR, run `git remote -v` and confirm whether the target repo
-is public or internal.
+Priorities, in order: geometry stack; frontend/backend split; UI redesign;
+agentic design and review; Git for CAD; CI for CAD; manufacturing intelligence.
 
-To get a working tree for the internal repo without disturbing this checkout:
+## Repository
 
-    git -C ~/conductor/repos/agentcad-internal worktree add <path> -b <branch> origin/main
-
-The website lives at `agentcad-site/` in that repo.
+This repository (`EdwardChamberlain/Evolve`) is public. Never open pull
+requests, push, or publish to upstream `jdilla1277/agentcad`. The inherited
+publish and skill-sync workflows are guarded so they cannot run here. Keep
+`LICENSE` and upstream attribution intact.
 
 ## Development
 
@@ -44,9 +49,7 @@ pytest
 - The command list and the `agentcad docs` section list are pinned by
   `tests/test_public_surface.py`. Adding or removing either fails that test
   until you regenerate the snapshot with
-  `AGENTCAD_UPDATE_SURFACE=1 pytest tests/test_public_surface.py` **and**
-  update the hand-written mirror at agentcad.dev/docs. The website is in a
-  different repo, so nothing else will catch that drift.
+  `AGENTCAD_UPDATE_SURFACE=1 pytest tests/test_public_surface.py`.
 
 ## Validation
 
@@ -73,6 +76,13 @@ Keep friction artifacts under `.context/` unless they are intentional public
 fixtures. When validating unmerged CLI behavior, avoid stale installed code and
 stale daemons: use the current checkout (`PYTHONPATH=src` or editable install)
 and pass `--no-daemon` for command behavior checks.
+
+### Geometry reference
+
+`scripts/geometry_reference.py check` compares models, the recipe and the CAD
+fixtures with `tests/fixtures/geometry_reference.json`. Run it after any change
+to the kernel, the runner or STEP import/export. Recapture only when a
+difference is understood, and explain that difference in the pull request.
 
 ## Default changes and PR readiness
 
@@ -112,25 +122,6 @@ concrete language. Mechanism-first jargon is the failure mode.
   space, not how the model is bookkept into pieces") before any detail.
 - Keep OCCT/library class names out of the explanation unless the reader
   needs them to act; plain terms ("the overlap math") carry the meaning.
-
-## Fork PRs
-
-External contributors submit PRs from forks. When acting as maintainer on one:
-
-- Check the head repo before pushing follow-up commits:
-  `gh pr view <N> --json headRepositoryOwner,maintainerCanModify`.
-  Pushing `origin HEAD:<branch>` creates a stray branch on this repo instead
-  of updating the PR — push to the fork instead:
-  `git push https://github.com/<owner>/agentcad.git HEAD:<branch>`
-  (allowed when the PR has maintainer edits enabled).
-- Fork-PR CI runs may be held at `action_required` awaiting maintainer
-  approval, and `gh pr checks` misleadingly reports "no checks reported".
-  Find the held run with
-  `gh api "repos/jdilla1277/agentcad/actions/runs?head_sha=<sha>"` and approve
-  it with `gh api -X POST repos/jdilla1277/agentcad/actions/runs/<id>/approve`.
-- `main` requires green checks and an up-to-date branch (branch protection,
-  admins included). If main moves under a fork PR, merge main into the branch
-  and push that to the fork.
 
 ## Public Repo Rules
 

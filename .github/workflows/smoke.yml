@@ -153,6 +153,9 @@ jobs:
       - name: Run geometry metric, contact and timing regressions
         run: pytest tests/test_metrics.py tests/test_compound_metrics_workflow.py tests/test_part_connections.py tests/test_part_overlaps.py tests/test_part_contact_workflow.py tests/test_run_timings.py -q
 
+      - name: Check geometry against the committed reference
+        run: python scripts/geometry_reference.py check
+
       - name: Install Linux render smoke dependencies
         # The contract test and tests_b3d/test_render_cmd.py render PNGs,
         # which needs an X11/GLX display on Linux (see the full-profile job).

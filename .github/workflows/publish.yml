@@ -6,6 +6,9 @@ on:
 
 jobs:
   publish:
+    # Inherited from upstream agentcad. Evolve is a fork and must never publish
+    # to upstream's PyPI project or skill mirror.
+    if: github.repository == 'jdilla1277/agentcad'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -39,6 +42,7 @@ jobs:
           password: ${{ secrets.PYPI_API_TOKEN }}
 
   sync-skill:
+    if: github.repository == 'jdilla1277/agentcad'
     needs: publish
     permissions:
       contents: read
