@@ -960,14 +960,14 @@ def test_runner_surfaces_conflict():
 
 
 def test_preamble_docs_mention_aliases():
-    result = CliRunner().invoke(cli, ["docs", "preamble", "--runtime", "build123d"])
+    result = CliRunner().invoke(cli, ["docs", "preamble"])
     assert result.exit_code == 0, result.output
     assert "Cylinder(diameter=10, height=20)" in result.output
 
 
 def test_preamble_docs_state_real_extrude_normals():
     """Plane.XZ faces -Y in build123d; the docs must not promise +Y."""
-    result = CliRunner().invoke(cli, ["docs", "preamble", "--runtime", "build123d"])
+    result = CliRunner().invoke(cli, ["docs", "preamble"])
     assert result.exit_code == 0, result.output
     content = json.loads(result.output)["content"]
     assert "Plane.XZ sketch → extrude towards -Y" in content

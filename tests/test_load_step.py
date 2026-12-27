@@ -7,19 +7,18 @@ runner injects them into script globals; CQ scripts don't see them
 import json
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
 import pytest
-from cadquery import exporters
 
 from agentcad.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
-    plate = cq.Workplane("XY").box(40, 30, 5)
-    hole = cq.Workplane("XY").circle(5).extrude(10).translate((10, 0, 0))
-    part = plate.cut(hole).edges(">Z").fillet(1)
+    plate = Box(40, 30, 5)
+    body = plate - Pos(10, 0, 5) * Cylinder(5, 10)
+    part = fillet(body.edges().group_by(Axis.Z)[-1], 1)
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
@@ -127,32 +126,3 @@ class TestLoadStepInBuild123dScript:
 
 
 # --- load_step is b3d-only --------------------------------------------------
-
-class TestLoadStepInCadqueryScriptFails:
-    def test_cq_script_using_load_step_fails_with_kernel_neutral_hint(
-        self, runner, isolated_dir
-    ):
-        """Per the b3d-only edit-helpers contract: a CQ script calling
-        load_step gets a clean error pointing at the kernel-neutral fallback,
-        not a bare NameError."""
-        _init_and_import(runner, isolated_dir)
-        script = isolated_dir / "edit.py"
-        # Explicit `import cadquery as cq` routes to the CQ runner.
-        script.write_text(
-            "import cadquery as cq\n"
-            "base = load_step('v1_bracket/output.step')\n"
-            "show_object(base)\n"
-        )
-        result = runner.invoke(
-            cli,
-            [
-                "run", str(script), "--output", "should_fail",
-                "--runtime", "cadquery",
-            ],
-        )
-        # Validation or execution error — either way, not silent success.
-        assert result.exit_code != 0
-        # Error message must point at the kernel-neutral path.
-        text = result.output.lower()
-        assert "load_step" in text
-        assert "importers.importstep" in text or "build123d" in text

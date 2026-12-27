@@ -2,7 +2,7 @@
 
 This module is the single source of truth for the guidance agents need to
 operate agentcad. Every installed surface — the Claude Code skill, the
-AGENTS.md/CLAUDE.md project-instruction block — renders from `guide_body()`,
+AGENTS.md/CLAUDE.md project-instruction block — renders from `GUIDE_BODY`,
 so the surfaces cannot drift from each other.
 
 `guide_fingerprint()` identifies the rendered content. Installers stamp it
@@ -14,7 +14,6 @@ content hash, not a manually bumped version, so it can never be forgotten.
 import hashlib
 from pathlib import Path
 
-from agentcad.runners import dispatch
 
 
 GUIDE_BODY = """\
@@ -22,7 +21,8 @@ GUIDE_BODY = """\
 
 You have access to `agentcad`, a CLI that turns build123d Python scripts into 3D
 geometry. Operational commands return structured JSON with `"command"` and
-`"status"` keys. `--help` and `agentcad docs` return readable text.
+`"status"` keys. `--help` returns readable text. `agentcad docs SECTION` returns
+JSON whose `content` is readable text; name a section, as all of them are long.
 
 ## First-time setup
 
@@ -84,7 +84,7 @@ IDs to retrieve specific surfaces and edges before editing the saved baseline.
   imported model.
 - Use `agentcad render FILE --view top,front,right,iso` when orientation or a
   feature location is unclear. In a project, `agentcad context` reports the
-  runtime, build root, current version, and recovery state.
+  build root, current version, and recovery state.
 - **Hollow / internal cavity questions ("it doesn't look empty"):** Never
   reassure from source-script intent alone, and never modify a valid design just
   to make a preview look hollow. Inspect the exact displayed project/revision's
@@ -551,8 +551,7 @@ sharing choice after restarting.
   show_object(result)   # Part holding two solids: base + land, not fused
   ```
 - For OCP internals (`gp_Pnt`, `BRepPrimAPI`, etc.), import manually.
-- CadQuery compatibility remains available for existing projects. See
-  `agentcad docs runtimes` for that separate workflow.
+- CadQuery scripts are not supported. See `agentcad docs porting`.
 
 ## Key commands
 
@@ -563,7 +562,7 @@ sharing choice after restarting.
 | `agentcad init --name NAME` | Initialize project |
 | `agentcad context` | Inspect project state and interrupted-version recovery candidates |
 | `agentcad recover VERSION_DIR` | Validate and reconcile interrupted history without deleting files |
-| `agentcad docs [SECTION]` | Read runtime-aware built-in documentation |
+| `agentcad docs [SECTION]` | Read built-in documentation |
 | `agentcad instructions install` | Refresh this guide in AGENTS.md/CLAUDE.md |
 
 ### Inspect
@@ -659,131 +658,9 @@ Write the specification before building; run `check-spec` during Validate.
 """
 
 
-_CADQUERY_SCRIPT_RULES = """## Script writing rules
-
-- This is a CadQuery compatibility project. Keep scripts on the CadQuery API.
-- `show_object(result)` is required — at least one call.
-- `cq`, `show_object`, and compatibility helpers are pre-injected, so a basic
-  script needs no import:
-  ```python
-  part = cq.Workplane('XY').box(10, 20, 5)
-  show_object(part)
-  ```
-- Geometry helpers such as `safe_cut` and `translate` may also be imported
-  explicitly from `agentcad.api`. The CadQuery-owned `cq`, `show_object`, and
-  `assemble` bindings are intentionally pre-injected runtime adapters; keep
-  using them without an `agentcad.api` import in compatibility scripts.
-- The edit helpers (`translate`, `rotate`, `place_at`, `copy_shape`,
-  `mirror_fuse`, `safe_cut`, `safe_intersection`, `safe_fuse`,
-  `raise_annulus`) take CadQuery objects directly and return the same kind
-  they were given: a `cq.Workplane` in gives a `cq.Workplane` out (same plane,
-  chained from the original), a `cq.Shape` gives a `cq.Shape`, and a raw
-  `TopoDS_Shape` stays raw.
-  ```python
-  base = cq.importers.importStep('v1_vendor/output.step')   # cq.Workplane
-  moved = translate(base, 50, 0, 0)                          # cq.Workplane
-  trimmed = safe_cut(moved, cq.Workplane('XY').cylinder(40, 3).translate((50, 0, 0)))
-  show_object(trimmed.faces('>Z').fillet(0.5))              # still CadQuery
-  ```
-  Every object on a multi-object Workplane (for example
-  `pushPoints([...]).box(..., combine=False)`) is transformed or used in the
-  Boolean, and the result keeps one object per resulting piece. Do not bridge
-  through `.val().wrapped`: `.val()` keeps only the first object, and the raw
-  result would have to be re-wrapped by hand.
-- Imported-geometry Booleans should use `safe_cut`, `safe_intersection`, or
-  `safe_fuse`; these independently copy inputs and reject invalid or
-  physically impossible output.
-- Only the constructors return raw shapes (`annular_boss`, the wire and sweep
-  helpers, or `raise_annulus` given a STEP path). `show_object` accepts a raw
-  `TopoDS_Shape` directly; to keep editing it in CadQuery, wrap it once:
-  ```python
-  show_object(assemble(raw_shape))   # or cq.Workplane('XY').newObject([cq.Shape.cast(raw_shape)])
-  ```
-- For OCP internals (`gp_Pnt`, `BRepPrimAPI`, etc.), import manually.
-
-"""
-
-
-_CADQUERY_PATTERNS = """## Patterns
-
-- **Build at origin, then position:** Create geometry at origin, use
-  `translate()` and `rotate()` to place it. These helpers copy imported
-  topology before transforming it.
-- **Compound vs union:** `makeCompound()` keeps assembly parts separate. Use
-  `safe_fuse(source, *tools)` for imported raw shapes; `.union()` remains fine
-  for ordinary newly constructed CadQuery geometry.
-- **Parametric scripts:** Top-level variable assignments become overridable via
-  `--params`. Use this for iteration.
-- **Named parts:** `show_object(shape, id="wheel_left", name="Left wheel",
-  options={"color": "red"})` creates stable part handles, per-part metrics, and
-  colored GLB output.
-"""
-
-
-def _cadquery_guide_body() -> str:
-    """Create the CadQuery-only compatibility guide from the shared workflow."""
-    content = GUIDE_BODY
-    content = content.replace(
-        "You have access to `agentcad`, a CLI that turns build123d Python scripts into 3D\n"
-        "geometry.",
-        "You have access to `agentcad` in a CadQuery compatibility project. The CLI\n"
-        "turns CadQuery Python scripts into 3D geometry.",
-    )
-    content = content.replace(
-        "## First-time setup\n\n"
-        "```bash\n"
-        "agentcad init --name <project_name>\n"
-        "```",
-        "## CadQuery compatibility setup\n\n"
-        "CadQuery is an optional extra, not part of the default install.\n\n"
-        "```bash\n"
-        "pip install \"agentcad[cadquery]\"\n"
-        "agentcad init --name <project_name> --runtime cadquery\n"
-        "```",
-    )
-    content = content.replace(
-        "**Write a script.** No imports needed — build123d primitives,\n"
-        "   `show_object`, and agentcad edit helpers are pre-injected by default.\n"
-        "   `show_object(result)` is required.",
-        "**Write a script.** No imports needed — `cq`, `show_object`, and\n"
-        "   CadQuery compatibility helpers are pre-injected. At least one\n"
-        "   `show_object(result)` call is required.",
-    )
-    rules_start = content.index("## Script writing rules")
-    commands_start = content.index("## Key commands")
-    content = (
-        content[:rules_start]
-        + _CADQUERY_SCRIPT_RULES
-        + content[commands_start:]
-    )
-    content = content.replace(
-        "| `agentcad init --name NAME` | Initialize project |",
-        "| `agentcad init --name NAME --runtime cadquery` | Initialize compatibility project |",
-    )
-    patterns_start = content.index("## Patterns")
-    return content[:patterns_start] + _CADQUERY_PATTERNS
-
-
-def effective_runtime(runtime: str | None) -> str:
-    """Resolve an explicit runtime override against the project mode."""
-    return (
-        runtime
-        or dispatch.project_runtime(search_parents=True)
-        or dispatch.DEFAULT_RUNTIME
-    )
-
-
-def guide_body(runtime: str) -> str:
-    """The canonical operating guide, without any surface-specific wrapper."""
-    if runtime == "cadquery":
-        return _cadquery_guide_body()
-    return GUIDE_BODY
-
-
-def guide_fingerprint(runtime: str) -> str:
+def guide_fingerprint() -> str:
     """Short content hash identifying this package's rendered guide."""
-    digest = hashlib.sha256(guide_body(runtime).encode("utf-8")).hexdigest()
-    return digest[:12]
+    return hashlib.sha256(GUIDE_BODY.encode("utf-8")).hexdigest()[:12]
 
 
 def read_text_file(path: Path) -> str:

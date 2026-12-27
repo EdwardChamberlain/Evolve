@@ -1,9 +1,7 @@
 """Delayed checks settle the original normal-run intent, at most once."""
 
-# collect-on-default-profile
 
 import asyncio
-import importlib.util
 import json
 import subprocess
 import sys
@@ -394,33 +392,15 @@ def test_corrupted_geometry_cannot_accept_and_restored_bytes_can_resume(deferred
     )
 
 
-@pytest.mark.parametrize(
-    "runtime",
-    [
-        "build123d",
-        pytest.param(
-            "cadquery",
-            marks=pytest.mark.skipif(
-                importlib.util.find_spec("cadquery") is None,
-                reason="optional CadQuery extra",
-            ),
-        ),
-    ],
-)
 @pytest.mark.parametrize("damage", ["corrupt", "missing"])
 def test_damaged_pending_geometry_does_not_block_healthy_successors(
-    runner, isolated_dir, runtime, damage
+    runner, isolated_dir, damage
 ):
-    invoke(runner, ["init", "--name", "supersede-damaged", "--runtime", runtime])
+    invoke(runner, ["init", "--name", "supersede-damaged"])
     source = (
         "plate=Box(80,30,6)-Pos(-20,0,0)*Cylinder(3,12)-Pos(20,0,0)*Cylinder(3,12)\n"
         "show_object(fillet(plate.edges().filter_by(Axis.Z),1), id='bracket')\n"
         "show_object(Pos(0,50,0)*Cylinder(2,12), id='pin')\n"
-        if runtime == "build123d"
-        else "import cadquery as cq\n"
-        "plate=cq.Workplane('XY').box(80,30,6).faces('>Z').workplane().pushPoints([(-20,0),(20,0)]).hole(6)\n"
-        "show_object(plate.edges('|Z').fillet(1), id='bracket')\n"
-        "show_object(cq.Workplane('XY').center(0,50).circle(2).extrude(12), id='pin')\n"
     )
     (isolated_dir / "part.py").write_text(source)
     (isolated_dir / "checks.json").write_text(json.dumps(REQUIREMENTS))
@@ -551,33 +531,18 @@ def test_completion_before_original_run_response_does_not_create_a_second_versio
     assert current["validation_state"] == "valid"
 
 
-@pytest.mark.parametrize(
-    "runtime,geometry",
-    [
-        (
-            "build123d",
-            "plate = Box(length,30,6) - Pos(-20,0,0)*Cylinder(3,12) - Pos(20,0,0)*Cylinder(3,12)\nbracket = fillet(plate.edges().filter_by(Axis.Z),1)\npin = Pos(0,50,0)*Cylinder(2,12)\n",
-        ),
-        pytest.param(
-            "cadquery",
-            "import cadquery as cq\nbracket = cq.Workplane('XY').box(length,30,6).faces('>Z').workplane().pushPoints([(-20,0),(20,0)]).hole(6).edges('|Z').fillet(1)\npin = cq.Workplane('XY').center(0,50).circle(2).extrude(12)\n",
-            marks=pytest.mark.skipif(
-                importlib.util.find_spec("cadquery") is None,
-                reason="optional CadQuery extra",
-            ),
-        ),
-    ],
-)
 @pytest.mark.parametrize("staged", [False, True])
 def test_cli_pending_to_acceptance_preserves_parts_and_original_run_response(
-    runner, isolated_dir, runtime, geometry, staged
+    runner, isolated_dir, staged
 ):
-    invoke(runner, ["init", "--name", "prototype", "--runtime", runtime])
+    invoke(runner, ["init", "--name", "prototype"])
     source = isolated_dir / "assembly.py"
     source.write_text(
         "length=80\n"
-        + geometry
-        + 'show_object(bracket, options={"id":"bracket","part_of":"mount"})\n'
+        "plate = Box(length,30,6) - Pos(-20,0,0)*Cylinder(3,12) - Pos(20,0,0)*Cylinder(3,12)\n"
+        "bracket = fillet(plate.edges().filter_by(Axis.Z),1)\n"
+        "pin = Pos(0,50,0)*Cylinder(2,12)\n"
+        'show_object(bracket, options={"id":"bracket","part_of":"mount"})\n'
         'show_object(pin, options={"id":"pin","part_of":"mount"})\n'
     )
     (isolated_dir / "checks.json").write_text(json.dumps(REQUIREMENTS))

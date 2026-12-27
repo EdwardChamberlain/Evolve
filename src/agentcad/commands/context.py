@@ -12,20 +12,19 @@ from agentcad.guide import guide_fingerprint
 from agentcad.manifest import load_manifest
 from agentcad.recovery import recovery_summary
 from agentcad.reviews import review_summary
-from agentcad.runners import dispatch
 
 
-def _agent_setup_report(cwd: Path, runtime: str) -> tuple[dict, list[str]]:
+def _agent_setup_report(cwd: Path) -> tuple[dict, list[str]]:
     """Summarize installed agent-guide surfaces and suggest repairs.
 
     Only advisory: context never mutates instruction files. A stale state is
     normal right after upgrading agentcad and is fixed by re-running the
     install commands, which replace only the marked block.
     """
-    instructions = instructions_status(cwd, runtime)
-    skill = skill_status(cwd, runtime)
+    instructions = instructions_status(cwd)
+    skill = skill_status(cwd)
     report = {
-        "guide_fingerprint": guide_fingerprint(runtime),
+        "guide_fingerprint": guide_fingerprint(),
         "instructions": instructions,
         "skill": skill,
     }
@@ -57,8 +56,7 @@ def context():
     current = manifest.get("current", None)
     recovery = recovery_summary(get_project().build_root, manifest)
     reviews = review_summary(get_project().build_root)
-    runtime = manifest.get("runtime") or dispatch.DEFAULT_RUNTIME
-    agent_setup, setup_actions = _agent_setup_report(get_project().project_root, runtime)
+    agent_setup, setup_actions = _agent_setup_report(get_project().project_root)
     if get_project().configured:
         root_arg = " --build-dir " + shlex.quote(str(get_project().build_root))
         setup_actions = [

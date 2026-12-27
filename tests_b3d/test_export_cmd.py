@@ -3,7 +3,7 @@
 Mirrors tests/test_export_cmd.py. The export command is runtime-
 agnostic (it reads a STEP file, not a script), but it needs to work
 on STEPs that the build123d runner produced — which use build123d's
-native `export_step` writer, not CadQuery's. This file proves the
+native `export_step` writer. This file proves the
 handoff.
 """
 
@@ -19,7 +19,7 @@ B3D_BOX = "from build123d import Box\nshow_object(Box(10, 10, 10))\n"
 
 
 def _setup_step(runner, isolated_dir):
-    runner.invoke(cli, ["init", "--name", "p", "--runtime", "build123d"])
+    runner.invoke(cli, ["init", "--name", "p"])
     (isolated_dir / "s.py").write_text(B3D_BOX)
     runner.invoke(cli, ["run", "s.py", "--output", "box", "--no-preview"])
     return isolated_dir / "v1_box" / "output.step"
@@ -70,7 +70,7 @@ def test_export_missing_step(runner, isolated_dir):
 
 def test_export_preserves_geometry(runner, isolated_dir):
     """STL produced from a b3d STEP should have the same triangle count
-    scale as a CadQuery STEP of the same shape — sanity check that the
+    scale as any other STEP of the same shape — sanity check that the
     mesh pipeline handles b3d-produced geometry without silent corruption."""
     step = _setup_step(runner, isolated_dir)
     r = runner.invoke(cli, ["export", str(step), "--format", "stl"])

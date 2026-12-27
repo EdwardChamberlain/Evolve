@@ -8,37 +8,36 @@ explicitly NOT stable across edits — that has to be in the docs.
 import json
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Axis, Box, Compound, Cylinder, Pos, export_step, fillet
 import pytest
-from cadquery import exporters
 
 from agentcad.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
-    plate = cq.Workplane("XY").box(40, 30, 5)
-    hole = cq.Workplane("XY").circle(5).extrude(10).translate((10, 0, 0))
-    part = plate.cut(hole).edges(">Z").fillet(1)
+    plate = Box(40, 30, 5)
+    body = plate - Pos(10, 0, 5) * Cylinder(5, 10)
+    part = fillet(body.edges().group_by(Axis.Z)[-1], 1)
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
 def _box_step(directory: Path, name: str = "box.step") -> Path:
-    box = cq.Workplane("XY").box(10, 20, 5)
+    box = Box(10, 20, 5)
     path = directory / name
-    exporters.export(box, str(path))
+    export_step(box, str(path))
     return path
 
 
 def _many_boxes_step(directory: Path, name: str = "many_boxes.step", count: int = 20) -> Path:
     solids = [
-        cq.Workplane("XY").box(1, 1, 1).translate((i * 3, 0, 0)).val()
+        Pos(i * 3, 0, 0) * Box(1, 1, 1)
         for i in range(count)
     ]
-    compound = cq.Compound.makeCompound(solids)
+    compound = Compound(solids)
     path = directory / name
-    exporters.export(compound, str(path))
+    export_step(compound, str(path))
     return path
 
 

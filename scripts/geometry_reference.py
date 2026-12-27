@@ -15,6 +15,7 @@ import argparse
 import importlib.metadata
 import json
 import math
+import os
 import shutil
 import sys
 import tempfile
@@ -60,15 +61,12 @@ def _sources() -> dict[str, tuple[str, str]]:
     return sources
 
 
-def _run_script(script: Path, *, project: Path | None = None) -> Path:
+def _run_script(script: Path, work: Path, *, project: Path | None = None) -> Path:
     """Run one script through the real CLI and return its STEP output."""
-    import os
-
     from click.testing import CliRunner
 
     from agentcad.cli import cli
 
-    work = Path(tempfile.mkdtemp(prefix="geometry-reference-"))
     os.environ["AGENTCAD_VIEWER_HOME"] = str(work / "viewer")
     if project is not None:
         work = project
@@ -85,23 +83,31 @@ def _run_script(script: Path, *, project: Path | None = None) -> Path:
 
 
 def measure(item: tuple[str, tuple[str, str]]) -> tuple[str, dict]:
+    with tempfile.TemporaryDirectory(prefix="geometry-reference-") as directory:
+        try:
+            return _measure(item, Path(directory).resolve())
+        finally:
+            os.chdir(ROOT)
+
+
+def _measure(item: tuple[str, tuple[str, str]], work: Path) -> tuple[str, dict]:
     name, (kind, value) = item
     from agentcad.metrics import compute_metrics
     from agentcad.step_io import load_cad_shape
 
     try:
         if kind == "source":
-            script = Path(tempfile.mkdtemp(prefix="geometry-reference-")) / "model.py"
+            script = work / "model.py"
             script.write_text(value + "\n", encoding="utf-8")
-            path = _run_script(script)
+            path = _run_script(script, work)
         elif kind == "script":
-            path = _run_script(Path(value))
+            path = _run_script(Path(value), work)
         elif kind == "project":
             # Scripts with sibling modules and data run from a private copy.
             source = Path(value)
-            copy = Path(tempfile.mkdtemp(prefix="geometry-reference-")) / source.parent.name
+            copy = work / source.parent.name
             shutil.copytree(source.parent, copy)
-            path = _run_script(copy / source.name, project=copy)
+            path = _run_script(copy / source.name, work, project=copy)
         else:
             path = Path(value)
         return name, compute_metrics(load_cad_shape(path))

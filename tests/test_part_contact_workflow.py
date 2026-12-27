@@ -1,6 +1,4 @@
 """Authored compound interference survives real execution, metadata and MCP."""
-# collect-on-default-profile
-import importlib.util
 import json
 import math
 from pathlib import Path
@@ -12,16 +10,13 @@ from agentcad.mcp.server import _invoke
 FIXTURES = Path(__file__).parent / 'fixtures/part_contacts'
 
 
-@pytest.mark.parametrize('runtime',['build123d','cadquery'])
-def test_real_compound_body_and_embedded_annular_boss(runner,isolated_dir,runtime):
-    if runtime == 'cadquery' and importlib.util.find_spec('cadquery') is None:
-        pytest.skip('Optional CadQuery extra')
+def test_real_compound_body_and_embedded_annular_boss(runner,isolated_dir):
     def invoke(args):
         response = runner.invoke(cli,args)
         assert response.exit_code == 0,response.output
         return json.loads(response.stdout)
-    invoke(['init','--runtime',runtime,'--no-agent-setup'])
-    (isolated_dir/'model.py').write_bytes((FIXTURES/f'{runtime}.py').read_bytes())
+    invoke(['init','--no-agent-setup'])
+    (isolated_dir/'model.py').write_bytes((FIXTURES/'build123d.py').read_bytes())
     built = invoke(['run','model.py','--label','boss','--no-daemon','--no-view','--no-preview','--no-diff'])
     assert built['metrics']['is_valid'] is True
     assert built['delivery_readiness']['ready'] is True  # Interference is advisory.

@@ -2,7 +2,6 @@
 
 from io import BytesIO
 import math
-import sys
 from numbers import Integral, Real
 import warnings
 from pathlib import Path
@@ -219,19 +218,18 @@ def naca_wire(y, le_x, te_x, thickness, profile="0012"):
 # ---------------------------------------------------------------------------
 # Abstraction-level preservation (issue #194)
 #
-# Edit pipelines mix three shape representations: raw OCCT ``TopoDS_Shape``
-# values, build123d wrappers (``Part``, ``Solid``, ...), and CadQuery
-# wrappers (``cq.Shape``, ``cq.Workplane``). Every shape-in/shape-out helper
-# in this module computes on the raw topology and then hands the result back
-# at the caller's level: a build123d input gets a build123d result, a CadQuery
-# input gets a CadQuery result, and a raw input stays raw. That keeps
+# Edit pipelines mix raw OCCT ``TopoDS_Shape`` values with build123d wrappers
+# (``Part``, ``Solid``, ...). Every shape-in/shape-out helper in this module
+# computes on the raw topology and then hands the result back at the caller's
+# level: a build123d input gets a build123d result and a raw input stays raw.
+# That keeps
 # ``load_step() -> translate -> safe_cut -> show_object`` one object model
 # instead of silently switching to raw OCCT halfway through the script.
 # ---------------------------------------------------------------------------
 
 
 def _unwrap_shape(shape):
-    """Return the raw ``TopoDS_Shape`` behind a raw, build123d, or CadQuery value.
+    """Return the raw ``TopoDS_Shape`` behind a raw or build123d value.
 
     Returns ``None`` when ``shape`` carries no OCCT topology so callers can
     raise their own context-specific error.
@@ -241,36 +239,7 @@ def _unwrap_shape(shape):
     topo = getattr(shape, "wrapped", None)
     if isinstance(topo, TopoDS_Shape):
         return topo
-    objects = _workplane_topods(shape)
-    if not objects:
-        return None
-    if len(objects) == 1:
-        return objects[0]
-    # A multi-object Workplane (e.g. pushPoints(...).box(..., combine=False))
-    # is one container of geometry: operate on every object, not just the
-    # first one that ``.val()`` would return.
-    return _compound_topods(*objects)
-
-
-def _workplane_topods(obj):
-    """Return the TopoDS shapes on a CadQuery Workplane stack, or ``None``.
-
-    ``None`` means ``obj`` is not a Workplane-like value; an empty list means
-    a Workplane with no shape objects on its stack.
-    """
-    vals = getattr(obj, "vals", None)
-    if not callable(vals) or not callable(getattr(obj, "newObject", None)):
-        return None
-    try:
-        items = vals()
-    except Exception:
-        return None
-    shapes = []
-    for item in items:
-        topo = getattr(item, "wrapped", None)
-        if isinstance(topo, TopoDS_Shape) and not topo.IsNull():
-            shapes.append(topo)
-    return shapes
+    return None
 
 
 def _is_build123d_shape(obj):
@@ -282,21 +251,6 @@ def _is_build123d_shape(obj):
     except ImportError:
         return False
     return isinstance(obj, Shape)
-
-
-def _cadquery_kind(obj):
-    """Return ``"shape"``, ``"workplane"``, or ``None`` for a CadQuery value."""
-    # A CadQuery object can only exist once cadquery has been imported, so
-    # consult sys.modules instead of paying for an import on the default
-    # build123d-only profile.
-    cq = sys.modules.get("cadquery")
-    if cq is None:
-        return None
-    if isinstance(obj, cq.Workplane):
-        return "workplane"
-    if isinstance(obj, cq.Shape):
-        return "shape"
-    return None
 
 
 def _top_level_children(shape):
@@ -352,35 +306,14 @@ def _wrap_build123d(topo, template=None, *, as_part=False):
     return simple[kind](shape)
 
 
-def _rewrap_like(topo, template, *, split_pieces=False):
+def _rewrap_like(topo, template):
     """Return raw ``topo`` at ``template``'s abstraction level.
 
     Raw or unknown templates (including ``None`` and file paths) return the
-    raw shape unchanged; build123d templates return build123d wrappers;
-    CadQuery ``Shape`` templates return ``cq.Shape``. A ``Workplane``
-    template returns a new Workplane chained from the original (same plane
-    and parent) holding the result; when the original stack held several
-    objects, or ``split_pieces`` is set, each top-level piece of a compound
-    result becomes its own stack object so nothing is silently dropped and
-    side-by-side pieces stay individually addressable.
+    raw shape unchanged; build123d templates return build123d wrappers.
     """
-    if template is None or isinstance(template, TopoDS_Shape):
-        return topo
     if _is_build123d_shape(template):
         return _wrap_build123d(topo, template)
-    kind = _cadquery_kind(template)
-    if kind is not None:
-        import cadquery as cq
-
-        if kind == "workplane":
-            stack = _workplane_topods(template) or []
-            split = split_pieces or len(stack) > 1
-            if split and topo.ShapeType() == TopAbs_COMPOUND:
-                pieces = _top_level_children(topo)
-            else:
-                pieces = [topo]
-            return template.newObject([cq.Shape.cast(piece) for piece in pieces])
-        return cq.Shape.cast(topo)
     return topo
 
 
@@ -388,7 +321,7 @@ def _require_shape(shape, label):
     topo = _unwrap_shape(shape)
     if topo is None:
         raise TypeError(
-            f"{label} must be a TopoDS_Shape or a build123d/CadQuery shape "
+            f"{label} must be a TopoDS_Shape or a build123d shape "
             f"with wrapped topology, got {type(shape).__name__}"
         )
     if topo.IsNull():
@@ -400,7 +333,7 @@ def mirror_fuse(shape, plane="XZ"):
     """Mirror a shape about a coordinate plane and fuse with the original.
 
     Args:
-        shape: Raw TopoDS_Shape or build123d/CadQuery shape to mirror.
+        shape: Raw TopoDS_Shape or build123d shape to mirror.
         plane: "XZ", "YZ", or "XY".
 
     Returns:
@@ -456,7 +389,7 @@ def copy_shape(shape):
     Boolean results incorrect without raising an error.
 
     ``shape`` may be a raw ``TopoDS_Shape`` or an object with a ``wrapped``
-    TopoDS shape (such as a build123d or CadQuery shape). The copy comes back
+    TopoDS shape (such as a build123d shape). The copy comes back
     at the same abstraction level as the input: a raw shape returns a raw
     ``TopoDS_Shape``, a build123d ``Part`` returns a build123d ``Part``.
     Geometry is copied; cached triangulation is intentionally not copied.
@@ -670,7 +603,7 @@ def safe_cut(source, *tools, tolerance=_SAFE_BOOLEAN_TOLERANCE_MM):
     Inputs are independently copied, all tools are applied in one
     non-destructive kernel operation, and the result must be valid with a
     volume no greater than the source. The result comes back at the same
-    abstraction level as ``source`` (raw, build123d, or CadQuery).
+    abstraction level as ``source`` (raw or build123d).
     """
     if not tools:
         raise ValueError("safe_cut requires at least one cutting tool")
@@ -737,7 +670,7 @@ def safe_fuse(source, *tools, tolerance=_SAFE_BOOLEAN_TOLERANCE_MM):
     The result must be valid and its volume must remain between the largest
     input and the sum of all inputs. Disjoint inputs may produce a valid
     multi-solid compound. The result comes back at the same abstraction
-    level as ``source`` (raw, build123d, or CadQuery).
+    level as ``source`` (raw or build123d).
     """
     if not tools:
         raise ValueError("safe_fuse requires at least one tool")
@@ -804,7 +737,7 @@ def _transform_shape(shape, usage):
     topo = _unwrap_shape(shape)
     if topo is None:
         raise TypeError(
-            "The first argument must be a TopoDS_Shape or a build123d/CadQuery "
+            "The first argument must be a TopoDS_Shape or a build123d "
             f"shape with wrapped topology. {usage}"
         )
     if topo.IsNull():
@@ -859,7 +792,7 @@ def translate(
     """Translate a shape by (x, y, z).
 
     Args:
-        shape: Raw TopoDS_Shape or build123d/CadQuery shape to translate.
+        shape: Raw TopoDS_Shape or build123d shape to translate.
         x, y, z: Translation distances, or pass a single three-coordinate
             tuple/list or Vector as x (omitting y and z).
         dx, dy, dz: Keyword aliases for x, y, z. All three are required and
@@ -868,7 +801,7 @@ def translate(
     Returns:
         An independently copied shape at the new position, at the same
         abstraction level as the input: raw in, raw out; build123d ``Part``
-        in, build123d ``Part`` out; CadQuery shape in, CadQuery shape out.
+        in, build123d ``Part`` out; raw in, raw out.
     """
     if extra or kwargs:
         raise TypeError(f"Unexpected translation arguments. {_TRANSLATE_USAGE}")
@@ -927,13 +860,13 @@ def rotate(shape=None, axis=None, angle_deg=None, *extra, **kwargs):
     E.g. positive Y rotation moves +Z toward +X.
 
     Args:
-        shape: Raw TopoDS_Shape or build123d/CadQuery shape to rotate.
+        shape: Raw TopoDS_Shape or build123d shape to rotate.
         axis: "X", "Y", or "Z".
         angle_deg: Rotation angle in degrees.
 
     Returns:
         An independently copied shape at the new orientation, at the same
-        abstraction level as the input (raw, build123d, or CadQuery).
+        abstraction level as the input (raw or build123d).
     """
     if extra or kwargs:
         raise TypeError(f"Unexpected rotation arguments. {_ROTATE_USAGE}")
@@ -961,7 +894,7 @@ def bbox_point(shape, x="center", y="center", z="center"):
     Each axis takes "min", "center", or "max".
 
     Args:
-        shape: Raw TopoDS_Shape or build123d/CadQuery shape.
+        shape: Raw TopoDS_Shape or build123d shape.
         x, y, z: One of "min", "center", "max".
 
     Returns:
@@ -990,7 +923,7 @@ def bbox_point(shape, x="center", y="center", z="center"):
 def bbox_size(shape):
     """Return axis-aligned bounding-box lengths as an (x, y, z) tuple.
 
-    Accepts raw TopoDS shapes and wrapped build123d/CadQuery shapes, just
+    Accepts raw TopoDS shapes and wrapped build123d shapes, just
     like :func:`bbox_point`. Lengths are max minus min in model units.
     """
     topo = _transform_shape(shape, _BBOX_SIZE_USAGE)
@@ -1018,7 +951,7 @@ def place_at(shape, from_pt, to_pt):
     """Translate shape so from_pt moves to to_pt.
 
     Args:
-        shape: Raw TopoDS_Shape or build123d/CadQuery shape.
+        shape: Raw TopoDS_Shape or build123d shape.
         from_pt: (x, y, z) source point or three-coordinate Vector.
         to_pt: (x, y, z) target point or three-coordinate Vector.
 
@@ -1045,36 +978,6 @@ def place_at(shape, from_pt, to_pt):
     source = _point(from_pt, "from_pt")
     target = _point(to_pt, "to_pt")
     return translate(shape, *(end - start for start, end in zip(source, target)))
-
-
-def assemble(*shapes):
-    """Combine TopoDS_Shape objects into a compound ready for show_object().
-
-    Eliminates the cq.Shape.cast / makeCompound / newObject ceremony.
-
-    This is the CadQuery-runtime flavor: it returns a ``cq.Workplane`` and
-    needs the ``agentcad[cadquery]`` extra. build123d scripts get a
-    build123d-native ``assemble`` injected by their runner instead, so this
-    function is only reached from CadQuery-routed scripts.
-
-    Args:
-        shapes: One or more raw TopoDS_Shape, cq.Shape, or cq.Workplane values.
-
-    Returns:
-        cq.Workplane containing the compound.
-    """
-    try:
-        import cadquery as cq
-    except ImportError as exc:
-        from agentcad.runners.dispatch import MISSING_CADQUERY_MESSAGE
-        raise RuntimeError(MISSING_CADQUERY_MESSAGE) from exc
-
-    wrapped = [
-        cq.Shape.cast(_require_shape(s, f"assemble shape {index}"))
-        for index, s in enumerate(shapes, start=1)
-    ]
-    compound = cq.Compound.makeCompound(wrapped)
-    return cq.Workplane("XY").newObject([compound])
 
 
 def annular_boss(
@@ -1143,7 +1046,7 @@ def annular_boss(
         raise RuntimeError("annular_boss: boolean cut of the bore failed")
     result = cut.Shape()
     # BRepAlgoAPI returns a compound around the single resulting solid;
-    # hand back the bare solid like the previous CadQuery-based extrude did.
+    # hand back the bare solid as this helper always has.
     if result.ShapeType() == TopAbs_COMPOUND:
         explorer = TopExp_Explorer(result, TopAbs_SOLID)
         if explorer.More():
@@ -1172,7 +1075,7 @@ def raise_annulus(
     fuse fails, the helper warns and returns the same compound fallback.
 
     ``source`` may be a STEP/STP/BREP path, a raw TopoDS_Shape, or a wrapped
-    build123d/CadQuery shape. Passing ``source=None`` returns only the annular
+    build123d shape. Passing ``source=None`` returns only the annular
     boss shape. A path or raw source returns a raw shape; a wrapped source
     returns a wrapped result of the same kind (for example, a build123d
     ``Part`` in gives a build123d ``Part`` out).
@@ -1206,7 +1109,7 @@ def raise_annulus(
         # Workplane source gets one stack object per piece even when its own
         # stack held a single object.
         return _rewrap_like(
-            _compound_topods(*pieces, land), template, split_pieces=True
+            _compound_topods(*pieces, land), template
         )
 
     try:
@@ -1216,13 +1119,13 @@ def raise_annulus(
             # base it holds two disconnected solids; split them into stack
             # objects like the non-fused path. A real merge is a single
             # solid either way.
-            return _rewrap_like(fused.Shape(), template, split_pieces=True)
+            return _rewrap_like(fused.Shape(), template)
     except Exception:
         pass
 
     warnings.warn("raise_annulus boolean fuse failed, returning compound instead")
     return _rewrap_like(
-        _compound_topods(*pieces, land), template, split_pieces=True
+        _compound_topods(*pieces, land), template
     )
 
 
@@ -1238,9 +1141,8 @@ def _compound_topods(*shapes):
 def _coerce_topods_shape(shape):
     """Return raw topology for a path, raw shape, or wrapped shape.
 
-    Wrapped values go through :func:`_unwrap_shape`, so a multi-object
-    CadQuery Workplane contributes every object on its stack rather than
-    only the first one ``.val()`` would return.
+    Wrapped values go through :func:`_unwrap_shape`, which reads
+    their ``.wrapped`` topology.
     """
     if isinstance(shape, (str, Path)):
         from agentcad.step_io import load_cad_shape
@@ -1317,7 +1219,6 @@ def rounded_lobe_gear(
     valley. All dimensions are in mm.
     """
     from build123d import Edge, Face, Solid, Wire
-    from OCP.Standard import Standard_Failure
 
     if isinstance(tooth_count, bool) or not isinstance(tooth_count, Integral) or tooth_count < 3:
         raise ValueError("tooth_count must be an integer of at least 3")
@@ -1355,10 +1256,11 @@ def rounded_lobe_gear(
                       valley, Edge.make_line(valley.end_point(), next_tip.start_point())))
 
     # Near-equal radii leave edges with no usable curve. The kernel then
-    # raises Standard_Failure instead of a message the caller can act on.
+    # raises its own error, which says nothing the caller can act on. Kernel
+    # exception types share no base class other than Exception.
     try:
         profile = Face(Wire(edges))
-    except (Standard_Failure, ValueError) as error:
+    except Exception as error:
         raise ValueError(
             "tooth depth is too small to build the profile; "
             "increase the difference between tip_radius and root_radius"
@@ -1376,7 +1278,7 @@ def rounded_lobe_gear(
         expected_edges = len(profile.edges()) + len(corners)
         try:
             profile = profile.fillet_2d(fillet_radius, corners)
-        except (Standard_Failure, ValueError) as error:
+        except Exception as error:
             raise ValueError(message) from error
         # The kernel can return a face after skipping a corner. Require the
         # full set of fillets as well as valid planar topology.
@@ -1385,7 +1287,7 @@ def rounded_lobe_gear(
 
     try:
         gear = Solid.extrude(profile, (0, 0, thickness))
-    except Standard_Failure as error:
+    except Exception as error:
         raise ValueError("could not extrude the gear profile; try increasing thickness") from error
     if not gear.is_valid or gear.volume <= 0:
         raise ValueError("rounded_lobe_gear could not create a valid solid from these dimensions")

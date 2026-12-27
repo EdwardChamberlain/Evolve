@@ -87,23 +87,6 @@ def test_docs_tool_returns_content():
     assert len(result["content"]) > 0
 
 
-def test_docs_mcp_accepts_runtime_override(monkeypatch):
-    calls = []
-
-    def fake_invoke(args, cwd=None):
-        calls.append((args, cwd))
-        return {"status": "success", "runtime": "cadquery"}
-
-    monkeypatch.setattr(server, "_invoke", fake_invoke)
-    result = server.docs("preamble", "cadquery")
-
-    assert result["runtime"] == "cadquery"
-    assert calls == [(
-        ["docs", "preamble", "--runtime", "cadquery"],
-        None,
-    )]
-
-
 def test_run_mcp_passes_core_only_fast_path(monkeypatch):
     calls = []
 
@@ -137,7 +120,7 @@ def test_import_cad_forwards_cli_controls(monkeypatch):
     monkeypatch.setattr(server, "_invoke", fake_invoke)
     result = server.import_cad(
         "supplier.step", "/tmp/project", label="first part", initialize=True,
-        runtime="build123d", validation_profile="kernel", view=False, diff=False,
+        validation_profile="kernel", view=False, diff=False,
         report=False, report_images=False, max_images=2, text_budget=1500,
         build_dir="artifacts with spaces", idempotency_key="supplier:1",
         checks_file="requirements with spaces.json", defer_checks=True,
@@ -145,7 +128,7 @@ def test_import_cad_forwards_cli_controls(monkeypatch):
     )
     assert result["status"] == "success"
     assert calls == [([
-        "import", "supplier.step", "--idempotency-key", "supplier:1", "--label", "first part", "--init", "--runtime", "build123d",
+        "import", "supplier.step", "--idempotency-key", "supplier:1", "--label", "first part", "--init",
         "--validation-profile", "kernel", "--no-view", "--no-diff", "--no-report",
         "--no-inspection-image", "--max-images", "2", "--text-budget", "1500",
         "--checks", "requirements with spaces.json", "--defer-checks",
@@ -184,7 +167,7 @@ def test_import_cad_schema_is_closed_and_rejects_unknown_options(monkeypatch, tm
     with pytest.raises(ValueError, match="Invalid import_cad arguments"):
         asyncio.run(mcp.call_tool("import_cad", {"file": "part.step", "cwd": str(tmp_path), "initialize": True, "unknown_option": True}))
     with pytest.raises(ValueError, match="Invalid import_cad arguments"):
-        asyncio.run(mcp.call_tool("import_cad", {"file": "part.step", "cwd": str(tmp_path), "runtime": "not-a-runtime"}))
+        asyncio.run(mcp.call_tool("import_cad", {"file": "part.step", "cwd": str(tmp_path), "validation_profile": "not-a-profile"}))
     assert not list(tmp_path.iterdir())
 
 
@@ -204,18 +187,8 @@ def test_inspect_attachment_failure_keeps_existing_error_contract(monkeypatch, t
     assert "not a PNG" in result["image"]["message"]
 
 
-def test_docs_mcp_runtime_override_returns_cadquery_content():
-    result = server.docs("quickstart", "cadquery")
-
-    assert result["status"] == "success"
-    assert result["runtime"] == "cadquery"
-    assert "cq.Workplane" in result["content"]
-
-
 def test_mcp_descriptions_are_build123d_forward():
     assert "build123d" in server.run.__doc__
-    assert "build123d or CadQuery" not in server.run.__doc__
-    assert "--runtime cadquery" in server.docs.__doc__
 
 
 def test_context_tool_error_without_manifest():

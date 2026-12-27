@@ -106,7 +106,7 @@ def test_flat_bbox_errors_give_executable_equivalents(axis, pattern, member, sel
     attr = pattern.format(axis)
     with pytest.raises(AttributeError) as caught:
         getattr(bbox, attr)
-    guidance = _execution_error_guidance(str(caught.value), "build123d", "")
+    guidance = _execution_error_guidance(str(caught.value), "")
     expression = f"bbox.{member}.{axis.upper()}"
     assert f"`{expression}`" in guidance["suggestion"]
     coordinates = bbox_size(shape) if selector == "size" else bbox_point(shape, *([selector] * 3))
@@ -118,7 +118,7 @@ def test_flat_bbox_errors_give_executable_equivalents(axis, pattern, member, sel
 def test_ambiguous_bbox_axis_lists_all_choices(axis):
     with pytest.raises(AttributeError) as caught:
         getattr(Box(1, 2, 3).bounding_box(), axis)
-    guidance = _execution_error_guidance(str(caught.value), "build123d", "")
+    guidance = _execution_error_guidance(str(caught.value), "")
     for member in ("min", "center()", "max", "size"):
         assert f"bbox.{member}.{axis.upper()}" in guidance["suggestion"]
     assert "ambiguous" in guidance["suggestion"]
@@ -128,7 +128,7 @@ def test_ambiguous_bbox_axis_lists_all_choices(axis):
 def test_lowercase_vector_error(axis):
     with pytest.raises(AttributeError) as caught:
         getattr(Vector(1, 2, 3), axis)
-    guidance = _execution_error_guidance(str(caught.value), "build123d", "")
+    guidance = _execution_error_guidance(str(caught.value), "")
     assert f"vector.{axis.upper()}" in guidance["suggestion"]
 
 
@@ -138,11 +138,7 @@ def test_lowercase_vector_error(axis):
     "'Vector' object has no attribute 'lengths'",
 ])
 def test_unrelated_attribute_errors_get_no_coordinate_guidance(message):
-    assert _execution_error_guidance(message, "build123d", "") == {}
-
-
-def test_coordinate_guidance_is_runtime_scoped():
-    assert _execution_error_guidance("'Vector' object has no attribute 'x'", "cadquery", "") == {}
+    assert _execution_error_guidance(message, "") == {}
 
 
 @pytest.mark.parametrize("name,attribute", [("Vector", "x"), ("BoundBox", "xmin"), ("BoundBox", "y")])
@@ -150,7 +146,7 @@ def test_shadowed_class_names_receive_only_conditional_advice(name, attribute):
     source = f"class {name}:\n    pass\nvalue = {name}().{attribute}\nshow_object(Box(1, 1, 1))\n"
     result = b3d_runner.execute(source)
     assert result.status == "execution_error"
-    guidance = _execution_error_guidance(result.exception, "build123d", source)
+    guidance = _execution_error_guidance(result.exception, source)
     assert guidance["suggestion"].startswith(f"If the receiver is a build123d {name}")
 
 

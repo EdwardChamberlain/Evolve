@@ -45,7 +45,7 @@ def test_runner_without_loads_has_no_loaded_files():
 
 
 def _run(runner_, isolated_dir, source, label):
-    assert runner_.invoke(cli, ["init", "--runtime", "build123d"]).exit_code == 0
+    assert runner_.invoke(cli, ["init"]).exit_code == 0
     (isolated_dir / "part.py").write_text(source)
     return runner_.invoke(cli, ["run", "part.py", "--label", label,
                                 "--no-preview", "--no-view", "--no-diff", "--no-daemon"])
@@ -77,7 +77,7 @@ def test_nested_script_checks_input_from_invocation_directory(runner, isolated_d
     shutil.copyfile(FIXTURES / "open_shell.step", isolated_dir / "vendor input.step")
     scripts = isolated_dir / "scripts"
     scripts.mkdir()
-    assert runner.invoke(cli, ["init", "--runtime", "build123d"]).exit_code == 0
+    assert runner.invoke(cli, ["init"]).exit_code == 0
     (scripts / "part.py").write_text(
         'show_object(load_step_shape("vendor input.step"))\n'
     )
@@ -109,7 +109,7 @@ def test_breaking_a_valid_input_is_reported_as_introduced(runner, isolated_dir):
     assert v["inputs_checked"] == [{"path": "box.step", "is_valid": True, "first_failure": None}]
     assert "this run introduced the failure" in data["message"]
     assert "Fix part.py" in data["message"]
-    assert data["next_actions"] == ["agentcad run part.py --label introduced"]
+    assert data["next_actions"][0].startswith("agentcad run part.py --label introduced")
     assert v["repairs"] and v["repairs"][0]["kind"] != "repair_or_replace_input"
 
 

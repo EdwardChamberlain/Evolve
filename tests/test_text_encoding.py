@@ -58,25 +58,25 @@ def test_viewer_html_is_written_as_utf8(tmp_path, cp1252_default):
 
 
 def test_instruction_files_are_written_as_utf8(tmp_path, cp1252_default):
-    install_instructions(tmp_path, "all", "build123d")
+    install_instructions(tmp_path, "all")
     for name in ("AGENTS.md", "CLAUDE.md"):
         data = (tmp_path / name).read_bytes()
         data.decode("utf-8")
         assert "\u2014".encode("utf-8") in data
-    assert instructions_status(tmp_path, "build123d")["state"] == "current"
+    assert instructions_status(tmp_path)["state"] == "current"
 
 
 def test_skill_file_is_written_as_utf8(tmp_path, cp1252_default):
-    install_skill(tmp_path, "build123d")
+    install_skill(tmp_path)
     data = (tmp_path / ".claude" / "skills" / "agentcad" / "SKILL.md").read_bytes()
     data.decode("utf-8")
     assert "\u2014".encode("utf-8") in data
-    assert skill_status(tmp_path, "build123d")["state"] == "current"
+    assert skill_status(tmp_path)["state"] == "current"
 
 
 def test_legacy_cp1252_instruction_file_is_healed(tmp_path, cp1252_default):
     (tmp_path / "AGENTS.md").write_bytes("Notes \u2014 keep me\n".encode("cp1252"))
-    install_instructions(tmp_path, "agents", "build123d")
+    install_instructions(tmp_path, "agents")
     text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
     assert "Notes \u2014 keep me" in text
     assert "<!-- agentcad:start -->" in text
@@ -84,17 +84,17 @@ def test_legacy_cp1252_instruction_file_is_healed(tmp_path, cp1252_default):
 
 def test_status_reports_legacy_cp1252_file_without_crashing(tmp_path, cp1252_default):
     (tmp_path / "AGENTS.md").write_bytes("Notes \u2014 keep me\n".encode("cp1252"))
-    assert instructions_status(tmp_path, "build123d")["state"] == "missing"
+    assert instructions_status(tmp_path)["state"] == "missing"
 
 
 def test_legacy_cp1252_skill_is_reported_stale_and_healed(tmp_path, cp1252_default):
     path = tmp_path / ".claude" / "skills" / "agentcad" / "SKILL.md"
     path.parent.mkdir(parents=True)
     path.write_bytes("Old skill \u2014 reinstall me\n".encode("cp1252"))
-    assert skill_status(tmp_path, "build123d")["state"] == "stale"
-    install_skill(tmp_path, "build123d")
+    assert skill_status(tmp_path)["state"] == "stale"
+    install_skill(tmp_path)
     path.read_bytes().decode("utf-8")
-    assert skill_status(tmp_path, "build123d")["state"] == "current"
+    assert skill_status(tmp_path)["state"] == "current"
 
 
 @pytest.mark.parametrize(
@@ -111,12 +111,12 @@ def test_instruction_install_preserves_notes_in_legacy_locale(
     encoding = codepage if source_encoding == "locale" else source_encoding
     path.write_bytes((notes + "\n").encode(encoding))
 
-    install_instructions(tmp_path, target, "build123d")
+    install_instructions(tmp_path, target)
 
     text = path.read_text(encoding="utf-8")
     assert text.startswith(notes + "\n")
     assert "<!-- agentcad:start -->" in text
-    assert instructions_status(tmp_path, "build123d")["state"] == "current"
+    assert instructions_status(tmp_path)["state"] == "current"
 
 
 @pytest.mark.parametrize(
@@ -134,17 +134,17 @@ def test_undecodable_instructions_leave_all_targets_untouched(
     before = {path: path.read_bytes() for path in (agents, claude)}
 
     with pytest.raises(ProjectError) as error:
-        install_instructions(tmp_path, "all", "build123d")
+        install_instructions(tmp_path, "all")
 
     assert error.value.reason == "instructions_encoding_error"
     assert "original encoding" in error.value.suggestion
     assert {path: path.read_bytes() for path in before} == before
-    assert instructions_status(tmp_path, "build123d")["state"] == "stale"
+    assert instructions_status(tmp_path)["state"] == "stale"
 
     skill = tmp_path / ".claude" / "skills" / "agentcad" / "SKILL.md"
     skill.parent.mkdir(parents=True)
     skill.write_bytes(invalid)
-    assert skill_status(tmp_path, "build123d")["state"] == "stale"
+    assert skill_status(tmp_path)["state"] == "stale"
     assert skill.read_bytes() == invalid
 
 

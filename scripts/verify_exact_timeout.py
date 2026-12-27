@@ -39,7 +39,6 @@ def main() -> int:
             script.write_text(SCRIPT.format(size=10))
             init, _ = _invoke_json(runner, [
                 "init", "--name", "exact-timeout-verification",
-                "--runtime", "build123d",
             ])
             first, _ = _invoke_json(runner, [
                 "run", "verify.py", "--output", "first",

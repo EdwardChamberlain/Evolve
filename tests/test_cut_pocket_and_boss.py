@@ -9,17 +9,15 @@ import json
 import math
 from pathlib import Path
 
-import cadquery as cq
-import pytest
-from cadquery import exporters
+from build123d import Box, export_step
 
 from agentcad.cli import cli
 
 
 def _box_step(directory: Path, name: str = "box.step") -> Path:
-    box = cq.Workplane("XY").box(20, 20, 10)
+    box = Box(20, 20, 10)
     path = directory / name
-    exporters.export(box, str(path))
+    export_step(box, str(path))
     return path
 
 
@@ -171,32 +169,3 @@ show_object(result)
         )
         assert result.exit_code != 0
         assert "height" in result.output.lower()
-
-
-# --- CQ-side validation ----------------------------------------------------
-
-class TestFeatureOpsInCadqueryScriptFails:
-    @pytest.mark.parametrize("helper", ["cut_pocket", "boss"])
-    def test_cq_script_using_helper_fails_with_kernel_neutral_hint(
-        self, runner, isolated_dir, helper
-    ):
-        _init_and_import(runner, isolated_dir)
-        (isolated_dir / "edit.py").write_text(
-            f"""import cadquery as cq
-from cadquery import importers
-base = importers.importStep("v1_part/output.step")
-result = {helper}(base, face_id=1, profile=None, depth=1)
-show_object(result)
-"""
-        )
-        result = runner.invoke(
-            cli,
-            [
-                "run", "edit.py", "--output", "should_fail",
-                "--runtime", "cadquery",
-            ],
-        )
-        assert result.exit_code != 0
-        text = result.output.lower()
-        assert helper in text
-        assert "build123d" in text or "importers" in text

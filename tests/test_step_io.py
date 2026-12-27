@@ -1,16 +1,15 @@
 """Tests for the consolidated `load_cad_shape` helper (Phase 2 slice 2c)."""
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Box, export_step
 import pytest
-from cadquery import exporters
 
 from agentcad.step_io import load_cad_shape
 
 
 def _real_step(path: Path) -> Path:
-    box = cq.Workplane("XY").box(10, 10, 10)
-    exporters.export(box, str(path))
+    box = Box(10, 10, 10)
+    export_step(box, str(path))
     return path
 
 
@@ -25,9 +24,9 @@ class TestLoadCadShape:
 
     def test_loads_brep(self, tmp_path):
         from OCP.BRepTools import BRepTools
-        plate = cq.Workplane("XY").box(20, 20, 5)
+        plate = Box(20, 20, 5)
         brep = tmp_path / "thing.brep"
-        BRepTools.Write_s(plate.val().wrapped, str(brep))
+        BRepTools.Write_s(plate.wrapped, str(brep))
 
         shape = load_cad_shape(brep)
         assert shape is not None
@@ -99,9 +98,9 @@ class TestLoadCadShape:
 
     def test_format_hint_loads_extensionless_brep(self, tmp_path):
         from OCP.BRepTools import BRepTools
-        plate = cq.Workplane("XY").box(20, 20, 5)
+        plate = Box(20, 20, 5)
         blob = tmp_path / "brep-blob"
-        BRepTools.Write_s(plate.val().wrapped, str(blob))
+        BRepTools.Write_s(plate.wrapped, str(blob))
 
         shape = load_cad_shape(blob, format_hint="brep")
 

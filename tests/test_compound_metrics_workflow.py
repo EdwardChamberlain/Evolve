@@ -1,6 +1,4 @@
 """Occupied volume survives authored compound and STEP measurement workflows."""
-# collect-on-default-profile
-import importlib.util
 import json
 import math
 from pathlib import Path
@@ -10,20 +8,11 @@ import pytest
 from agentcad.cli import cli
 
 
-@pytest.mark.parametrize("runtime", ["build123d", "cadquery"])
 @pytest.mark.parametrize("partition_fails", [False, True])
 def test_embedded_annular_boss_counts_only_added_material(
-    runner, isolated_dir, runtime, monkeypatch, partition_fails
+    runner, isolated_dir, monkeypatch, partition_fails
 ):
-    if runtime == "cadquery" and importlib.util.find_spec("cadquery") is None:
-        pytest.skip("optional CadQuery extra is absent")
-    if runtime == "cadquery":
-        source = '''import cadquery as cq
-base = cq.Workplane("XY").box(40,30,6).edges("|Z").fillet(2).faces(">Z").workplane().hole(8)
-show_object(raise_annulus(base, center=(0,0), inner_diameter=8, outer_diameter=16, height=6, z=1))
-'''
-    else:
-        source = '''from build123d import *
+    source = '''from build123d import *
 base = Box(40,30,6)
 base = fillet(base.edges().filter_by(Axis.Z), 2) - Cylinder(4,20)
 show_object(raise_annulus(base, center=(0,0), inner_diameter=8, outer_diameter=16, height=6, z=1))
@@ -33,7 +22,7 @@ show_object(raise_annulus(base, center=(0,0), inner_diameter=8, outer_diameter=1
         def fail(*args, **kwargs):
             raise ValueError("CAD kernel could not partition the members")
         monkeypatch.setattr("agentcad.helpers._canonical_occupied_shape", fail)
-    assert runner.invoke(cli, ["init", "--runtime", runtime, "--no-agent-setup"]).exit_code == 0
+    assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
     response = runner.invoke(cli, ["run", "bracket.py", "--label", "boss", "--no-preview", "--no-view", "--no-diff", "--no-daemon"])
     assert response.exit_code == 0, response.output
     data = json.loads(response.stdout)

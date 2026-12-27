@@ -6,26 +6,24 @@ inspect --ids → pick by ID → apply edit → produce v2 with valid geometry.
 import json
 from pathlib import Path
 
-import cadquery as cq
-import pytest
-from cadquery import exporters
+from build123d import Box, Cylinder, Pos, export_step
 
 from agentcad.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
-    plate = cq.Workplane("XY").box(40, 30, 5)
-    hole = cq.Workplane("XY").circle(5).extrude(10).translate((10, 0, 0))
-    part = plate.cut(hole)  # Don't pre-fillet — agent will add fillets here
+    plate = Box(40, 30, 5)
+    hole = Pos(10, 0, 0) * Pos(0, 0, 5) * Cylinder(5, 10)
+    part = plate - hole  # Don't pre-fillet — agent will add fillets here
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
 def _box_step(directory: Path, name: str = "box.step") -> Path:
-    box = cq.Workplane("XY").box(40, 30, 10)
+    box = Box(40, 30, 10)
     path = directory / name
-    exporters.export(box, str(path))
+    export_step(box, str(path))
     return path
 
 
@@ -205,34 +203,3 @@ show_object(result)
         # Error must reference the offending ID and point at inspect --ids.
         assert "99999" in text or "out of range" in text
         assert "Traceback" not in result.output
-
-
-# --- CQ-side validation ----------------------------------------------------
-
-class TestCqScriptUsingEditHelpersFails:
-    @pytest.mark.parametrize("helper", [
-        "fillet_edges", "chamfer_edges", "shell_faces",
-    ])
-    def test_cq_script_using_helper_fails_with_kernel_neutral_hint(
-        self, runner, isolated_dir, helper
-    ):
-        _init_and_import(runner, isolated_dir)
-        (isolated_dir / "edit.py").write_text(
-            f"""import cadquery as cq
-from cadquery import importers
-base = importers.importStep("v1_part/output.step")
-result = {helper}(base, 1, 0.5)
-show_object(result)
-"""
-        )
-        result = runner.invoke(
-            cli,
-            [
-                "run", "edit.py", "--output", "should_fail",
-                "--runtime", "cadquery",
-            ],
-        )
-        assert result.exit_code != 0
-        text = result.output.lower()
-        assert helper in text
-        assert "build123d" in text or "importers" in text

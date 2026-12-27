@@ -255,7 +255,7 @@ def test_render_failure_remains_partial_import_success(isolated_dir, monkeypatch
     assert (isolated_dir / "edit.py").is_file()
 
 
-@pytest.mark.parametrize("error", ["uninitialized", "malformed", "invalid", "runtime", "budget"])
+@pytest.mark.parametrize("error", ["uninitialized", "malformed", "invalid", "budget"])
 def test_import_keeps_cli_errors_and_diagnostics(isolated_dir, error):
     source = _source(isolated_dir)
     options = {"initialize": True}
@@ -268,9 +268,6 @@ def test_import_keeps_cli_errors_and_diagnostics(isolated_dir, error):
     elif error == "invalid":
         options["experimental_changes"] = True
         source = Path(__file__).parents[1] / "tests/fixtures/validation/open_shell.step"
-    elif error == "runtime":
-        assert server._invoke(["init"], cwd=str(isolated_dir))["_exit_code"] == 0
-        options["runtime"] = "cadquery"  # Existing-project guard needs no CadQuery install.
     else:
         options["text_budget"] = 0
     result = server.import_cad(str(source), str(isolated_dir), view=False, diff=False, **options, full_response=True)
@@ -286,7 +283,5 @@ def test_import_keeps_cli_errors_and_diagnostics(isolated_dir, error):
         assert result["status"] == "malformed"
         assert result["change"]["revision_id"]
         assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
-    elif error in {"budget", "uninitialized"}:
-        assert not (isolated_dir / "agentcad.json").exists()
     else:
-        assert "--runtime only applies" in result["message"]
+        assert not (isolated_dir / "agentcad.json").exists()

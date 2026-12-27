@@ -102,7 +102,7 @@ def export_glb(shape, output_path, linear_deflection=0.1, parts=None):
     color drive the GLB nodes/materials. Otherwise compounds are decomposed into
     individual solids and assigned fallback palette colors.
     """
-    # Rotate Z-up (CadQuery/OCP) → Y-up (glTF standard).
+    # Rotate Z-up (OCP) → Y-up (glTF standard).
     shape = _transform_y_up(shape)
 
     BRepMesh_IncrementalMesh(shape, linear_deflection)

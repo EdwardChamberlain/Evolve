@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from agentcad.cli import cli
-from agentcad.guide import guide_body
+from agentcad.guide import GUIDE_BODY
 from agentcad.validate import validate_script
 
 
@@ -150,29 +150,11 @@ def test_non_step_writers_pass_validation(call):
     assert validate_script(call + "\nshow_object(result)", check_imports=False) == []
 
 
-@pytest.mark.parametrize("check_imports", [False, True])
-def test_cadquery_manual_step_rejected_without_imports(monkeypatch, check_imports):
-    def forbidden(*args, **kwargs):
-        pytest.fail("Manual STEP validation must precede import resolution")
-
-    monkeypatch.setattr("agentcad.validate._can_import", forbidden)
-    checks = validate_script(
-        "from cadquery import exporters\n"
-        "result = cq.Workplane('XY').box(2, 3, 4)\n"
-        "exporters.export(result, 'manual.step')\nshow_object(result)",
-        check_imports=check_imports,
-    )
-    check, = checks
-    assert check["check"] == "manual_step_export"
-
-
 def test_guides_and_preamble_explain_step_ownership(runner):
-    for runtime in ("build123d", "cadquery"):
-        guide = guide_body(runtime)
-        assert "Scripts should not export STEP themselves" in guide
-        assert "outputs.step" in guide
-        assert "dry run" in guide
-        assert "Validation rejects recognizable manual STEP" in guide
+    assert "Scripts should not export STEP themselves" in GUIDE_BODY
+    assert "outputs.step" in GUIDE_BODY
+    assert "dry run" in GUIDE_BODY
+    assert "Validation rejects recognizable manual STEP" in GUIDE_BODY
     result = runner.invoke(cli, ["docs", "preamble"])
     assert result.exit_code == 0, result.output
     assert "Scripts should not export STEP themselves" in result.output

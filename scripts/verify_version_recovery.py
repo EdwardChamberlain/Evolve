@@ -7,8 +7,7 @@ import json
 import tempfile
 from pathlib import Path
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, export_step
 from click.testing import CliRunner
 
 from agentcad.cli import cli
@@ -21,7 +20,6 @@ def main() -> int:
             project = Path.cwd()
             init = runner.invoke(cli, [
                 "init", "--name", "recovery-verification",
-                "--runtime", "build123d",
             ])
             if init.exit_code != 0:
                 raise RuntimeError(init.output)
@@ -29,7 +27,7 @@ def main() -> int:
             orphan = project / "v1_interrupted_box"
             orphan.mkdir()
             step_path = orphan / "output.step"
-            exporters.export(cq.Workplane("XY").box(10, 10, 10), str(step_path))
+            export_step(Box(10, 10, 10), str(step_path))
             script_path = orphan / "script.py"
             script_path.write_text("show_object(Box(10, 10, 10))\n")
 

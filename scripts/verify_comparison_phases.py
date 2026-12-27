@@ -36,7 +36,6 @@ def main() -> int:
             script.write_text(SCRIPT.format(size=10))
             init, _ = _invoke_json(runner, [
                 "init", "--name", "comparison-phase-verification",
-                "--runtime", "build123d",
             ])
             if init.exit_code != 0:
                 raise RuntimeError(init.output)

@@ -53,9 +53,6 @@ _SCRIPT_EDIT_HELPERS = {
 }
 
 
-# Runtime placeholders keep the how-to guide aligned with the current project.
-# A fresh/default project gets one build123d authoring guide; a CadQuery-pinned
-# project gets a compatibility-only guide.
 _GUIDE_TEMPLATE = """\
 __AUTHORING_GUIDE__
 
@@ -97,12 +94,12 @@ EXPERIMENTAL CHANGE WORKFLOW (WIP)
   returned r_ IDs for exact revisions; see `agentcad docs changes`.
 
 EXAMPLE SESSION
-  $ agentcad init --name myproject__INIT_RUNTIME__
+  $ agentcad init --name myproject
   {"command": "init", "status": "success", "project": "myproject",
-   "runtime": "__RUNTIME__"}
+   "runtime": "build123d"}
   # Follow Inspect -> Specify -> Build (see `agentcad docs workflow`), then:
   $ agentcad run script.py --label first --render iso
-  {"command": "run", "status": "success", "runtime": "__RUNTIME__",
+  {"command": "run", "status": "success", "runtime": "build123d",
    "output_type": "single_part", "version": 1, "label": "first",
    "artifact_created": true,
    "outputs": {"step": "v1_first/output.step", "script": "v1_first/script.py"},
@@ -150,8 +147,8 @@ VERSION OUTPUTS
   requested exports.
 
 COMMAND REFERENCE: CREATE AND IMPORT
-  agentcad init [--name NAME]__INIT_RUNTIME_OPTION__ [--force]
-    __INIT_COMMAND_DESCRIPTION__
+  agentcad init [--name NAME] [--force]
+    Initialize a project for build123d models.
     --force replaces an existing manifest.
 
   agentcad run SCRIPT --label LABEL [OPTIONS]
@@ -181,7 +178,6 @@ COMMAND REFERENCE: CREATE AND IMPORT
                          successful version (default on).
     --params K=V,...     Override top-level constants; values may be numbers,
                          booleans, or strings.
-    __RUN_RUNTIME_HELP__
     --dry-run            Return validation and metrics without consuming a
                          version or writing artifacts. --label is optional.
 
@@ -312,10 +308,10 @@ COMMAND REFERENCE: PROJECT AND INTEGRATIONS
     the directory, STEP, or source files and does not change current unless
     --make-current is explicitly passed.
 
-  agentcad docs [SECTION] [--runtime ENGINE]
+  agentcad docs [SECTION]
     Read the full built-in documentation or one section. Useful sections include
     quickstart, preamble, commands, workflow, recovery, render, measure,
-    check-spec, inspect, parts, editing, helpers, patterns, runtimes, feedback,
+    check-spec, inspect, parts, editing, helpers, patterns, porting, feedback,
     and mcp.
 
   agentcad instructions install
@@ -436,7 +432,7 @@ MCP INTEGRATION
 
 
 _BUILD123D_AUTHORING_GUIDE = """BUILD123D AUTHORING
-  New agentcad projects use build123d. Scripts call show_object() to surface
+  Models are build123d scripts. They call show_object() to surface
   geometry; use show_assembly() for intentional multi-body ShapeList/list
   output. build123d primitives and agentcad edit helpers are pre-injected:
 
@@ -454,67 +450,11 @@ _BUILD123D_AUTHORING_GUIDE = """BUILD123D AUTHORING
   Pick sketch profiles by number: show_regions(sketch_regions(...)) writes a
   numbered region map, then extrude the picked regions. See `docs patterns`.
 
-  CadQuery compatibility remains available for existing projects and scripts
-  via the optional extra: pip install "agentcad[cadquery]". It is not part of
-  the default install. See `agentcad docs runtimes` for the workflow.
+  CadQuery scripts are not supported; see `agentcad docs porting`.
 """
 
 
-_CADQUERY_AUTHORING_GUIDE = """CADQUERY COMPATIBILITY AUTHORING
-  This project is pinned to the CadQuery compatibility runtime, which needs
-  the optional extra: pip install "agentcad[cadquery]". Scripts call
-  show_object() to surface geometry, and the CadQuery preamble is pre-injected:
-
-    box = cq.Workplane('XY').box(10, 20, 5)
-    show_object(box)
-
-  Use the project-scoped compatibility docs:
-
-    $ agentcad docs preamble
-    $ agentcad docs quickstart
-    $ agentcad docs patterns
-
-  Keep this project on one authoring API. A one-off build123d run requires an
-  explicit runtime override; new projects use build123d by default.
-"""
-
-
-def _build_guide(runtime: str = "build123d") -> str:
-    init_runtime = "" if runtime == "build123d" else f" --runtime {runtime}"
-    authoring_guide = (
-        _CADQUERY_AUTHORING_GUIDE
-        if runtime == "cadquery"
-        else _BUILD123D_AUTHORING_GUIDE
-    )
-    if runtime == "cadquery":
-        init_runtime_option = " --runtime cadquery"
-        init_description = (
-            "Initialize a CadQuery compatibility project. The runtime pin keeps "
-            "run, docs, help, and skill on the same API."
-        )
-        run_runtime_help = (
-            "--runtime ENGINE     Explicit one-off override of this\n"
-            "                         compatibility project's runtime."
-        )
-    else:
-        init_runtime_option = ""
-        init_description = (
-            "Initialize a build123d project. Subsequent run, docs, help, and "
-            "skill commands follow that project mode."
-        )
-        run_runtime_help = (
-            "--runtime ENGINE     Explicit compatibility override; see\n"
-            "                         `agentcad docs runtimes`."
-        )
-    return (
-        _GUIDE_TEMPLATE
-        .replace("__AUTHORING_GUIDE__", authoring_guide)
-        .replace("__INIT_RUNTIME_OPTION__", init_runtime_option)
-        .replace("__INIT_COMMAND_DESCRIPTION__", init_description)
-        .replace("__RUN_RUNTIME_HELP__", run_runtime_help)
-        .replace("__RUNTIME__", runtime)
-        .replace("__INIT_RUNTIME__", init_runtime)
-    )
+_GUIDE = _GUIDE_TEMPLATE.replace("__AUTHORING_GUIDE__", _BUILD123D_AUTHORING_GUIDE)
 
 
 class _InvocationOutput:
@@ -766,34 +706,7 @@ class _LoggingGroup(click.Group):
             )
 
         invalid_option = payload["invalid_option"]
-        if invalid_option == "--runtime" and payload["error_kind"] == "invalid_value":
-            from agentcad.project import resolve_project
-            from agentcad.runners.dispatch import DEFAULT_RUNTIME
-
-            # Click rejects the choice before project_options runs. Honor the
-            # recovered --build-dir instead of inspecting an unrelated history.
-            build_dir = None
-            for index, token in enumerate(kept):
-                if token == "--build-dir" and index + 1 < len(kept):
-                    build_dir = kept[index + 1]
-                elif token.startswith("--build-dir="):
-                    build_dir = token.partition("=")[2]
-            try:
-                configured = resolve_project(build_dir).read_manifest().get("runtime")
-            except ProjectError:
-                configured = None
-            message += (
-                " --runtime names the CAD library, not the language; scripts "
-                "are always Python. Omit it to use the project runtime."
-            )
-            if configured in {"build123d", "cadquery"}:
-                message += f" This project uses {configured} (--runtime {configured})."
-            else:
-                message += (
-                    f" Unpinned projects detect source syntax, then default to "
-                    f"{DEFAULT_RUNTIME}; supported runtimes are build123d and cadquery."
-                )
-        elif (
+        if (
             payload["error_kind"] == "unknown_option"
             and invalid_option in self._RUN_SCRIPT_OPTION_SPELLINGS
         ):
@@ -922,10 +835,8 @@ class _LoggingGroup(click.Group):
         # Write the guide verbatim rather than passing it through Click's
         # paragraph wrapper. Shell snippets and JSON examples must retain their
         # line breaks to work as an agent-readable docs page.
-        from agentcad.runners.dispatch import project_runtime, DEFAULT_RUNTIME
-        rt = project_runtime() or DEFAULT_RUNTIME
         formatter.write("\n")
-        formatter.write(_build_guide(rt))
+        formatter.write(_GUIDE)
         formatter.write("\n")
 
     def invoke(self, ctx):

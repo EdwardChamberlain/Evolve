@@ -411,11 +411,11 @@ class TestDaemonServer:
         # Set up a agentcad project
         from agentcad.cli import cli
         runner = CliRunner()
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
 
         # Write a simple script
         script = isolated_dir / "box.py"
-        script.write_text("import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n")
+        script.write_text("from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n")
 
         server = _bare_server()
         response = server.handle_request(_req(
@@ -550,11 +550,11 @@ class TestDaemonServer:
         runner = CliRunner()
         old_cwd = os.getcwd()
         os.chdir(project_dir)
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
         os.chdir(old_cwd)
 
         script = project_dir / "box.py"
-        script.write_text("import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n")
+        script.write_text("from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n")
 
         server.handle_request(_req(
             type="run",
@@ -1006,9 +1006,9 @@ class TestRunRouting:
 
         # Set up project
         runner = CliRunner()
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
         script = isolated_dir / "box.py"
-        script.write_text("import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n")
+        script.write_text("from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n")
 
         # Start in-process daemon server
         sock_path, pid_path = daemon_paths
@@ -1048,7 +1048,7 @@ class TestRunRouting:
         from agentcad.daemon import send_request, start_daemon, stop_daemon
 
         runner = CliRunner()
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "build123d"])
+        runner.invoke(cli, ["init", "--name", "test"])
         script = isolated_dir / "sketch.py"
         script.write_text(
             "regions = sketch_regions(Circle(10), Pos(8, 0) * Circle(10))\n"
@@ -1111,9 +1111,9 @@ class TestRunRouting:
             lambda **kwargs: {"spawned": False, "reason": "test"},
         )
 
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
         script = isolated_dir / "box.py"
-        script.write_text("import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n")
+        script.write_text("from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n")
 
         result = runner.invoke(cli, ["run", str(script), "--output", "box", "--no-preview"])
         assert result.exit_code == 0
@@ -1140,14 +1140,14 @@ class TestRunRouting:
             0.03,
         )
 
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
         direct_marker = isolated_dir / "direct-execution.txt"
         script = isolated_dir / "slow.py"
         script.write_text(
             "from pathlib import Path\n"
-            "import cadquery as cq\n"
+            "from build123d import *\n"
             f"Path({str(direct_marker)!r}).write_text('ran directly')\n"
-            "show_object(cq.Workplane('XY').box(1, 1, 1))\n"
+            "show_object(Box(1, 1, 1))\n"
         )
 
         result = runner.invoke(
@@ -1179,9 +1179,9 @@ class TestRunRouting:
 
         # Set up project
         runner = CliRunner()
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
         script = isolated_dir / "box.py"
-        script.write_text("import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n")
+        script.write_text("from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n")
 
         # Start in-process daemon
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -1216,11 +1216,11 @@ class TestRunRouting:
         old_cwd = os.getcwd()
         os.chdir(project_dir)
         runner = CliRunner()
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
         os.chdir(old_cwd)
 
         script = project_dir / "box.py"
-        script.write_text("import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n")
+        script.write_text("from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n")
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -1591,7 +1591,7 @@ class TestForceStopDaemon:
 
 class TestStartDaemonColdStart:
     """`start_daemon` must not lie about success. On a truly cold install the
-    OCP/CadQuery import can take longer than the wait timeout — historically
+    OCP/build123d import can take longer than the wait timeout — historically
     we returned `started:true` whenever the subprocess was still alive, even
     if it hadn't bound the socket or written its PID file. That made an
     immediate `daemon status` report `running:false` because no PID file
@@ -1732,10 +1732,10 @@ class TestNoDaemonFlag:
         sock_path, pid_path = daemon_paths
 
         runner = CliRunner()
-        runner.invoke(cli, ["init", "--name", "test", "--runtime", "cadquery"])
+        runner.invoke(cli, ["init", "--name", "test"])
         script = isolated_dir / "box.py"
         script.write_text(
-            "import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n"
+            "from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n"
         )
 
         # Daemon is up and would normally handle this request.
@@ -1949,17 +1949,17 @@ class TestPerVenvSocketPath:
 
 
 class TestForkSafety:
-    """Spike-equivalent regression test: OCP/CadQuery survives os.fork().
-    If a future cadquery release starts holding incompatible thread state
+    """Spike-equivalent regression test: OCP/build123d survives os.fork().
+    If a future build123d release starts holding incompatible thread state
     or the like, this test catches it before the fork-on-first-run path
     silently breaks for users."""
 
-    def test_cadquery_works_in_forked_child(self):
-        """Import cadquery in the parent, fork, build geometry in the child."""
-        # The parent has already imported cadquery via the test session's
+    def test_build123d_works_in_forked_child(self):
+        """Import build123d in the parent, fork, build geometry in the child."""
+        # The parent has already imported build123d via the test session's
         # other tests, so this is a "warm fork" — exactly the case
         # spawn_daemon_via_fork relies on.
-        import cadquery as cq  # noqa: F401
+        from build123d import Box
 
         r_fd, w_fd = os.pipe()
         pid = os.fork()
@@ -1967,8 +1967,8 @@ class TestForkSafety:
             # Child
             try:
                 os.close(r_fd)
-                box = cq.Workplane("XY").box(10, 10, 10)
-                vol = box.val().Volume()
+                box = Box(10, 10, 10)
+                vol = box.volume
                 with os.fdopen(w_fd, "w") as f:
                     f.write(f"OK {vol}\n")
                 os._exit(0)
@@ -2092,9 +2092,8 @@ class TestRunSpawnsDaemonForNextInvocation:
     subprocess in the test mirrors that and stays order-independent.
 
     CONVENTION FOR ANY NEW TEST IN THIS CLASS: the script you ``agentcad
-    run`` MUST include an OCP boolean operation (cadquery's
-    ``.cut()`` / ``.union()`` / ``.intersect()`` or build123d's ``-`` /
-    ``+`` / ``&``). A plain ``cq.Workplane.box()`` script does not
+    run`` MUST include an OCP boolean operation (build123d's
+    ``-`` / ``+`` / ``&``). A plain ``Box()`` script does not
     initialize OCP's TBB worker pool and therefore cannot reproduce the
     fork-after-TBB hang that broke #101. PRs #101, #103, and pre-#105
     end-to-end tests all passed against simple-box scripts and missed
@@ -2120,13 +2119,13 @@ class TestRunSpawnsDaemonForNextInvocation:
         # fully on disk (not in CliRunner's virtualized fs).
         script = tmp_path / "box.py"
         script.write_text(
-            "import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n"
+            "from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n"
         )
         env = self._agentcad_env(sock_path, pid_path)
         subprocess.run(
             [
                 str(pathlib.Path(sys.executable).parent / "agentcad"),
-                "init", "--name", "test", "--runtime", "cadquery",
+                "init", "--name", "test",
             ],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
@@ -2204,23 +2203,22 @@ class TestRunSpawnsDaemonForNextInvocation:
 
         sock_path, pid_path = daemon_paths
 
-        # Critical: this script uses cq.cut(), which triggers TBB. A box
+        # Critical: this script cuts a hole, which triggers TBB. A box
         # without boolean ops would NOT reproduce the bug — the original
         # passing tests used a plain box and missed this entire class of
         # failure.
         script = tmp_path / "bracket.py"
         script.write_text(
-            "import cadquery as cq\n"
-            "result = cq.Workplane('XY').box(60, 40, 5).edges('|Z').fillet(2)\n"
-            "hole = cq.Workplane('XY').workplane(offset=-2.5).circle(3)"
-            ".extrude(5).translate((20, 0, 0))\n"
-            "result = result.cut(hole)\n"
+            "from build123d import *\n"
+            "result = fillet((Box(60, 40, 5)).edges().filter_by(Axis.Z), 2)\n"
+            "hole = Pos(20, 0, 0) * Cylinder(3, 5)\n"
+            "result = result - hole\n"
             "show_object(result)\n"
         )
         env = self._agentcad_env(sock_path, pid_path)
         agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "tbb_test", "--runtime", "cadquery"],
+            [agentcad_exe, "init", "--name", "tbb_test"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
@@ -2294,7 +2292,7 @@ class TestRunSpawnsDaemonForNextInvocation:
         env = self._agentcad_env(sock_path, pid_path)
         agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "tbb_b3d", "--runtime", "build123d"],
+            [agentcad_exe, "init", "--name", "tbb_b3d"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
@@ -2353,17 +2351,16 @@ class TestRunSpawnsDaemonForNextInvocation:
         sock_path, pid_path = daemon_paths
         script = tmp_path / "iter.py"
         script.write_text(
-            "import cadquery as cq\n"
-            "base = cq.Workplane('XY').box(20, 20, 5)\n"
-            "hole = cq.Workplane('XY').workplane(offset=-2.5).circle(2)"
-            ".extrude(5)\n"
-            "result = base.cut(hole)\n"
+            "from build123d import *\n"
+            "base = Box(20, 20, 5)\n"
+            "hole = Cylinder(2, 5)\n"
+            "result = base - hole\n"
             "show_object(result)\n"
         )
         env = self._agentcad_env(sock_path, pid_path)
         agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "iter_test", "--runtime", "cadquery"],
+            [agentcad_exe, "init", "--name", "iter_test"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
@@ -2416,9 +2413,8 @@ class TestRunSpawnsDaemonForNextInvocation:
         sock_path, pid_path = daemon_paths
         script = tmp_path / "bounded.py"
         script.write_text(
-            "import cadquery as cq\n"
-            "result = cq.Workplane('XY').box(10, 10, 10)"
-            ".faces('>Z').workplane().hole(2)\n"
+            "from build123d import *\n"
+            "result = Box(10, 10, 10) - Cylinder(1, 20)\n"
             "show_object(result)\n"
         )
         env = self._agentcad_env(sock_path, pid_path)
@@ -2426,8 +2422,7 @@ class TestRunSpawnsDaemonForNextInvocation:
         env["AGENTCAD_APPROX_RESOLUTION_MM"] = "1"
         agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "bounded_daemon",
-             "--runtime", "cadquery"],
+            [agentcad_exe, "init", "--name", "bounded_daemon"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
@@ -2447,9 +2442,8 @@ class TestRunSpawnsDaemonForNextInvocation:
                 time.sleep(0.1)
 
             script.write_text(
-                "import cadquery as cq\n"
-                "result = cq.Workplane('XY').box(12, 10, 10)"
-                ".faces('>Z').workplane().hole(2)\n"
+                "from build123d import *\n"
+                "result = Box(12, 10, 10) - Cylinder(1, 20)\n"
                 "show_object(result)\n"
             )
             second = subprocess.run(
@@ -2496,13 +2490,13 @@ class TestRunSpawnsDaemonForNextInvocation:
 
         script = tmp_path / "box.py"
         script.write_text(
-            "import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n"
+            "from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n"
         )
         env = self._agentcad_env(sock_path, pid_path)
         subprocess.run(
             [
                 str(pathlib.Path(sys.executable).parent / "agentcad"),
-                "init", "--name", "test", "--runtime", "cadquery",
+                "init", "--name", "test",
             ],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
@@ -2556,10 +2550,10 @@ class TestDaemonDeathRecovery:
 
         script = tmp_path / "box.py"
         script.write_text(
-            "import cadquery as cq\nresult = cq.Workplane('XY').box(10, 20, 5)\nshow_object(result)\n"
+            "from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n"
         )
         subprocess.run(
-            [agentcad_exe, "init", "--name", "deathtest", "--runtime", "cadquery"],
+            [agentcad_exe, "init", "--name", "deathtest"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
@@ -2821,12 +2815,12 @@ class TestRoutingStalenessWarning:
         runner = CliRunner()
         runner.invoke(
             cli,
-            ["init", "--name", "progress", "--runtime", "cadquery"],
+            ["init", "--name", "progress"],
         )
         script = isolated_dir / "box.py"
         script.write_text(
-            "import cadquery as cq\n"
-            "show_object(cq.Workplane('XY').box(10, 10, 10))\n"
+            "from build123d import *\n"
+            "show_object(Box(10, 10, 10))\n"
         )
 
         def fake_send_request(
@@ -2877,12 +2871,12 @@ class TestRoutingStalenessWarning:
         runner = CliRunner()
         runner.invoke(
             cli,
-            ["init", "--name", "stale_warn", "--runtime", "cadquery"],
+            ["init", "--name", "stale_warn"],
         )
         script = isolated_dir / "box.py"
         script.write_text(
-            "import cadquery as cq\n"
-            "result = cq.Workplane('XY').box(10, 20, 5)\n"
+            "from build123d import *\n"
+            "result = Box(10, 20, 5)\n"
             "show_object(result)\n"
         )
 
@@ -2939,12 +2933,12 @@ class TestRoutingStalenessWarning:
         runner = CliRunner()
         runner.invoke(
             cli,
-            ["init", "--name", "fresh_no_warn", "--runtime", "cadquery"],
+            ["init", "--name", "fresh_no_warn"],
         )
         script = isolated_dir / "box.py"
         script.write_text(
-            "import cadquery as cq\n"
-            "result = cq.Workplane('XY').box(10, 20, 5)\n"
+            "from build123d import *\n"
+            "result = Box(10, 20, 5)\n"
             "show_object(result)\n"
         )
 
@@ -3006,12 +3000,12 @@ class TestPreforkedArchitecture:
         # happens through the production fork-detach path.
         script = tmp_path / "good.py"
         script.write_text(
-            "import cadquery as cq\n"
-            "result = cq.Workplane('XY').box(10, 20, 5)\n"
+            "from build123d import *\n"
+            "result = Box(10, 20, 5)\n"
             "show_object(result)\n"
         )
         subprocess.run(
-            [agentcad_exe, "init", "--name", "crash_iso", "--runtime", "cadquery"],
+            [agentcad_exe, "init", "--name", "crash_iso"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
         subprocess.run(
@@ -3099,12 +3093,12 @@ class TestPreforkedArchitecture:
         for d in (dir_a, dir_b):
             d.mkdir()
             subprocess.run(
-                [agentcad_exe, "init", "--name", d.name, "--runtime", "cadquery"],
+                [agentcad_exe, "init", "--name", d.name],
                 cwd=d, env=env, check=True, capture_output=True,
             )
             (d / "box.py").write_text(
-                "import cadquery as cq\n"
-                "result = cq.Workplane('XY').box(10, 20, 5)\n"
+                "from build123d import *\n"
+                "result = Box(10, 20, 5)\n"
                 "show_object(result)\n"
             )
 

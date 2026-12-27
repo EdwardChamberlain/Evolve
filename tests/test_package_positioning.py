@@ -17,9 +17,8 @@ def test_package_metadata_leads_with_build123d():
     keywords = project["keywords"]
 
     assert "build123d" in description
-    assert "CadQuery compatibility" in description
-    assert "Write CadQuery scripts" not in description
-    assert keywords.index("build123d") < keywords.index("cadquery")
+    assert "build123d" in keywords
+    assert not any("cadquery" in extra for extra in project["optional-dependencies"])
 
 
 def test_bare_pytest_keeps_primary_build123d_suite_enabled():

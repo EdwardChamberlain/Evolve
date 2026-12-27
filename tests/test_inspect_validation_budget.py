@@ -5,8 +5,7 @@ import subprocess
 import sys
 import time
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, Compound, Edge, export_step
 
 from agentcad import file_detect
 from agentcad.cli import cli
@@ -14,7 +13,7 @@ from agentcad.cli import cli
 
 def _make_step(directory, name="input.step"):
     path = directory / name
-    exporters.export(cq.Workplane("XY").box(10, 10, 10), str(path))
+    export_step(Box(10, 10, 10), str(path))
     return path
 
 
@@ -45,14 +44,11 @@ def test_small_inspect_reports_successful_validation_phases(
 def test_fast_edge_ancestry_still_counts_edges_without_faces(
     runner, isolated_dir
 ):
-    solid = cq.Workplane("XY").box(10, 10, 10).val()
-    isolated_edge = cq.Edge.makeLine(
-        cq.Vector(20, 0, 0),
-        cq.Vector(30, 0, 0),
-    )
-    compound = cq.Compound.makeCompound([solid, isolated_edge])
+    solid = Box(10, 10, 10)
+    isolated_edge = Edge.make_line((20, 0, 0), (30, 0, 0))
+    compound = Compound([solid, isolated_edge])
     step = isolated_dir / "solid-with-isolated-edge.step"
-    exporters.export(compound, str(step))
+    export_step(compound, str(step))
 
     result = runner.invoke(cli, ["inspect", str(step), "--no-daemon"])
 

@@ -31,13 +31,9 @@ def _save(runner, root, source, label="part", extra=()):
     return _json(runner, ["run", str(path), "--label", label, *FAST, *extra])
 
 
-@pytest.mark.parametrize("runtime", ["build123d", "cadquery"])
-def test_saved_step_issues_ids_and_lazy_quality_bound_report(runner, isolated_dir, runtime):
-    if runtime == "cadquery":
-        pytest.importorskip("cadquery")
-    _json(runner, ["init", "--runtime", runtime])
-    source = ("show_object(Box(10, 20, 5), name='display object')" if runtime == "build123d"
-              else "import cadquery as cq\nshow_object(cq.Workplane('XY').box(10, 20, 5), name='display object')")
+def test_saved_step_issues_ids_and_lazy_quality_bound_report(runner, isolated_dir):
+    _json(runner, ["init"])
+    source = "show_object(Box(10, 20, 5), name='display object')"
     saved = _save(runner, isolated_dir, source)
     step = Path(saved["outputs"]["step"])
     identity = read_manifest(step)
@@ -46,7 +42,7 @@ def test_saved_step_issues_ids_and_lazy_quality_bound_report(runner, isolated_di
     assert saved["geometry_manifest"]["manifest_id"] == identity["manifest_id"]
     assert saved["geometry_manifest"]["cross_version_correspondence"] == "not_available"
     assert identity["source"] == {
-        "kind": "script", "filename": "edit.py", "runtime": runtime,
+        "kind": "script", "filename": "edit.py", "runtime": "build123d",
         "sha256": hashlib.sha256(step.with_name("script.py").read_bytes()).hexdigest(),
         "assembly_metadata": "derived_normalized_geometry",
     }

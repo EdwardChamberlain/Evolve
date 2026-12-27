@@ -1,5 +1,4 @@
 """Actual comparison PNGs preserve saved colors on both sides."""
-import importlib.util
 import json
 from pathlib import Path
 
@@ -10,9 +9,9 @@ import pytest
 from agentcad.cli import cli
 
 
-def run(runner, source, label, *, diff=False, runtime="build123d"):
+def run(runner, source, label, *, diff=False):
     Path("model.py").write_text(source)
-    args = ["run", "model.py", "--label", label, "--no-preview", "--no-view", "--no-daemon", "--runtime", runtime]
+    args = ["run", "model.py", "--label", label, "--no-preview", "--no-view", "--no-daemon"]
     if not diff:
         args.append("--no-diff")
     result = runner.invoke(cli, args)
@@ -20,14 +19,7 @@ def run(runner, source, label, *, diff=False, runtime="build123d"):
     return json.loads(result.stdout)
 
 
-def colored_script(first, second, runtime):
-    if runtime == "cadquery":
-        return f'''
-a = cq.Workplane("XY").box(12, 12, 6).translate((-20, 0, 0))
-b = cq.Workplane("XY").box(12, 12, 6).translate((20, 0, 0))
-show_object(a, name="left", options={{"color":"{first}"}})
-show_object(b, name="right", options={{"color":"{second}"}})
-'''
+def colored_script(first, second):
     return f'''
 show_object(Box(12, 12, 6).translate((-20, 0, 0)), id="left", options={{"color":"{first}"}})
 show_object(Box(12, 12, 6).translate((20, 0, 0)), id="right", options={{"color":"{second}"}})
@@ -45,19 +37,16 @@ def color_counts(image):
     }
 
 
-@pytest.mark.parametrize("runtime", ["build123d", pytest.param("cadquery", marks=pytest.mark.skipif(
-    importlib.util.find_spec("cadquery") is None, reason="optional CadQuery runtime is absent",
-))])
-def test_saved_previous_and_current_colors_appear_in_written_diff(runner, isolated_dir, runtime):
-    assert runner.invoke(cli, ["init", "--no-agent-setup", "--runtime", runtime]).exit_code == 0
-    run(runner, colored_script("red", "blue", runtime), "before", runtime=runtime)
+def test_saved_previous_and_current_colors_appear_in_written_diff(runner, isolated_dir):
+    assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
+    run(runner, colored_script("red", "blue"), "before")
     # Metadata order is not a geometry identity. Reverse it to prevent a
     # positional implementation from applying colors to the wrong shapes.
     meta = Path("v1_before/meta.json")
     saved = json.loads(meta.read_text())
     saved["parts"].reverse()
     meta.write_text(json.dumps(saved))
-    after = run(runner, colored_script("#00ff00", "#ffff00", runtime), "after", diff=True, runtime=runtime)
+    after = run(runner, colored_script("#00ff00", "#ffff00"), "after", diff=True)
     image = Image.open(after["diff"]["side_by_side"])
     middle = image.width // 2
     before_colors = color_counts(image.crop((0, 36, middle, image.height)))
@@ -73,7 +62,7 @@ def test_saved_previous_and_current_colors_appear_in_written_diff(runner, isolat
 @pytest.mark.parametrize("legacy", ["no_parts", "no_colors", "incomplete"])
 def test_legacy_metadata_keeps_complete_comparison_rendering(runner, isolated_dir, legacy):
     assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
-    run(runner, colored_script("red", "blue", "build123d"), "before")
+    run(runner, colored_script("red", "blue"), "before")
     path = Path("v1_before/meta.json")
     meta = json.loads(path.read_text())
     if legacy == "no_parts":
@@ -84,7 +73,7 @@ def test_legacy_metadata_keeps_complete_comparison_rendering(runner, isolated_di
     else:
         meta["parts"] = meta["parts"][:1]
     path.write_text(json.dumps(meta))
-    result = run(runner, colored_script("#00ff00", "#ffff00", "build123d"), "after", diff=True)
+    result = run(runner, colored_script("#00ff00", "#ffff00"), "after", diff=True)
     assert result["status"] == "success"
     assert Path(result["diff"]["side_by_side"]).is_file()
     assert Path(result["diff"]["overlay"]).is_file()

@@ -10,14 +10,14 @@ from agentcad.cli import cli
 
 
 SIMPLE_SCRIPT = """\
-import cadquery as cq
-show_object(cq.Workplane("XY").box(10, 10, 10))
+from build123d import Box
+show_object(Box(10, 10, 10))
 """
 
 
 def _init(runner):
     result = runner.invoke(
-        cli, ["init", "--name", "contracts", "--runtime", "cadquery"]
+        cli, ["init", "--name", "contracts"]
     )
     assert result.exit_code == 0, result.output
 
@@ -89,8 +89,8 @@ def test_run_static_validation_has_explicit_null_step(runner, isolated_dir):
 def test_run_execution_failure_has_explicit_null_step(runner, isolated_dir):
     _init(runner)
     _write_script(isolated_dir, """\
-import cadquery as cq
-show_object(cq.Workplane("XY").box(1, 1, 1))
+from build123d import Box
+show_object(Box(1, 1, 1))
 raise RuntimeError("boom")
 """)
 
@@ -188,13 +188,13 @@ def test_missing_script_argument_is_json_on_stdout(runner, isolated_dir):
 
 def test_invalid_option_value_is_json_on_stdout(runner, isolated_dir):
     result = runner.invoke(
-        cli, ["run", "script.py", "--label", "v1", "--runtime", "nope"]
+        cli, ["run", "script.py", "--label", "v1", "--validation-profile", "nope"]
     )
 
     assert result.exit_code == 2
     payload = json.loads(result.stdout)
     _assert_usage_error(payload, kind="invalid_value", command="run")
-    assert payload["invalid_option"] == "--runtime"
+    assert payload["invalid_option"] == "--validation-profile"
     assert payload["label"] == "v1"
 
 
@@ -248,7 +248,7 @@ def _assert_run_recovery(payload, corrected):
             "agentcad run build.py --label test --render iso",
         ),
         (
-            ["run", "build.py", "--label=test", "--runtime", "python",
+            ["run", "build.py", "--label=test", "--validation-profile", "python",
              "--export", "stl", "--no-preview"],
             "agentcad run build.py --label test --export stl --no-preview",
         ),
@@ -314,19 +314,6 @@ def test_corrected_command_with_attached_dash_value_reparses(runner, isolated_di
     outcome = json.loads(rerun.stdout)
     assert outcome["status"] == "success"
     assert outcome["renders"]
-
-
-def test_run_invalid_runtime_explains_library_not_language(runner, isolated_dir):
-    result = runner.invoke(
-        cli, ["run", "build.py", "--label", "test", "--runtime", "python"]
-    )
-
-    assert result.exit_code == 2
-    payload = json.loads(result.stdout)
-    _assert_usage_error(payload, kind="invalid_value", command="run")
-    assert "names the CAD library, not the language" in payload["message"]
-    assert "'cadquery', 'build123d'" in payload["message"]
-    _assert_run_recovery(payload, "agentcad run build.py --label test")
 
 
 def test_run_script_as_option_is_explained(runner, isolated_dir):
@@ -477,7 +464,7 @@ def test_script_not_found_keeps_flags(runner, isolated_dir):
 def test_script_not_found_hint_keeps_build_dir_and_runs(runner, isolated_dir):
     runner.invoke(
         cli,
-        ["init", "--name", "contracts", "--runtime", "cadquery",
+        ["init", "--name", "contracts",
          "--build-dir", "artifacts", "--no-agent-setup"],
     )
     (isolated_dir / "model.py").write_text(SIMPLE_SCRIPT)

@@ -1,14 +1,13 @@
 import json
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, export_step
 from click.testing import CliRunner
 from agentcad.cli import cli
 
 
 def _write_box_step(path, size):
-    box = cq.Workplane("XY").box(size, size, size)
-    exporters.export(box, str(path))
+    box = Box(size, size, size)
+    export_step(box, str(path))
     return path
 
 

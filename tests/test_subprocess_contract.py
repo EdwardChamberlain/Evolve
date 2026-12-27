@@ -27,9 +27,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Box, export_step
 import pytest
-from cadquery import exporters
 
 
 def _agentcad_bin() -> Path:
@@ -53,7 +52,7 @@ def truncated_step(tmp_path):
     leaked diagnostics. Each test run gets a fresh copy so cleanup
     between parametrize entries is automatic."""
     full = tmp_path / "_full.step"
-    exporters.export(cq.Workplane("XY").box(10, 10, 10), str(full))
+    export_step(Box(10, 10, 10), str(full))
     truncated = tmp_path / "truncated.step"
     truncated.write_text(full.read_text()[: len(full.read_text()) // 2])
     return truncated

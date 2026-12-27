@@ -5,8 +5,8 @@ from agentcad.cli import cli
 
 
 SIMPLE_BOX_SCRIPT = """\
-import cadquery as cq
-result = cq.Workplane("XY").box(10, 10, 10)
+from build123d import Box, export_step
+result = Box(10, 10, 10)
 show_object(result)
 """
 
@@ -14,7 +14,7 @@ show_object(result)
 def _init_project(runner):
     runner.invoke(
         cli,
-        ["init", "--name", "test_project", "--runtime", "cadquery"],
+        ["init", "--name", "test_project"],
     )
 
 
@@ -29,11 +29,11 @@ def _create_step(runner, isolated_dir):
 
 def _create_standalone_step(isolated_dir):
     """Create a standalone STEP file (not in a version directory)."""
-    from cadquery import Workplane, exporters
+    from build123d import Box, export_step
 
-    shape = Workplane("XY").box(10, 10, 10)
+    shape = Box(10, 10, 10)
     step_path = isolated_dir / "model.step"
-    exporters.export(shape, str(step_path))
+    export_step(shape, str(step_path))
     return step_path
 
 

@@ -37,7 +37,6 @@ def main() -> int:
 
             init, _ = _invoke_json(runner, [
                 "init", "--name", "no-diff-verification",
-                "--runtime", "build123d",
             ])
             if init.exit_code != 0:
                 raise RuntimeError(init.output)

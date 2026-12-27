@@ -1,24 +1,20 @@
-"""Script runners — one per backing CAD library.
+"""The build123d script runner and the result type it returns.
 
-Each runner exposes the same interface so the `run` command can route
-without knowing which engine is in play:
+``agentcad.runners.build123d`` turns a user script into geometry:
 
     PREAMBLE: str            # implicit imports prepended to every script
     with_preamble(src) -> str
     validate(src) -> list    # pre-execution checks, returns error list
     execute(src, params) -> ExecutionResult
-
-Adding a runner means adding a module here and wiring it into the
-dispatcher. `build123d` is the default runtime and a hard dependency;
-`cadquery` is the compatibility runtime behind the optional
-`agentcad[cadquery]` extra, so its module must only import CadQuery
-lazily inside ``execute``/``export_*`` — never at module scope.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+# Recorded in manifests, version metadata and responses.
+RUNTIME = "build123d"
 
 Status = Literal["success", "validation_error", "execution_error"]
 

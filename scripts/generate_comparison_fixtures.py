@@ -12,58 +12,37 @@ import argparse
 import re
 from pathlib import Path
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, Compound, Cylinder, Pos, Rot, Torus
+
+from agentcad.step_io import write_step_shape
 
 
 FIXED_STEP_TIMESTAMP = "2000-01-01T00:00:00"
 
 
 def _box_bore_pair():
-    reference = cq.Workplane("XY").box(40, 40, 20)
-    bore = cq.Workplane("XY").circle(6).extrude(20, both=True)
-    return reference.val(), reference.cut(bore).val()
+    reference = Box(40, 40, 20)
+    return reference, reference - Cylinder(6, 40)
 
 
 def _coincident_torus_pair():
     """A curved control whose surviving torus surface is exactly coincident."""
-    reference = cq.Solid.makeTorus(20, 5)
-    cutter = (
-        cq.Workplane("XY")
-        .box(12, 20, 12)
-        .translate((20, 0, 0))
-        .val()
-    )
-    return reference, reference.cut(cutter)
+    reference = Torus(20, 5)
+    return reference, reference - Pos(20, 0, 0) * Box(12, 20, 12)
 
 
 def _overlapping_compound_pair():
     """A single solid vs two compound members with a real overlap."""
-    reference = cq.Workplane("XY").box(20, 20, 20).val()
-    boss = (
-        cq.Workplane("XY")
-        .box(6, 6, 6)
-        .translate((0, 0, 11))
-        .val()
-    )
-    candidate = cq.Compound.makeCompound([reference, boss])
-    return reference, candidate
+    boss = Pos(0, 0, 11) * Box(6, 6, 6)
+    return Box(20, 20, 20), Compound([Box(20, 20, 20).solid(), boss.solid()])
 
 
 def _covered_rotor(blade_count: int):
     """Make blades below a plate so the meaningful change is hidden from top."""
-    plate = cq.Workplane("XY").circle(30).extrude(4).translate((0, 0, 4))
-    hub = cq.Workplane("XY").circle(8).extrude(16).translate((0, 0, -8))
-    result = plate.union(hub)
-    seed = cq.Workplane("XY").box(22, 5, 8).translate((18, 0, 0))
+    result = Pos(0, 0, 6) * Cylinder(30, 4) + Cylinder(8, 16)
     for index in range(blade_count):
-        blade = seed.rotate(
-            (0, 0, 0),
-            (0, 0, 1),
-            index * 360 / blade_count,
-        )
-        result = result.union(blade)
-    return result.val()
+        result += Rot(0, 0, index * 360 / blade_count) * Pos(18, 0, 0) * Box(22, 5, 8)
+    return result
 
 
 def comparison_fixture_shapes():
@@ -93,7 +72,7 @@ def shared_location_pair():
     from OCP.TopLoc import TopLoc_Location
     from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf
 
-    reference = cq.Workplane("XY").box(20, 10, 5).val().wrapped
+    reference = Box(20, 10, 5).wrapped
     transform = gp_Trsf()
     transform.SetRotation(
         gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)),
@@ -120,7 +99,7 @@ def generate(output_dir: Path):
     output_dir.mkdir(parents=True, exist_ok=True)
     for filename, shape in comparison_fixture_shapes().items():
         destination = output_dir / filename
-        exporters.export(shape, str(destination))
+        write_step_shape(shape.wrapped, destination)
         _normalize_step_header(destination)
 
 

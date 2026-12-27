@@ -36,7 +36,6 @@ def main() -> int:
             (scratch / "verify.py").write_text(SCRIPT)
             init = runner.invoke(cli, [
                 "init", "--name", "postprocess-verification",
-                "--runtime", "build123d",
             ])
             if init.exit_code != 0:
                 raise RuntimeError(init.output)

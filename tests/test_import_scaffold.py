@@ -2,8 +2,7 @@
 import json
 from pathlib import Path
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
 
 from tests.inspection_helpers import core_import_args
 
@@ -11,11 +10,11 @@ from agentcad.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
-    plate = cq.Workplane("XY").box(40, 30, 5)
-    hole = cq.Workplane("XY").circle(5).extrude(10).translate((10, 0, 0))
-    part = plate.cut(hole).edges(">Z").fillet(1)
+    plate = Box(40, 30, 5)
+    body = plate - Pos(10, 0, 5) * Cylinder(5, 10)
+    part = fillet(body.edges().group_by(Axis.Z)[-1], 1)
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
@@ -89,59 +88,3 @@ class TestImportScaffold:
         assert result.exit_code == 0, result.output
         parsed = json.loads(result.stdout)
         assert parsed["status"] == "success"
-
-
-class TestImportScaffoldRuntimeAware:
-    """Scaffold language must match the project's pinned runtime.
-
-    Pre-fix: the scaffold was always build123d, even when the manifest
-    pinned cadquery. The b3d edit helpers (`load_step`, `fillet_edges`)
-    fail validation under cadquery, so a cq-pinned project's
-    auto-generated scaffold contradicted its own runtime. 5/5 cq edit
-    trials in user testing hit this; some worked around it by letting
-    `from build123d import *` re-dispatch to b3d, while others manually
-    rewrote to the documented cq fallback.
-    """
-
-    def test_cq_project_gets_cadquery_scaffold(self, runner, isolated_dir):
-        runner.invoke(cli, ["init", "--name", "p", "--runtime", "cadquery"])
-        step = _bracket_step(isolated_dir)
-        runner.invoke(cli, core_import_args(["import", str(step)]))
-        scaffold = (isolated_dir / "edit.py").read_text()
-
-        # Must NOT use the b3d-only helpers — they fail under cq.
-        assert "from build123d" not in scaffold, (
-            "cq-pinned project must not get a build123d scaffold"
-        )
-        assert "load_step(" not in scaffold
-        assert "fillet_edges(" not in scaffold
-
-        # Must use the documented cq fallback path from `docs editing`.
-        assert "import cadquery" in scaffold
-        assert "importers.importStep" in scaffold
-        # Templated to the imported version's path.
-        assert "v1_bracket/output.step" in scaffold
-        # Has show_object so the scaffold actually runs.
-        assert "show_object" in scaffold
-
-    def test_b3d_project_gets_build123d_scaffold(self, runner, isolated_dir):
-        runner.invoke(cli, ["init", "--name", "p", "--runtime", "build123d"])
-        step = _bracket_step(isolated_dir)
-        runner.invoke(cli, core_import_args(["import", str(step)]))
-        scaffold = (isolated_dir / "edit.py").read_text()
-        assert "from build123d" in scaffold
-        assert "geometry = load_geometry(" in scaffold
-
-    def test_cq_scaffold_runs_successfully_unedited(self, runner, isolated_dir):
-        """The cq scaffold must produce a valid v2 without any agent edits,
-        the same contract as test_scaffold_runs_successfully_unedited."""
-        runner.invoke(cli, ["init", "--name", "p", "--runtime", "cadquery"])
-        step = _bracket_step(isolated_dir)
-        runner.invoke(cli, core_import_args(["import", str(step)]))
-        result = runner.invoke(
-            cli, ["run", "edit.py", "--output", "scaffold_baseline"]
-        )
-        assert result.exit_code == 0, result.output
-        parsed = json.loads(result.stdout)
-        assert parsed["status"] == "success", parsed
-        assert parsed["runtime"] == "cadquery"

@@ -14,7 +14,8 @@ from pathlib import Path
 import click
 from agentcad.project import ProjectError, get_project, project_options
 
-from agentcad.guide import effective_runtime, guide_body, guide_fingerprint, read_text_file
+from agentcad.guide import GUIDE_BODY, guide_fingerprint, read_text_file
+from agentcad.runners import RUNTIME
 
 
 START_MARKER = "<!-- agentcad:start -->"
@@ -22,12 +23,12 @@ END_MARKER = "<!-- agentcad:end -->"
 _FINGERPRINT_RE = re.compile(r"<!-- agentcad-guide: ([0-9a-f]+) -->")
 
 
-def instructions_block(runtime: str) -> str:
+def instructions_block() -> str:
     """The AGENTS.md/CLAUDE.md managed block: full guide plus fingerprint."""
     return (
         f"{START_MARKER}\n"
-        f"<!-- agentcad-guide: {guide_fingerprint(runtime)} -->\n"
-        f"{guide_body(runtime).rstrip()}\n"
+        f"<!-- agentcad-guide: {guide_fingerprint()} -->\n"
+        f"{GUIDE_BODY.rstrip()}\n"
         f"{END_MARKER}\n"
     )
 
@@ -65,13 +66,13 @@ def _target_paths(target: str, cwd: Path) -> list[Path]:
     return existing or [agents]
 
 
-def install_instructions(cwd: Path, target: str, runtime: str) -> dict:
+def install_instructions(cwd: Path, target: str) -> dict:
     """Install or refresh the managed block and return install evidence.
 
     User-authored content outside the markers is always preserved; only the
     marked block is replaced.
     """
-    block = instructions_block(runtime)
+    block = instructions_block()
     originals = []
     for path in _target_paths(target, cwd):
         try:
@@ -90,16 +91,16 @@ def install_instructions(cwd: Path, target: str, runtime: str) -> dict:
         path.write_text(_replace_or_append(original, block), encoding="utf-8")
         written.append(str(path))
     return {
-        "runtime": runtime,
+        "runtime": RUNTIME,
         "target": target,
         "paths": written,
-        "guide_fingerprint": guide_fingerprint(runtime),
+        "guide_fingerprint": guide_fingerprint(),
     }
 
 
-def instructions_status(cwd: Path, runtime: str) -> dict:
+def instructions_status(cwd: Path) -> dict:
     """Report whether any instruction file carries the current guide."""
-    expected = guide_fingerprint(runtime)
+    expected = guide_fingerprint()
     files = {}
     for path in (cwd / "AGENTS.md", cwd / "CLAUDE.md"):
         if not path.exists():
@@ -133,21 +134,14 @@ def instructions():
 
 
 @instructions.command()
-@click.option(
-    "--runtime",
-    default=None,
-    type=click.Choice(["cadquery", "build123d"]),
-    help="Show the block for an explicit runtime instead of the project mode.",
-)
-def show(runtime):
+def show():
     """Print the project instruction block as JSON."""
-    runtime = effective_runtime(runtime)
     click.echo(json.dumps({
         "command": "instructions show",
         "status": "success",
-        "runtime": runtime,
-        "guide_fingerprint": guide_fingerprint(runtime),
-        "content": instructions_block(runtime),
+        "runtime": RUNTIME,
+        "guide_fingerprint": guide_fingerprint(),
+        "content": instructions_block(),
     }))
 
 
@@ -162,15 +156,9 @@ def show(runtime):
         "or creates AGENTS.md when neither exists."
     ),
 )
-@click.option(
-    "--runtime",
-    default=None,
-    type=click.Choice(["cadquery", "build123d"]),
-    help="Install the block for an explicit runtime instead of the project mode.",
-)
-def install(target, runtime):
+def install(target):
     """Install the agentcad guide into AGENTS.md and/or CLAUDE.md."""
-    result = install_instructions(get_project().project_root, target, effective_runtime(runtime))
+    result = install_instructions(get_project().project_root, target)
     click.echo(json.dumps({
         "command": "instructions install",
         "status": "success",

@@ -4,14 +4,13 @@ import pytest
 
 from agentcad.cli import cli
 from agentcad.manifest import MANIFEST_FILE
-from agentcad.runners import cadquery as cq_runner
 from agentcad.validate import validate_script
 
 
 def _init_project(runner):
     runner.invoke(
         cli,
-        ["init", "--name", "test_project", "--runtime", "cadquery"],
+        ["init", "--name", "test_project"],
     )
 
 
@@ -27,8 +26,8 @@ def _write_script(directory, content, filename="script.py"):
 class TestValidateScript:
     def test_valid_script_no_errors(self):
         source = (
-            'import cadquery as cq\n'
-            'result = cq.Workplane("XY").box(10, 10, 10)\n'
+            'from build123d import *\n'
+            'result = Box(10, 10, 10)\n'
             'show_object(result)\n'
         )
         errors = validate_script(source)
@@ -43,8 +42,8 @@ class TestValidateScript:
 
     def test_missing_show_object_caught(self):
         source = (
-            'import cadquery as cq\n'
-            'result = cq.Workplane("XY").box(10, 10, 10)\n'
+            'from build123d import *\n'
+            'result = Box(10, 10, 10)\n'
         )
         errors = validate_script(source)
         assert len(errors) >= 1
@@ -52,8 +51,8 @@ class TestValidateScript:
 
     def test_show_object_in_conditional_passes(self):
         source = (
-            'import cadquery as cq\n'
-            'result = cq.Workplane("XY").box(10, 10, 10)\n'
+            'from build123d import *\n'
+            'result = Box(10, 10, 10)\n'
             'if True:\n'
             '    show_object(result)\n'
         )
@@ -81,15 +80,6 @@ class TestValidateScript:
         )
         assert errors == []
 
-    def test_cadquery_validation_rejects_show_assembly_as_b3d_only(self):
-        source = (
-            'import cadquery as cq\n'
-            'result = [cq.Workplane("XY").box(1, 1, 1)]\n'
-            'show_assembly(result)\n'
-        )
-        errors = cq_runner.validate(source)
-        assert any(e["check"] == "show_object_missing" for e in errors)
-        assert any(e["check"] == "b3d_only_helper_in_cq_script" for e in errors)
 
     def test_bad_import_caught(self):
         source = (
@@ -124,7 +114,7 @@ class TestValidateScript:
 def test_validation_error_missing_show_object(runner, isolated_dir):
     """Missing show_object caught without consuming version."""
     _init_project(runner)
-    _write_script(isolated_dir, content='import cadquery as cq\n')
+    _write_script(isolated_dir, content='from build123d import *\n')
     result = runner.invoke(cli, ["run", "script.py", "--output", "noshow"])
     parsed = json.loads(result.stdout)
     assert parsed["status"] == "validation_error"
@@ -159,7 +149,7 @@ def test_validation_error_bad_import(runner, isolated_dir):
 def test_validation_error_no_version_consumed(runner, isolated_dir):
     """Version count unchanged after validation error."""
     _init_project(runner)
-    _write_script(isolated_dir, content='import cadquery as cq\n')
+    _write_script(isolated_dir, content='from build123d import *\n')
     runner.invoke(cli, ["run", "script.py", "--output", "noshow"])
     manifest = json.loads((isolated_dir / MANIFEST_FILE).read_text())
     assert len(manifest.get("versions", [])) == 0
@@ -168,7 +158,7 @@ def test_validation_error_no_version_consumed(runner, isolated_dir):
 def test_validation_error_no_disk_artifacts(runner, isolated_dir):
     """No version directory created on validation error."""
     _init_project(runner)
-    _write_script(isolated_dir, content='import cadquery as cq\n')
+    _write_script(isolated_dir, content='from build123d import *\n')
     runner.invoke(cli, ["run", "script.py", "--output", "noshow"])
     # No v1_noshow or v1_noshow_failed directory
     dirs = [d for d in isolated_dir.iterdir() if d.is_dir()]
@@ -180,8 +170,8 @@ def test_valid_script_passes_and_runs(runner, isolated_dir):
     """Valid script passes validation and runs normally."""
     _init_project(runner)
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
-        'result = cq.Workplane("XY").box(10, 10, 10)\n'
+        'from build123d import *\n'
+        'result = Box(10, 10, 10)\n'
         'show_object(result)\n'
     ))
     result = runner.invoke(cli, ["run", "script.py", "--output", "good"])

@@ -13,10 +13,10 @@ from agentcad.guide import guide_fingerprint
 from agentcad.manifest import MANIFEST_FILE
 from agentcad.project import ProjectError, get_project, project_options
 from agentcad.versioning import _version_lock, atomic_write_json
-from agentcad.runners import dispatch
+from agentcad.runners import RUNTIME
 
 
-def install_agent_setup(cwd: Path, runtime: str) -> dict:
+def install_agent_setup(cwd: Path) -> dict:
     """Install every agent-guide surface for a project and report evidence.
 
     A setup failure must not fail project initialization — the manifest is
@@ -24,8 +24,8 @@ def install_agent_setup(cwd: Path, runtime: str) -> dict:
     the returned status instead of raised.
     """
     try:
-        skill_result = install_skill(cwd, runtime)
-        instructions_result = install_instructions(cwd, "auto", runtime)
+        skill_result = install_skill(cwd)
+        instructions_result = install_instructions(cwd, "auto")
     except OSError as exc:
         return {
             "status": "error",
@@ -37,7 +37,7 @@ def install_agent_setup(cwd: Path, runtime: str) -> dict:
         }
     return {
         "status": "ready",
-        "guide_fingerprint": guide_fingerprint(runtime),
+        "guide_fingerprint": guide_fingerprint(),
         "targets": [
             {
                 "name": "claude-skill",
@@ -56,18 +56,6 @@ def install_agent_setup(cwd: Path, runtime: str) -> dict:
 @click.command()
 @click.option("--name", default=None, help="Project name (defaults to directory name).")
 @click.option(
-    "--runtime",
-    default=None,
-    type=click.Choice(["cadquery", "build123d"]),
-    help=(
-        "Default CAD engine for `agentcad run` in this project. "
-        "Pins the project mode; scripts written for the other engine require "
-        "an explicit `agentcad run --runtime` override. Engine-specific docs "
-        "follow this mode. Defaults to the global default runtime (currently "
-        f"{dispatch.DEFAULT_RUNTIME}) and is recorded in the manifest."
-    ),
-)
-@click.option(
     "--force", is_flag=True,
     help="Overwrite an existing agentcad.json. Use when re-initializing a project.",
 )
@@ -80,7 +68,7 @@ def install_agent_setup(cwd: Path, runtime: str) -> dict:
     ),
 )
 @project_options
-def init(name, runtime, force, no_agent_setup):
+def init(name, force, no_agent_setup):
     """Initialize a new agentcad project."""
     layout = get_project()
     manifest_path = layout.manifest_path
@@ -99,22 +87,8 @@ def init(name, runtime, force, no_agent_setup):
         }))
         sys.exit(1)
 
-    # Fail before writing anything if the requested engine is not installed.
-    # A manifest pinned to an absent CadQuery would make every later `run`
-    # fail; better to say so now with the exact pip command.
-    if runtime:
-        try:
-            dispatch.require_runtime_available(runtime)
-        except ValueError as exc:
-            click.echo(json.dumps({
-                "command": "init",
-                "status": "error",
-                "message": str(exc),
-            }))
-            sys.exit(1)
-
     project_name = name if name else layout.project_root.name
-    manifest = _build_manifest(project_name, runtime)
+    manifest = _build_manifest(project_name)
     if layout.configured:
         manifest["project_root"] = str(layout.project_root)
     with _version_lock(layout.build_root):
@@ -133,7 +107,7 @@ def init(name, runtime, force, no_agent_setup):
         response["agent_setup"] = {"status": "skipped"}
     else:
         response["agent_setup"] = install_agent_setup(
-            layout.project_root, manifest["runtime"]
+            layout.project_root
         )
     cad_input = _preferred_cad_input(layout.project_root)
     build_arg = " --build-dir " + shlex.quote(str(layout.build_root)) if layout.configured else ""
@@ -185,30 +159,28 @@ def _preferred_cad_input(directory: Path) -> Path | None:
     )
 
 
-def _build_manifest(project_name: str, runtime: str | None) -> dict:
-    from agentcad.runners import dispatch
-
+def _build_manifest(project_name: str) -> dict:
     manifest = {
         "name": project_name,
         "version": __version__,
         "created": datetime.now(timezone.utc).isoformat(),
-        "runtime": runtime or dispatch.DEFAULT_RUNTIME,
+        "runtime": RUNTIME,
         "versions": [],
     }
     return manifest
 
 
-def _bootstrap_manifest(name: str | None = None, runtime: str | None = None) -> None:
+def _bootstrap_manifest(name: str | None = None) -> None:
     """Create a manifest in the selected build directory. Used by `agentcad import
     --init` so an agent handed a STEP in a fresh folder doesn't have to
     issue two commands. Installs the agent guide like `agentcad init` does."""
     layout = get_project()
     manifest_path = layout.manifest_path
     project_name = name if name else layout.project_root.name
-    manifest = _build_manifest(project_name, runtime)
+    manifest = _build_manifest(project_name)
     if layout.configured:
         manifest["project_root"] = str(layout.project_root)
     with _version_lock(layout.build_root):
         if not manifest_path.exists():
             atomic_write_json(manifest_path, manifest)
-    install_agent_setup(layout.project_root, manifest["runtime"])
+    install_agent_setup(layout.project_root)

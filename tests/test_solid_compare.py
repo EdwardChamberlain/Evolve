@@ -1,6 +1,6 @@
 import math
 
-import cadquery as cq
+from build123d import Box, Cylinder, Face, Pos
 import pytest
 from PIL import Image
 
@@ -18,11 +18,7 @@ from agentcad.comparison_phases import ComparisonPhaseRecorder
 
 def _box(size=10, translation=(0, 0, 0)):
     return (
-        cq.Workplane("XY")
-        .box(size, size, size)
-        .translate(translation)
-        .val()
-        .wrapped
+        (Pos(*translation) * Box(size, size, size)).wrapped
     )
 
 
@@ -126,7 +122,7 @@ def test_compound_with_overlapping_members_does_not_double_count():
 
 
 def test_surface_without_closed_solid_is_unavailable():
-    face = cq.Workplane("XY").rect(10, 10).val().wrapped
+    face = Face.make_rect(10, 10).wrapped
 
     comparison = compare_solid_volumes(face, _box())
 
@@ -409,13 +405,7 @@ def test_bounded_approximation_kills_worker_after_its_budget(
 def test_approximate_comparison_reports_resolution_error_and_direction():
     reference = _box()
     candidate = (
-        cq.Workplane("XY")
-        .box(10, 10, 10)
-        .faces(">Z")
-        .workplane()
-        .hole(4)
-        .val()
-        .wrapped
+        (Box(10, 10, 10) - Cylinder(2, 100)).wrapped
     )
 
     comparison = approximate_compare_solid_volumes(

@@ -25,7 +25,6 @@ from agentcad.commands._daemon_routing import (
     maybe_spawn_daemon_for_next_run,
 )
 from agentcad.commands.init import _bootstrap_manifest
-from agentcad.runners import dispatch
 from agentcad.comparison_phases import ComparisonPhaseRecorder
 from agentcad.manifest import MANIFEST_FILE
 from agentcad.native_io import silence_native_stdout
@@ -56,17 +55,6 @@ from agentcad.experimental_inspect import option as inspect_option, enabled as i
     ),
 )
 @click.option(
-    "--runtime",
-    default=None,
-    type=click.Choice(["cadquery", "build123d"]),
-    help=(
-        "Pin the CAD engine of the manifest bootstrapped by --init, and so of "
-        "the edit.py scaffold. Mirrors `agentcad init --runtime`. Only valid "
-        "together with --init: an existing manifest already records its "
-        "runtime. Defaults to build123d."
-    ),
-)
-@click.option(
     "--validation-profile",
     type=click.Choice(["deliverable", "kernel"]),
     default="deliverable",
@@ -89,7 +77,7 @@ from agentcad.experimental_inspect import option as inspect_option, enabled as i
 @project_options
 @delivery_options
 @change_options
-def import_cmd(file, label, init_flag, open_view, auto_diff, runtime, validation_profile, no_daemon, inspection_image,
+def import_cmd(file, label, init_flag, open_view, auto_diff, validation_profile, no_daemon, inspection_image,
                show_report, max_images, text_budget, idempotency_key, inspection_background, inspection_wait_timeout):
     """Import a CAD file (STEP/STP/BREP) as a versioned baseline.
 
@@ -114,8 +102,6 @@ def import_cmd(file, label, init_flag, open_view, auto_diff, runtime, validation
         argv.extend(["--label", label])
     if init_flag:
         argv.append("--init")
-    if runtime:
-        argv.extend(["--runtime", runtime])
     if not open_view:
         argv.append("--no-view")
     if not auto_diff:
@@ -142,7 +128,7 @@ def import_cmd(file, label, init_flag, open_view, auto_diff, runtime, validation
     maybe_route_through_daemon(argv, no_daemon=no_daemon)
 
     def execute():
-        return _import_impl(file, label, init_flag, open_view, auto_diff, runtime,
+        return _import_impl(file, label, init_flag, open_view, auto_diff,
                             validation_profile, no_daemon, inspection_image,
                             show_report, max_images, text_budget, inspection_background, inspection_wait_timeout)
 
@@ -152,7 +138,7 @@ def import_cmd(file, label, init_flag, open_view, auto_diff, runtime, validation
         semantic = {
             **ordinary_semantic(),
             "label": _safe_label(Path(file).stem if label is None else label),
-            "runtime": runtime, "validation_profile": validation_profile,
+            "validation_profile": validation_profile,
             "open_view": open_view, "auto_diff": auto_diff,
             "inspection_image": inspection_image, "show_report": show_report,
             "max_images": max_images, "text_budget": text_budget,
@@ -174,42 +160,10 @@ def import_cmd(file, label, init_flag, open_view, auto_diff, runtime, validation
         execute()
 
 
-def _import_impl(file, label, init_flag, open_view, auto_diff, runtime,
+def _import_impl(file, label, init_flag, open_view, auto_diff,
                  validation_profile, no_daemon, inspection_image,
                  show_report, max_images, text_budget, inspection_background=False, inspection_wait_timeout=None):
-    # --runtime pins only the manifest that --init creates. Refuse it when a
-    # manifest already exists even if --init was also passed: --init is a
-    # no-op in that case, so accepting the flag would silently ignore the
-    # requested runtime and recreate the wrong-engine footgun this option
-    # exists to remove.
     manifest_path = get_project().manifest_path
-    if runtime and manifest_path.exists():
-        _emit({
-            "command": "import", "status": "error",
-            "message": (
-                f"--runtime only applies when --init creates a new "
-                f"{MANIFEST_FILE}; the manifest already exists."
-            ),
-            "suggestion": (
-                f"Run `agentcad import {file}` to use the project's recorded "
-                f"runtime, or use `agentcad import --init --runtime {runtime} "
-                f"{file}` in a fresh directory. To override the engine for one "
-                f"script, use `agentcad run --runtime {runtime} <script>`."
-            ),
-        }, exit_code=1)
-        return
-
-    if runtime and not init_flag:
-        _emit({
-            "command": "import", "status": "error",
-            "message": f"--runtime requires --init to create {MANIFEST_FILE}.",
-            "suggestion": (
-                f"Use `agentcad import --init --runtime {runtime} {file}` to "
-                "bootstrap the project and import in one command."
-            ),
-        }, exit_code=1)
-        return
-
     file_path = click.get_current_context().meta.get("import_request_source", Path(file))
     original_filename = Path(file).name
 
@@ -225,8 +179,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff, runtime,
         attempt = begin_change(
             command="import", label=_safe_label(label or Path(file).stem or "import"),
             source=source, source_name=original_filename,
-            model={"command": "import", "validation_profile": validation_profile,
-                   "runtime": runtime},
+            model={"command": "import", "validation_profile": validation_profile},
         )
         return attempt.source_path if attempt else path
 
@@ -241,18 +194,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff, runtime,
     # 2. Manifest handling.
     if not manifest_path.exists():
         if init_flag:
-            # Same guard as `agentcad init`: refuse to pin a runtime whose
-            # engine is not installed (the CadQuery extra is optional).
-            if runtime:
-                try:
-                    dispatch.require_runtime_available(runtime)
-                except ValueError as exc:
-                    _emit({
-                        "command": "import", "status": "error",
-                        "message": str(exc),
-                    }, exit_code=1)
-                    return
-            _bootstrap_manifest(runtime=runtime)
+            _bootstrap_manifest()
         else:
             _emit({
                 "command": "import", "status": "error",
@@ -575,18 +517,14 @@ def _import_impl(file, label, init_flag, open_view, auto_diff, runtime,
             lifecycle.persist()
 
     # 10. Edit scaffold — write `edit.py` if absent, so the agent has a
-    #     templated starting point. The scaffold must match the project's
-    #     pinned runtime (b3d uses the M60 edit helpers, cq uses the
-    #     kernel-neutral `importers.importStep` fallback documented in
-    #     `agentcad docs editing`).
-    project_rt = manifest.get("runtime") or dispatch.DEFAULT_RUNTIME
+    #     templated starting point.
     scaffold_path = get_project().project_root / "edit.py"
     scaffold_written = False
     if not scaffold_path.exists():
         def _write_scaffold():
             scaffold_path.write_text(
                 _edit_scaffold(
-                    get_project().response_path(version_dir), original_filename, label, project_rt,
+                    get_project().response_path(version_dir), original_filename, label,
                     build_dir=str(get_project().build_root) if get_project().configured else None,
                     geometry_manifest=manifest_ok,
                 ),
@@ -998,41 +936,34 @@ def _edit_scaffold(
     version_dir: str,
     original_filename: str,
     label: str,
-    runtime: str,
     build_dir: str | None = None,
     geometry_manifest: bool = False,
 ) -> str:
     """Templated edit.py — gives the agent a working starting point.
 
-    Build123d projects get the M60 edit helpers (`load_step`,
-    `fillet_edges`, etc.). Cadquery projects get the documented
-    kernel-neutral path (`importers.importStep` + native selectors)
-    since the M60 helpers fail-fast under cq.
+    It uses the edit helpers (`load_step`, `fillet_edges`, etc.).
     """
-    if runtime == "cadquery":
-        source = _edit_scaffold_cadquery(version_dir, original_filename, label)
-    else:
-        source = _edit_scaffold_build123d(version_dir, original_filename, label)
-        if geometry_manifest:
-            version_token = Path(version_dir).name.split("_", 1)[0]
-            source = source.replace(
-                "from build123d import *",
-                "from build123d import *\nfrom agentcad.geometry_manifest import load_geometry",
-            ).replace(
-                "# load_step() returns the imported baseline as a build123d Part.",
-                "# geometry.shape returns the checked imported baseline as a build123d Part.",
-            ).replace(
-                "base = load_step(" + json.dumps(version_dir + '/output.step') + ")",
-                "geometry = load_geometry(" + json.dumps(version_dir + '/output.step') + ")\nbase = geometry.shape",
-            ).replace(
-                "# --- Edit here",
-                "# Typed IDs are bound to this baseline's geometry_manifest.json.\n"
-                "# Inspect IDs, images and code selectors refer to this saved baseline.\n"
-                "# Look up one record: agentcad inspect " + shlex.quote(version_dir + '/output.step') + f" --id face_{version_token}_1\n"
-                "# Select it with geometry.pick_face('face_v...') or geometry.pick_edge('edge_v...').\n"
-                "# Selectors address the original baseline; inspect each newly saved version.\n\n"
-                "# --- Edit here",
-            )
+    source = _edit_scaffold_build123d(version_dir, original_filename, label)
+    if geometry_manifest:
+        version_token = Path(version_dir).name.split("_", 1)[0]
+        source = source.replace(
+            "from build123d import *",
+            "from build123d import *\nfrom agentcad.geometry_manifest import load_geometry",
+        ).replace(
+            "# load_step() returns the imported baseline as a build123d Part.",
+            "# geometry.shape returns the checked imported baseline as a build123d Part.",
+        ).replace(
+            "base = load_step(" + json.dumps(version_dir + '/output.step') + ")",
+            "geometry = load_geometry(" + json.dumps(version_dir + '/output.step') + ")\nbase = geometry.shape",
+        ).replace(
+            "# --- Edit here",
+            "# Typed IDs are bound to this baseline's geometry_manifest.json.\n"
+            "# Inspect IDs, images and code selectors refer to this saved baseline.\n"
+            "# Look up one record: agentcad inspect " + shlex.quote(version_dir + '/output.step') + f" --id face_{version_token}_1\n"
+            "# Select it with geometry.pick_face('face_v...') or geometry.pick_edge('edge_v...').\n"
+            "# Selectors address the original baseline; inspect each newly saved version.\n\n"
+            "# --- Edit here",
+        )
     if build_dir is not None:
         source = source.replace(
             "agentcad run edit.py --label my_edit",
@@ -1074,53 +1005,6 @@ base = load_step({json.dumps(version_dir + '/output.step')})
 #   or use build123d operators directly:
 #     result = base + Box(10, 10, 5).move(Location((25, 0, 0)))   # union
 #     result = base - Cylinder(radius=2.5, height=20)             # cut
-#
-result = base
-
-
-show_object(result)
-'''
-
-
-def _edit_scaffold_cadquery(version_dir: str, original_filename: str, label: str) -> str:
-    """Cadquery scaffold — uses the kernel-neutral fallback documented in
-    `agentcad docs editing`. The M60 edit helpers (`load_step`,
-    `fillet_edges`, `pick_face`, `pick_edge`) are build123d-only and
-    fail validation under cq, so cq scripts go through
-    `cadquery.importers.importStep` and use native selectors.
-    """
-    return f'''"""Edit script for `{label}` (imported from `{original_filename}`).
-
-Modify the imported part below, then run:
-
-    agentcad run edit.py --label my_edit
-
-Each run produces a new version that auto-diffs against the most recent
-prior version. Use `agentcad diff {label} my_edit` for an explicit
-comparison against the import.
-"""
-import cadquery as cq
-from cadquery import importers
-
-
-# Load the imported baseline as a cadquery Workplane.
-base = importers.importStep({json.dumps(version_dir + '/output.step')})
-
-
-# --- Edit here ---------------------------------------------------------------
-# Examples (delete or replace as needed):
-#
-#   filter edges by position, then fillet/chamfer:
-#     bottom_rim = [
-#         e for e in base.edges().vals()
-#         if abs(e.BoundingBox().zmin) < 1e-3 and abs(e.BoundingBox().zmax) < 1e-3
-#     ]
-#     solid = base.val()
-#     result = cq.Workplane("XY").add(solid.fillet(0.5, bottom_rim))
-#
-#   or use cadquery operators directly:
-#     result = base.union(cq.Workplane("XY").box(10, 10, 5).translate((25, 0, 2.5)))
-#     result = base.cut(cq.Workplane("XY").circle(2.5).extrude(20))
 #
 result = base
 

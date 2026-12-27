@@ -1,6 +1,6 @@
 """Persistent worker daemon for agentcad.
 
-Architecture: a long-lived parent process keeps CadQuery/OCP loaded in memory.
+Architecture: a long-lived parent process keeps build123d/OCP loaded in memory.
 For each ``run`` request, the parent ``fork()``s a child that handles the
 single request and exits. That command child forks a tiny heartbeat monitor so
 progress remains observable even when native CAD code holds Python's execution
@@ -12,7 +12,7 @@ Why preforked-per-request rather than handle-in-process:
     the parent stays serving.
   - no module-state accumulation: ``sys.modules``, ``os.chdir``, env vars are
     born fresh in every child.
-  - parallelism is free: parent can fork N children concurrently; CadQuery's
+  - parallelism is free: parent can fork N children concurrently; kernel
     reentrancy concerns live in the child where they belong.
 
 Why no version-mismatch handshake:
@@ -203,17 +203,10 @@ class DaemonServer:
         """
         req_type = request.get("type")
         if req_type == "ping":
-            from agentcad.runners.dispatch import runtime_available
-
             return {
                 "type": "pong",
                 "version": self._version,
                 "instance_id": self._instance_id,
-                # Whether this daemon process can serve CadQuery-runtime
-                # requests. False on the default build123d-only install;
-                # flips to True after `pip install "agentcad[cadquery]"`
-                # and a daemon restart.
-                "cadquery_available": runtime_available("cadquery"),
             }
         if req_type == "shutdown":
             expected_instance = request.get("instance_id")
@@ -1020,8 +1013,6 @@ def _status_unlocked(socket_path, pid_path, *, preserve=False):
         }
 
     result = {"running": True, "pid": pid, "identity_verified": instance_id is not None}
-    if "cadquery_available" in resp:
-        result["cadquery_available"] = bool(resp["cadquery_available"])
     version = resp.get("version")
     if version is not None:
         result["version"] = version
@@ -1331,7 +1322,7 @@ def _start_owned(socket_path, pid_path, lease_fd, timeout_s):
     else:
         msg = (
             f"Daemon did not confirm a matching startup identity within {timeout_s:.0f}s — "
-            "OCP/CadQuery cold import may be unusually slow on this machine. "
+            "OCP cold import may be unusually slow on this machine. "
             "Try `agentcad daemon start` again (the import should be cached "
             "now), or increase the timeout."
         )
@@ -1569,16 +1560,9 @@ def _main():
 
         # Eager imports — warm up all expensive modules in the parent so each
         # forked child inherits OCP in memory via copy-on-write. build123d is
-        # the default runtime; CadQuery is an optional extra, so its warm-up is
-        # best-effort and a missing extra must never keep the daemon from
-        # starting.
+        # the modelling library every script uses.
         from agentcad import helpers, metrics, render, export, validation  # noqa: F401
         import build123d  # noqa: F401
-        try:
-            import cadquery  # noqa: F401
-            from cadquery import cqgi, exporters  # noqa: F401
-        except ImportError:
-            pass
         _warm_step_reader()
 
         server = DaemonServer(
