@@ -5,6 +5,7 @@ import webbrowser
 
 import click
 
+from agentcad.browser import open_browser
 from agentcad.cloud import cloud_call
 
 
@@ -252,7 +253,7 @@ def billing_top_up(amount_usd, idempotency_key, accept_credit_terms, test_mode, 
         opened = False
         if not no_browser and result.get("checkout_state") == "open":
             try:
-                opened = bool(webbrowser.open(result["checkout_url"]))
+                opened = bool(open_browser(result["checkout_url"]))
             except (OSError, webbrowser.Error):
                 pass  # The verified link remains available in the JSON result.
         result["browser_opened"] = opened

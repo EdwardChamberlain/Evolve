@@ -5,6 +5,7 @@ import webbrowser
 import click
 
 from agentcad.account import AccountClient, AccountError
+from agentcad.browser import open_browser
 
 
 def _call(operation, **kwargs):
@@ -44,7 +45,7 @@ def connect(name, no_browser):
         opened = False
         if not no_browser:
             try:
-                opened = bool(webbrowser.open(result["approval_url"]))
+                opened = bool(open_browser(result["approval_url"]))
             except (OSError, webbrowser.Error):
                 pass  # The printed link remains usable if the browser cannot open.
         result["browser_opened"] = opened

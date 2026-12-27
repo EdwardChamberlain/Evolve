@@ -512,7 +512,7 @@ class _InvocationOutput:
 # reformat every later project's output with the spawning project's layout.
 # ``contextvars.Context().run`` gives daemon requests a clean slate.
 #
-# Context variables do not propagate into new threads on Python 3.10-3.12: a
+# Context variables do not propagate into new threads by default: a
 # ``threading.Thread`` starts with an empty context. Anything a command echoes
 # from a worker thread would skip the project formatting and session capture,
 # so commands must echo from the thread that runs the command.

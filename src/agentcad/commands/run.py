@@ -1870,19 +1870,6 @@ def _run_impl(
 
     manifest = load_manifest(command="run")
 
-    # Python version check (before CAD imports)
-    if sys.version_info >= (3, 13):
-        _emit_run({
-            "command": "run",
-            "status": "error",
-            "message": (
-                f"agentcad requires Python 3.10-3.12 "
-                f"(found {sys.version_info[0]}.{sys.version_info[1]}). "
-                "The OpenCascade bindings are not available on newer Python versions."
-            ),
-        })
-        sys.exit(1)
-
     script_path = Path(script)
     try:
         source_bytes = ctx.meta.get("run_request_source_bytes")

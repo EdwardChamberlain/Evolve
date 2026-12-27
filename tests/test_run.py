@@ -1828,28 +1828,15 @@ def test_run_without_params_no_params_key(runner, isolated_dir):
 # --- Python version check tests (M22) ---
 
 
-def test_run_python_version_too_new_error(runner, isolated_dir, monkeypatch):
-    """Python 3.13+ returns clear error, no version consumed."""
+@pytest.mark.parametrize("version", [(3, 12), (3, 13), (3, 14)])
+def test_run_accepts_every_supported_python(runner, isolated_dir, monkeypatch, version):
+    """The package metadata sets the minimum; run must not refuse newer ones."""
     _init_project(runner)
     _write_script(isolated_dir)
-    monkeypatch.setattr("sys.version_info", (3, 14, 0, "final", 0))
+    monkeypatch.setattr("sys.version_info", (*version, 0, "final", 0))
     result = runner.invoke(cli, ["run", "script.py", "--output", "v1"])
-    assert result.exit_code == 1
-    parsed = json.loads(result.stdout)
-    assert parsed["status"] == "error"
-    assert "3.10" in parsed["message"]
-    assert "3.14" in parsed["message"]
-
-
-def test_run_python_version_ok_no_error(runner, isolated_dir, monkeypatch):
-    """Python 3.12 does not trigger version error."""
-    _init_project(runner)
-    _write_script(isolated_dir)
-    monkeypatch.setattr("sys.version_info", (3, 12, 0, "final", 0))
-    result = runner.invoke(cli, ["run", "script.py", "--output", "v1"])
-    assert result.exit_code == 0
-    parsed = json.loads(result.stdout)
-    assert parsed["status"] == "success"
+    assert result.exit_code == 0, result.stdout
+    assert json.loads(result.stdout)["status"] == "success"
 
 
 # --- Dry-run tests (M22) ---

@@ -181,6 +181,9 @@ def main() -> int:
         return 0
     reference = json.loads(args.reference.read_text())
     found = differences(reference["cases"], current["cases"], rel=args.rel, abs_=args.abs_)
+    for name, value in current["cases"].items():
+        if "error" in value and "error" not in reference["cases"].get(name, {}):
+            print(f"/{name} failed: {value['error']}: {value['detail']}")
     print("\n".join(found) or f"All {len(current['cases'])} cases match.")
     return 1 if found else 0
 
