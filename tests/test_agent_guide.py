@@ -17,7 +17,7 @@ from pathlib import Path
 from agentcad.cli import cli
 from agentcad.commands.init import _bootstrap_manifest
 from agentcad.commands.instructions import END_MARKER, START_MARKER
-from agentcad.guide import guide_body, guide_fingerprint
+from agentcad.guide import GUIDE_BODY, guide_fingerprint
 
 
 def _invoke(runner, args):
@@ -30,52 +30,44 @@ def _invoke(runner, args):
 
 
 def test_skill_and_instructions_render_the_same_canonical_body(runner):
-    for runtime in ("build123d", "cadquery"):
-        body = guide_body(runtime)
-        skill = _invoke(runner, ["skill", "show", "--runtime", runtime])
-        instructions = _invoke(
-            runner, ["instructions", "show", "--runtime", runtime]
-        )
-        assert skill["content"].endswith(body)
-        assert body.rstrip() in instructions["content"]
-        assert skill["guide_fingerprint"] == guide_fingerprint(runtime)
-        assert instructions["guide_fingerprint"] == guide_fingerprint(runtime)
-
-
-def test_runtime_guides_differ_and_have_distinct_fingerprints():
-    assert guide_body("build123d") != guide_body("cadquery")
-    assert guide_fingerprint("build123d") != guide_fingerprint("cadquery")
+    body = GUIDE_BODY
+    skill = _invoke(runner, ["skill", "show"])
+    instructions = _invoke(
+        runner, ["instructions", "show"]
+    )
+    assert skill["content"].endswith(body)
+    assert body.rstrip() in instructions["content"]
+    assert skill["guide_fingerprint"] == guide_fingerprint()
+    assert instructions["guide_fingerprint"] == guide_fingerprint()
 
 
 def test_guide_distinguishes_json_commands_from_human_readable_help():
-    for runtime in ("build123d", "cadquery"):
-        body = guide_body(runtime)
-        assert "Operational commands return structured JSON" in body
-        assert "`--help` and `agentcad docs` return readable text" in body
+    body = GUIDE_BODY
+    assert "Operational commands return structured JSON" in body
+    assert "`--help` returns readable text" in body
 
 
 def test_build123d_guide_requires_explicit_math_imports():
-    body = guide_body("build123d")
+    body = GUIDE_BODY
     assert "Python math names are not pre-injected" in body
     assert "from math import cos, sin, sqrt, pi" in body
 
 
-def test_guide_requires_five_stage_workflow_for_both_runtimes():
-    for runtime in ("build123d", "cadquery"):
-        body = guide_body(runtime)
-        assert "**Inspect -> Specify -> Build -> Validate -> Deliver**" in body
-        for heading in (
-            "### 1. Inspect",
-            "### 2. Specify",
-            "### 3. Build",
-            "### 4. Validate",
-            "### 5. Deliver",
-        ):
-            assert heading in body
+def test_guide_requires_five_stage_workflow():
+    body = GUIDE_BODY
+    assert "**Inspect -> Specify -> Build -> Validate -> Deliver**" in body
+    for heading in (
+        "### 1. Inspect",
+        "### 2. Specify",
+        "### 3. Build",
+        "### 4. Validate",
+        "### 5. Deliver",
+    ):
+        assert heading in body
 
-        assert "For generation" in body
-        assert "For edits" in body
-        assert "Do not skip directly" in body
+    assert "For generation" in body
+    assert "For edits" in body
+    assert "Do not skip directly" in body
 
 
 # --- init installs the guide by default ---
@@ -86,7 +78,7 @@ def test_init_installs_instructions_and_skill(runner, isolated_dir):
 
     setup = payload["agent_setup"]
     assert setup["status"] == "ready"
-    assert setup["guide_fingerprint"] == guide_fingerprint("build123d")
+    assert setup["guide_fingerprint"] == guide_fingerprint()
     target_names = {t["name"] for t in setup["targets"]}
     assert target_names == {"claude-skill", "project-instructions"}
     # uniform schema: every target lists its files under "paths"
@@ -94,11 +86,11 @@ def test_init_installs_instructions_and_skill(runner, isolated_dir):
 
     agents = (isolated_dir / "AGENTS.md").read_text(encoding="utf-8")
     assert START_MARKER in agents
-    assert guide_fingerprint("build123d") in agents
-    assert guide_body("build123d").rstrip() in agents
+    assert guide_fingerprint() in agents
+    assert GUIDE_BODY.rstrip() in agents
 
     skill_file = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
-    assert skill_file.read_text(encoding="utf-8").endswith(guide_body("build123d"))
+    assert skill_file.read_text(encoding="utf-8").endswith(GUIDE_BODY)
 
 
 def test_init_no_agent_setup_installs_nothing(runner, isolated_dir):
@@ -123,20 +115,9 @@ def test_init_preserves_user_authored_instructions(runner, isolated_dir):
     assert not (isolated_dir / "AGENTS.md").exists()
 
 
-def test_init_cadquery_project_installs_cadquery_guide(runner, isolated_dir):
-    _invoke(runner, ["init", "--runtime", "cadquery"])
-
-    agents = (isolated_dir / "AGENTS.md").read_text(encoding="utf-8")
-    assert "cq.Workplane" in agents
-    assert "build123d primitives" not in agents
-
-    skill_file = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
-    assert "cq.Workplane" in skill_file.read_text(encoding="utf-8")
-
-
 def test_import_bootstrap_installs_guide(runner, isolated_dir, monkeypatch):
     monkeypatch.chdir(isolated_dir)
-    _bootstrap_manifest(runtime="build123d")
+    _bootstrap_manifest()
 
     assert (isolated_dir / "AGENTS.md").exists()
     assert (
@@ -179,7 +160,7 @@ def test_context_reports_stale_setup_after_content_change(
     # Simulate a pre-upgrade install: old fingerprint, old skill content.
     agents = isolated_dir / "AGENTS.md"
     agents.write_text(
-        agents.read_text(encoding="utf-8").replace(guide_fingerprint("build123d"), "0" * 12),
+        agents.read_text(encoding="utf-8").replace(guide_fingerprint(), "0" * 12),
         encoding="utf-8",
     )
     skill_file = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
@@ -195,8 +176,7 @@ def test_context_reports_stale_setup_after_content_change(
 
 
 def test_guide_warns_against_rerunning_init():
-    for runtime in ("build123d", "cadquery"):
-        assert "already initialized" in guide_body(runtime)
+    assert "already initialized" in GUIDE_BODY
 
 
 def test_second_init_suggests_guide_refresh_not_force(runner, isolated_dir):
@@ -233,17 +213,5 @@ def test_instructions_install_replaces_stale_block_only(runner, isolated_dir):
     content = agents.read_text(encoding="utf-8")
     assert "old pointer block" not in content
     assert "Keep this." in content
-    assert guide_body("build123d").rstrip() in content
+    assert GUIDE_BODY.rstrip() in content
     assert content.count(START_MARKER) == 1
-
-
-def test_cadquery_guide_teaches_wrapper_preserving_helpers():
-    """Issue #194 review: the CadQuery guide must show native cq.Workplane /
-    cq.Shape helper use and must not teach the .val().wrapped bridge."""
-    from agentcad.guide import guide_body
-
-    body = guide_body("cadquery")
-    assert "return the same kind" in body
-    assert "multi-object Workplane" in body
-    assert "`.val()` keeps only the first object" in body
-    assert "box(10, 20, 5).val().wrapped" not in body

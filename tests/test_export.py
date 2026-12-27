@@ -2,17 +2,17 @@ import json
 import struct
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Box, Cylinder, Pos
 
 from agentcad.export import _GLB_PALETTE, export_glb, export_obj
 
 
 def _make_box():
-    return cq.Workplane("XY").box(10, 10, 10).val().wrapped
+    return Box(10, 10, 10).wrapped
 
 
 def _make_cylinder():
-    return cq.Workplane("XY").cylinder(10, 5).val().wrapped
+    return Cylinder(5, 10).wrapped
 
 
 def _has_color(colors, expected, tol=1e-5):
@@ -139,8 +139,9 @@ def test_export_glb_multi_solid_colors_differ(tmp_path):
 
 def test_export_glb_parts_use_requested_colors_and_names(tmp_path):
     out = tmp_path / "parts.glb"
-    box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-    cyl = cq.Workplane("XY").cylinder(10, 5).translate((30, 0, 0)).val().wrapped
+    # Bare solids, so that each part is one node of the exported file.
+    box = Box(10, 10, 10).solid().wrapped
+    cyl = (Pos(30, 0, 0) * Cylinder(5, 10)).solid().wrapped
 
     export_glb(
         box,
@@ -165,7 +166,7 @@ def test_export_glb_parts_use_requested_colors_and_names(tmp_path):
 
 def test_export_glb_parts_fallback_palette_for_missing_color(tmp_path):
     out = tmp_path / "parts.glb"
-    box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+    box = Box(10, 10, 10).wrapped
 
     export_glb(
         box,
@@ -184,7 +185,7 @@ def test_export_glb_parts_fallback_palette_for_missing_color(tmp_path):
 def test_export_glb_y_up_coordinate_system(tmp_path):
     """GLB should use Y-up (glTF standard), not Z-up (CadQuery native)."""
     # Tall box: 1x1x50 in CadQuery (Z-up) should become tall in Y after export
-    tall_box = cq.Workplane("XY").box(1, 1, 50).val().wrapped
+    tall_box = Box(1, 1, 50).wrapped
     out = tmp_path / "tall.glb"
     export_glb(tall_box, str(out))
     gltf = _parse_glb_json(out)

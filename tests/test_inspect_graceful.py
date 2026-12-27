@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import click
 import pytest
 
 from agentcad.cli import cli
@@ -55,11 +56,10 @@ def _ply(path):
 
 
 def _real_step(path):
-    """Minimal valid STEP file (exported via cadquery)."""
-    import cadquery as cq
-    from cadquery import exporters
-    box = cq.Workplane("XY").box(10, 10, 10)
-    exporters.export(box, str(path))
+    """Minimal valid STEP file."""
+    from build123d import Box, export_step
+    box = Box(10, 10, 10)
+    export_step(box, str(path))
     return path
 
 
@@ -132,10 +132,11 @@ class TestTier0FullEdit:
             inspect_module, "_topology_report", fake_topology_report
         )
 
-        inspect_module._inspect_tier0(
-            "/tmp/part.step",
-            {"format": "step", "extension": ".step", "size_bytes": 123},
-        )
+        with click.Context(cli):
+            inspect_module._inspect_tier0(
+                "/tmp/part.step",
+                {"format": "step", "extension": ".step", "size_bytes": 123},
+            )
 
         parsed = json.loads(capsys.readouterr().out)
         assert parsed["more_at"] == "agentcad docs editing"
@@ -148,13 +149,12 @@ class TestTier0FullEdit:
         alarming. The note explains it's normal OCCT-import behavior."""
         # Use a non-symmetric STEP — a filleted bracket commonly produces
         # asymmetric orientation counts after OCCT round-trip.
-        import cadquery as cq
-        from cadquery import exporters
-        plate = cq.Workplane("XY").box(40, 30, 5)
-        hole = cq.Workplane("XY").circle(5).extrude(10).translate((10, 0, 0))
-        part = plate.cut(hole).edges(">Z").fillet(1)
+        from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
+        plate = Box(40, 30, 5)
+        body = plate - Pos(10, 0, 5) * Cylinder(5, 10)
+        part = fillet(body.edges().group_by(Axis.Z)[-1], 1)
         step = isolated_dir / "asymmetric.step"
-        exporters.export(part, str(step))
+        export_step(part, str(step))
 
         result = runner.invoke(cli, ["inspect", str(step)])
         parsed = _assert_clean_json(result)
@@ -214,13 +214,10 @@ class TestTier0FullEdit:
         """M71: an open shell is kernel-consistent but not deliverable, so
         is_valid is false, the failing layer is shell_closure, and the notes
         say why instead of explaining away a contradiction."""
-        import cadquery as cq
-        from cadquery import exporters
-        from cadquery.occ_impl.shapes import Face, Shell
-        f = Face.makePlane(length=10, width=10)
-        shell = Shell.makeShell([f])
+        from build123d import Face, Shell, export_step
+        shell = Shell([Face.make_rect(10, 10)])
         path = isolated_dir / "open_shell.step"
-        exporters.export(cq.Workplane("XY").newObject([shell]), str(path))
+        export_step(shell, str(path))
 
         result = runner.invoke(cli, ["inspect", str(path), "--no-daemon"])
         parsed = _assert_clean_json(result)
@@ -239,14 +236,11 @@ class TestTier0FullEdit:
     ):
         """A valid surface can have no solid body; explain the resulting zero
         volume and do not direct the agent into a normal solid edit flow."""
-        import cadquery as cq
-        from cadquery import exporters
-        from cadquery.occ_impl.shapes import Face, Shell
+        from build123d import Face, Shell, export_step
 
-        face = Face.makePlane(length=10, width=10)
-        shell = Shell.makeShell([face])
+        shell = Shell([Face.make_rect(10, 10)])
         path = isolated_dir / "surface_only.step"
-        exporters.export(cq.Workplane("XY").newObject([shell]), str(path))
+        export_step(shell, str(path))
 
         result = runner.invoke(
             cli, ["inspect", str(path), "--no-daemon", *flags]
@@ -503,10 +497,9 @@ class TestSubprocessContract:
     def test_truncated_step_stdout_is_pure_json(self, isolated_dir):
         """OCCT's parser writes a red ANSI error line directly to fd 1
         when STEP parsing fails. That must not leak to stdout."""
-        import cadquery as cq
-        from cadquery import exporters
+        from build123d import Box, export_step
         full = isolated_dir / "_full.step"
-        exporters.export(cq.Workplane("XY").box(10, 10, 10), str(full))
+        export_step(Box(10, 10, 10), str(full))
         truncated_text = full.read_text()[: len(full.read_text()) // 2]
         truncated = isolated_dir / "truncated.step"
         truncated.write_text(truncated_text)
@@ -524,10 +517,9 @@ class TestSubprocessContract:
     def test_real_step_stdout_is_pure_json(self, isolated_dir):
         """Sanity check: the success path also produces clean JSON via
         a real subprocess (not just CliRunner)."""
-        import cadquery as cq
-        from cadquery import exporters
+        from build123d import Box, export_step
         real = isolated_dir / "real.step"
-        exporters.export(cq.Workplane("XY").box(10, 10, 10), str(real))
+        export_step(Box(10, 10, 10), str(real))
 
         result = self._run(isolated_dir, "inspect", str(real))
         parsed = json.loads(result.stdout)

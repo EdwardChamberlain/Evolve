@@ -1,21 +1,16 @@
 """build123d script runner — AST-based parameter handling, exec-based capture.
 
-Unlike CadQuery's CQGI, build123d has no gateway for discovering
+build123d has no gateway for discovering
 top-level parameters or capturing ``show_object()`` results. This
 module fills that gap:
 
 * Parameter discovery walks the AST for top-level ``name = <literal>``
-  assignments — mirroring CQGI's conservative default.
+  assignments only.
 * Parameter overrides are applied by rewriting those literal nodes,
   which keeps line numbers stable for tracebacks.
 * ``show_object`` is injected into the script's globals alongside the
   star-imported build123d API and the full ``agentcad.helpers`` set, so
-  scripts can call any helper without imports — just like the CadQuery
-  path.
-
-Behavior comes directly from the Phase 0 spike (`spike_build123d/runner.py`)
-with the only changes being the rename to ``execute`` and a switch from
-the internal ``RunResult`` to the runtime-agnostic ``ExecutionResult``.
+  scripts can call any helper without imports.
 """
 
 from __future__ import annotations
@@ -45,11 +40,10 @@ def with_preamble(user_source: str) -> str:
 def validate(user_source: str) -> list:
     """Run pre-execution checks against the script.
 
-    Mirrors the CadQuery runner's contract — same ``validate_script`` helper,
-    same checks (syntax_error, show_object_missing, import_error), so an
+    Covers syntax_error, show_object_missing and import_error, so an
     unparseable script or one missing show_object lands as
     ``status: validation_error`` (no version consumed, no disk artifacts)
-    on either runtime instead of falling through to ``execution_error``.
+    instead of falling through to ``execution_error``.
     """
     from agentcad.validate import validate_script_allowing_regions
 

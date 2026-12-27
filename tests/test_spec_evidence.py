@@ -19,7 +19,7 @@ def invoke(runner, args):
 
 @pytest.fixture
 def model(runner, isolated_dir):
-    invoke(runner, ['init', '--name', 'spec-evidence', '--runtime', 'build123d', '--no-agent-setup'])
+    invoke(runner, ['init', '--name', 'spec-evidence', '--no-agent-setup'])
     (isolated_dir / 'plate.py').write_text('plate = Box(60,40,5)\nfor x,y in [(x,y) for x in (-24,-12,0,12,24) for y in (-12,-4,4,12)][:17]:\n    plate = plate - Pos(x,y,0)*Cylinder(1.5,10)\nshow_object(plate, name="plate")\n')
     built = invoke(runner, ['run', 'plate.py', '--label', 'plate', *QUIET])
     return isolated_dir / built['outputs']['step']
@@ -187,7 +187,7 @@ def test_named_policy_recheck_updates_only_that_policy(runner, isolated_dir, mod
 
 
 def test_retained_deferred_checks_cannot_look_delivery_ready(runner, isolated_dir):
-    invoke(runner, ['init', '--name', 'retained', '--runtime', 'build123d', '--no-agent-setup'])
+    invoke(runner, ['init', '--name', 'retained', '--no-agent-setup'])
     (isolated_dir / 'part.py').write_text('show_object(Box(20,20,5))\n')
     policy = isolated_dir / 'checks.json'
     policy.write_text(json.dumps({'schema_version': 1, 'checks': [
@@ -221,7 +221,7 @@ def test_corrupt_registered_receipt_retains_policies_until_each_is_rechecked(run
 
 
 def test_saved_run_retry_exposes_current_spec_blocker(runner, isolated_dir):
-    invoke(runner, ['init', '--name', 'retry', '--runtime', 'build123d', '--no-agent-setup'])
+    invoke(runner, ['init', '--name', 'retry', '--no-agent-setup'])
     script = isolated_dir / 'part.py'
     script.write_text('show_object(Box(20,20,5))\n')
     args = ['run', '--experimental-changes', 'part.py', '--label', 'retry', '--idempotency-key', 'once', *QUIET]

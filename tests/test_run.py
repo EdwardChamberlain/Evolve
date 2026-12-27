@@ -11,39 +11,34 @@ from agentcad.manifest import MANIFEST_FILE
 
 
 SIMPLE_BOX_SCRIPT = """\
-import cadquery as cq
-result = cq.Workplane("XY").box(10, 10, 10)
+from build123d import Box, Cylinder, Pos
+result = Box(10, 10, 10)
 show_object(result)
 """
 
-# Test fixtures pin cadquery via explicit import. Post-Phase-6, scripts
-# without an import default to build123d via dispatch, and `cq` is no
-# longer auto-injected — these tests need cq specifically (they're
-# cq integration tests). The b3d twins live in
-# `tests_b3d/test_run_end_to_end.py`.
 PARAMETRIC_SCRIPT = """\
-import cadquery as cq
+from build123d import Box, Cylinder, Pos
 length = 50.0
 width = 20.0
 height = 10.0
-result = cq.Workplane("XY").box(length, width, height)
+result = Box(length, width, height)
 show_object(result)
 """
 
 MULTI_SHOW_SCRIPT = """\
-import cadquery as cq
-box = cq.Workplane("XY").box(10, 10, 10)
+from build123d import Box, Cylinder, Pos
+box = Box(10, 10, 10)
 show_object(box)
-cyl = cq.Workplane("XY").workplane(offset=20).circle(5).extrude(10)
+cyl = Pos(0, 0, 20) * Pos(0, 0, 5) * Cylinder(5, 10)
 show_object(cyl)
 """
 
 
 NAMED_PARTS_SCRIPT = """\
-import cadquery as cq
-deck = cq.Workplane("XY").box(10, 10, 2)
-pin = cq.Workplane("XY").circle(1).extrude(5).translate((3, 0, 0))
-arm = cq.Workplane("XY").box(8, 2, 1).translate((0, 5, 0))
+from build123d import Box, Cylinder, Pos
+deck = Box(10, 10, 2)
+pin = Pos(3, 0, 0) * Pos(0, 0, 2.5) * Cylinder(1, 5)
+arm = Pos(0, 5, 0) * Box(8, 2, 1)
 show_object(deck, name="deck", options={"color": "gray"})
 show_object(pin, name="pin", options={"color": "blue"})
 show_object(arm, name="arm", options={"color": "red"})
@@ -51,10 +46,10 @@ show_object(arm, name="arm", options={"color": "red"})
 
 
 PARTIAL_NAMED_PARTS_SCRIPT = """\
-import cadquery as cq
-deck = cq.Workplane("XY").box(10, 10, 2)
-pin = cq.Workplane("XY").circle(1).extrude(5).translate((3, 0, 0))
-arm = cq.Workplane("XY").box(8, 2, 1).translate((0, 5, 0))
+from build123d import Box, Cylinder, Pos
+deck = Box(10, 10, 2)
+pin = Pos(3, 0, 0) * Pos(0, 0, 2.5) * Cylinder(1, 5)
+arm = Pos(0, 5, 0) * Box(8, 2, 1)
 show_object(deck, name="deck")
 show_object(pin)
 show_object(arm, name="arm")
@@ -62,10 +57,10 @@ show_object(arm, name="arm")
 
 
 GROUPED_PARTS_SCRIPT = """\
-import cadquery as cq
-base = cq.Workplane("XY").box(20, 10, 2)
-rib = cq.Workplane("XY").box(3, 14, 4).translate((0, 0, 3))
-pin = cq.Workplane("XY").circle(1).extrude(5).translate((8, 0, 0))
+from build123d import Box, Cylinder, Pos
+base = Box(20, 10, 2)
+rib = Pos(0, 0, 3) * Box(3, 14, 4)
+pin = Pos(8, 0, 0) * Pos(0, 0, 2.5) * Cylinder(1, 5)
 show_object(base, id="base_plate", name="Base Plate", options={
     "part_of": "frame", "group_color": "steelblue"
 })
@@ -76,10 +71,10 @@ show_object(pin, id="locator_pin", name="Locator Pin", options={"color": "coral"
 """
 
 GROUP_COLOR_CONFLICTS_SCRIPT = """\
-import cadquery as cq
-base = cq.Workplane("XY").box(20, 10, 2)
-rib = cq.Workplane("XY").box(3, 14, 4).translate((0, 0, 3))
-pin = cq.Workplane("XY").circle(1).extrude(5).translate((8, 0, 0))
+from build123d import Box, Cylinder, Pos
+base = Box(20, 10, 2)
+rib = Pos(0, 0, 3) * Box(3, 14, 4)
+pin = Pos(8, 0, 0) * Pos(0, 0, 2.5) * Cylinder(1, 5)
 show_object(base, id="base_plate", name="Base Plate", options={
     "part_of": "frame", "group_color": "steelblue"
 })
@@ -93,7 +88,7 @@ show_object(pin, id="locator_pin", name="Locator Pin", options={"group_color": "
 def _init_project(runner):
     runner.invoke(
         cli,
-        ["init", "--name", "test_project", "--runtime", "cadquery"],
+        ["init", "--name", "test_project"],
     )
 
 
@@ -127,7 +122,7 @@ def test_run_rejects_unsupported_export_format(runner, isolated_dir):
     """`run --export ply` must reject the unknown format the way
     `agentcad export` does — before allocating a version or writing artifacts —
     instead of succeeding with no ply output. Rejection happens before any
-    CAD kernel import, so this runs without cadquery/build123d installed."""
+    CAD kernel import, so this runs without build123d installed."""
     _init_project(runner)
     _write_script(isolated_dir)
     result = runner.invoke(
@@ -312,9 +307,9 @@ def test_run_failed_does_not_advance_current(runner, isolated_dir):
     runner.invoke(cli, ["run", "script.py", "--output", "good"])
     # Runtime error v2 (passes validation, fails at execution)
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
+        'from build123d import *\n'
         'raise ValueError("boom")\n'
-        'show_object(cq.Workplane("XY").box(1,1,1))\n'
+        'show_object(Box(1, 1, 1))\n'
     ))
     runner.invoke(cli, ["run", "script.py", "--output", "bad"])
     manifest = json.loads((isolated_dir / MANIFEST_FILE).read_text())
@@ -338,8 +333,8 @@ def test_run_validation_error_does_not_consume_version(runner, isolated_dir):
 def test_run_runtime_error_creates_failed_version(runner, isolated_dir):
     _init_project(runner)
     script = """\
-import cadquery as cq
-result = cq.Workplane("XY").box(10, 10, 10)
+from build123d import Box, Cylinder, Pos
+result = Box(10, 10, 10)
 show_object(result)
 raise ValueError("something went wrong")
 """
@@ -359,14 +354,14 @@ def test_run_timeout_during_script_execution_reports_phase(
     _init_project(runner)
     _write_script(isolated_dir)
 
-    from agentcad.runners import cadquery as cq_runner
+    from agentcad.runners import build123d as script_runner
 
     def slow_execute(*_args, **_kwargs):
         time.sleep(1)
 
     monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0.1")
-    monkeypatch.setattr(cq_runner, "validate", lambda _source: [])
-    monkeypatch.setattr(cq_runner, "execute", slow_execute)
+    monkeypatch.setattr(script_runner, "validate", lambda _source: [])
+    monkeypatch.setattr(script_runner, "execute", slow_execute)
 
     result = runner.invoke(
         cli, ["run", "script.py", "--output", "slow", "--no-preview", "--no-daemon"]
@@ -399,13 +394,13 @@ def test_run_timeout_during_step_export_reports_completed_phases(
     )
     assert warmup.exit_code == 0, warmup.output
 
-    from agentcad.runners import cadquery as cq_runner
+    from agentcad.runners import build123d as script_runner
 
     def slow_export_step(*_args, **_kwargs):
         time.sleep(1)
 
     monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0.1")
-    monkeypatch.setattr(cq_runner, "export_step", slow_export_step)
+    monkeypatch.setattr(script_runner, "export_step", slow_export_step)
 
     result = runner.invoke(
         cli, ["run", "script.py", "--output", "slow_export", "--no-preview", "--no-daemon"]
@@ -512,7 +507,7 @@ def test_run_preview_timeout_preserves_registered_core(
     [
         (
             "mesh_exports",
-            "agentcad.runners.cadquery.export_stl",
+            "agentcad.runners.build123d.export_stl",
             ["--export", "stl", "--no-preview"],
         ),
         (
@@ -664,8 +659,8 @@ def test_run_no_show_object_caught_by_validation(runner, isolated_dir):
     """Missing show_object is now caught by validation — no version consumed."""
     _init_project(runner)
     script = """\
-import cadquery as cq
-result = cq.Workplane("XY").box(10, 10, 10)
+from build123d import Box, Cylinder, Pos
+result = Box(10, 10, 10)
 """
     _write_script(isolated_dir, content=script)
     result = runner.invoke(cli, ["run", "script.py", "--output", "empty"])
@@ -996,7 +991,7 @@ def test_end_to_end_workflow(runner, isolated_dir):
     # 1. init
     r = runner.invoke(
         cli,
-        ["init", "--name", "e2e_test", "--runtime", "cadquery"],
+        ["init", "--name", "e2e_test"],
     )
     assert r.exit_code == 0
     assert json.loads(r.stdout)["status"] == "success"
@@ -1215,8 +1210,8 @@ def test_run_no_preview_second_run_still_writes_diff(runner, isolated_dir):
     _write_script(isolated_dir)
     runner.invoke(cli, ["run", "script.py", "--output", "first", "--no-preview"])
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
-        'result = cq.Workplane("XY").box(20, 20, 20)\n'
+        'from build123d import *\n'
+        'result = Box(20, 20, 20)\n'
         'show_object(result)\n'
     ))
     result = runner.invoke(cli, ["run", "script.py", "--output", "second", "--no-preview"])
@@ -1248,8 +1243,8 @@ def test_run_auto_diff_reports_observable_comparison_phases(
         "--no-view", "--no-daemon",
     ])
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
-        'result = cq.Workplane("XY").box(20, 20, 20)\n'
+        'from build123d import *\n'
+        'result = Box(20, 20, 20)\n'
         'show_object(result)\n'
     ))
 
@@ -1491,8 +1486,8 @@ def test_run_no_diff_skips_every_automatic_comparison_call(
     ])
     assert first.exit_code == 0, first.output
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
-        'result = cq.Workplane("XY").box(20, 20, 20)\n'
+        'from build123d import *\n'
+        'result = Box(20, 20, 20)\n'
         'show_object(result)\n'
     ))
 
@@ -1591,8 +1586,8 @@ def test_run_no_preview_second_run_viewer_includes_prior(runner, isolated_dir):
     _write_script(isolated_dir)
     runner.invoke(cli, ["run", "script.py", "--output", "first", "--no-preview"])
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
-        'result = cq.Workplane("XY").box(20, 20, 20)\n'
+        'from build123d import *\n'
+        'result = Box(20, 20, 20)\n'
         'show_object(result)\n'
     ))
     runner.invoke(cli, ["run", "script.py", "--output", "second", "--no-preview"])
@@ -1671,8 +1666,8 @@ def test_run_auto_diff_png_when_prior_success(runner, isolated_dir):
 
     # v2: different geometry, should produce diff
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
-        'result = cq.Workplane("XY").box(20, 20, 20)\n'
+        'from build123d import *\n'
+        'result = Box(20, 20, 20)\n'
         'show_object(result)\n'
     ))
     r2 = runner.invoke(cli, ["run", "script.py", "--output", "second"])
@@ -1700,15 +1695,15 @@ def test_run_auto_diff_skips_failed_versions(runner, isolated_dir):
     runner.invoke(cli, ["run", "script.py", "--output", "good"])
     # v2: runtime error (failed version — no output.step in the failed dir)
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
+        'from build123d import *\n'
         'raise ValueError("boom")\n'
-        'show_object(cq.Workplane("XY").box(1,1,1))\n'
+        'show_object(Box(1, 1, 1))\n'
     ))
     runner.invoke(cli, ["run", "script.py", "--output", "bad"])
     # v3: success again — should diff against v1 (the last success), not v2 (failed)
     _write_script(isolated_dir, content=(
-        'import cadquery as cq\n'
-        'result = cq.Workplane("XY").box(30, 30, 30)\n'
+        'from build123d import *\n'
+        'result = Box(30, 30, 30)\n'
         'show_object(result)\n'
     ))
     r3 = runner.invoke(cli, ["run", "script.py", "--output", "recovered"])
@@ -1764,7 +1759,7 @@ def test_run_params_multiple_values(runner, isolated_dir):
 def test_run_params_int_preserved(runner, isolated_dir):
     """Integer values stay as int, not float."""
     _init_project(runner)
-    script = "import cadquery as cq\ncount = 5\nresult = cq.Workplane('XY').box(count, count, count)\nshow_object(result)\n"
+    script = "from build123d import *\ncount = 5\nresult = Box(count, count, count)\nshow_object(result)\n"
     _write_script(isolated_dir, content=script)
     result = runner.invoke(cli, ["run", "script.py", "--output", "p", "--params", "count=10"])
     parsed = json.loads(result.stdout)
@@ -1783,7 +1778,7 @@ def test_run_params_float_coercion(runner, isolated_dir):
 
 def test_run_params_string_value(runner, isolated_dir):
     _init_project(runner)
-    script = "import cadquery as cq\nlabel = 'default'\nresult = cq.Workplane('XY').box(10, 10, 10)\nshow_object(result)\n"
+    script = "from build123d import *\nlabel = 'default'\nresult = Box(10, 10, 10)\nshow_object(result)\n"
     _write_script(isolated_dir, content=script)
     result = runner.invoke(cli, ["run", "script.py", "--output", "p", "--params", "label=test"])
     parsed = json.loads(result.stdout)
@@ -1792,7 +1787,7 @@ def test_run_params_string_value(runner, isolated_dir):
 
 def test_run_params_bool_true(runner, isolated_dir):
     _init_project(runner)
-    script = "import cadquery as cq\nsmooth = False\nresult = cq.Workplane('XY').box(10, 10, 10)\nshow_object(result)\n"
+    script = "from build123d import *\nsmooth = False\nresult = Box(10, 10, 10)\nshow_object(result)\n"
     _write_script(isolated_dir, content=script)
     result = runner.invoke(cli, ["run", "script.py", "--output", "p", "--params", "smooth=true"])
     parsed = json.loads(result.stdout)
@@ -2145,11 +2140,10 @@ def test_run_multi_show_object_warnings_key_is_list_type_if_present(runner, isol
 def test_run_brep_api_error_enriched(runner, isolated_dir, monkeypatch):
     """BRep_API errors should include wire closure guidance."""
     _init_project(runner)
-    _write_script(isolated_dir)
-    from cadquery import cqgi
-    def fake_build(self, **kwargs):
-        raise RuntimeError("BRep_API: command not done")
-    monkeypatch.setattr(cqgi.CQModel, "build", fake_build)
+    _write_script(isolated_dir, content=(
+        'part = Box(1, 1, 1)\nif part.volume:\n'
+        '    raise RuntimeError("BRep_API: command not done")\nshow_object(part)\n'
+    ))
     result = runner.invoke(cli, ["run", "script.py", "--output", "brep"])
     parsed = json.loads(result.stdout)
     assert parsed["status"] == "failed"
@@ -2352,9 +2346,9 @@ def test_run_no_preview_skips_per_part_renders(runner, isolated_dir):
 def test_run_duplicate_part_names_are_allowed(runner, isolated_dir):
     """Duplicate names don't error — IDs disambiguate. Filenames fall back to id."""
     script = """\
-import cadquery as cq
-a = cq.Workplane("XY").box(10, 10, 2)
-b = cq.Workplane("XY").box(5, 5, 2).translate((20, 0, 0))
+from build123d import Box, Cylinder, Pos
+a = Box(10, 10, 2)
+b = Pos(20, 0, 0) * Box(5, 5, 2)
 show_object(a, name="wheel")
 show_object(b, name="wheel")
 """
@@ -2378,9 +2372,9 @@ show_object(b, name="wheel")
 def test_run_explicit_part_id_wins_over_name(runner, isolated_dir):
     """show_object(id=...) is the durable author-facing handle."""
     script = """\
-import cadquery as cq
-deck = cq.Workplane("XY").box(20, 10, 2)
-pin = cq.Workplane("XY").cylinder(5, 2).translate((20, 0, 0))
+from build123d import Box, Cylinder, Pos
+deck = Box(20, 10, 2)
+pin = Pos(20, 0, 0) * Cylinder(2, 5)
 show_object(deck, id="main-deck", name="Deck")
 show_object(pin, options={"id": "pivot_pin", "name": "Pivot Pin", "color": "blue"})
 """
@@ -2515,16 +2509,16 @@ def test_run_viewer_parts_panel_includes_named_parts(runner, isolated_dir):
 
 def test_run_second_viewer_summarizes_part_changes(runner, isolated_dir):
     first = """\
-import cadquery as cq
-deck = cq.Workplane("XY").box(10, 10, 2)
-pin = cq.Workplane("XY").circle(1).extrude(5)
+from build123d import Box, Cylinder, Pos
+deck = Box(10, 10, 2)
+pin = Pos(0, 0, 2.5) * Cylinder(1, 5)
 show_object(deck, id="deck", name="Deck", options={"color": "gray"})
 show_object(pin, id="pin", name="Pin")
 """
     second = """\
-import cadquery as cq
-deck = cq.Workplane("XY").box(12, 10, 2)
-arm = cq.Workplane("XY").box(8, 2, 1).translate((0, 5, 0))
+from build123d import Box, Pos
+deck = Box(12, 10, 2)
+arm = Pos(0, 5, 0) * Box(8, 2, 1)
 show_object(deck, id="deck", name="Main Deck", options={"color": "blue"})
 show_object(arm, id="arm", name="Arm")
 """
@@ -2672,9 +2666,9 @@ def test_run_surfaces_script_warnings_in_json(runner, isolated_dir):
     _init_project(runner)
     _write_script(isolated_dir, content=(
         "import warnings\n"
-        "import cadquery as cq\n"
+        "from build123d import *\n"
         "warnings.warn('AGENTCAD_SCRIPT_WARNING')\n"
-        "result = cq.Workplane('XY').box(10, 10, 10)\n"
+        "result = Box(10, 10, 10)\n"
         "show_object(result)\n"
     ))
     result = runner.invoke(cli, ["run", "script.py", "--output", "v1"])

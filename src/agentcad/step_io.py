@@ -15,10 +15,8 @@ Public API:
     write_step_shape(shape, path) -> None
         Writes a raw TopoDS_Shape through OCCT's STEP writer.
 
-Both talk to OpenCascade through OCP directly. Nothing here imports
-CadQuery: this module sits on every shared command path (render, inspect,
-measure, diff, export, import), and those must work on the default
-build123d-only installation where the ``cadquery`` extra is absent.
+Both talk to OpenCascade through OCP directly. This module sits on
+every shared command path (render, inspect, measure, diff, export, import).
 
 Failure modes worth knowing about:
     - Empty compound: the file parsed but contains no solids / shells /
@@ -34,8 +32,7 @@ Failure modes worth knowing about:
       stack frame.
     - Multiple root shapes: a STEP with several top-level entities loads
       as one compound holding all of them (``STEPControl_Reader.OneShape``),
-      matching build123d's ``import_step``. The CadQuery loader this
-      replaced silently kept only the first root.
+      matching build123d's ``import_step``.
 """
 from pathlib import Path
 from typing import Union

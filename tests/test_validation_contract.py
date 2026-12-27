@@ -37,7 +37,7 @@ QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 
 
 def _init(runner):
-    result = runner.invoke(cli, ["init", "--name", "m71", "--runtime", "build123d"])
+    result = runner.invoke(cli, ["init", "--name", "m71"])
     assert result.exit_code == 0, result.output
 
 

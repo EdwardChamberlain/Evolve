@@ -2,18 +2,17 @@ import json
 import math
 from pathlib import Path
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, Cylinder, Pos, export_step
 
 from agentcad.cli import cli
 
 
 def _bored_plate_step(directory: Path, name: str = "bored_plate.step") -> Path:
-    plate = cq.Workplane("XY").box(160, 160, 10)
-    bore = cq.Workplane("XY").circle(20).extrude(30).translate((0, 0, -15))
-    part = plate.cut(bore)
+    plate = Box(160, 160, 10)
+    bore = Pos(0, 0, -15) * Pos(0, 0, 15) * Cylinder(20, 30)
+    part = plate - bore
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
@@ -55,40 +54,3 @@ show_object(Compound(result))
     actual_growth = parsed["metrics"]["volume"] - original_volume
     assert abs(actual_growth - expected_growth) / expected_growth < 0.01
     assert (isolated_dir / "v2_raised_bore_land" / "output.step").exists()
-
-
-def test_raise_annulus_raw_result_works_in_cadquery_runner(runner, isolated_dir):
-    runner.invoke(cli, ["init"])
-    step = _bored_plate_step(isolated_dir)
-    imported = runner.invoke(cli, ["import", str(step), "--label", "part"])
-    assert imported.exit_code == 0, imported.output
-
-    (isolated_dir / "edit_cq.py").write_text(
-        """result = raise_annulus(
-    "v1_part/output.step",
-    center=(0, 0),
-    inner_diameter=40,
-    outer_diameter=80,
-    height=7,
-    z=5,
-)
-show_object(result)
-"""
-    )
-    result = runner.invoke(
-        cli,
-        [
-            "run",
-            "edit_cq.py",
-            "--runtime",
-            "cadquery",
-            "--output",
-            "raised_bore_land_cq",
-        ],
-    )
-    assert result.exit_code == 0, result.output
-
-    parsed = json.loads(result.stdout)
-    assert parsed["status"] == "success"
-    assert parsed["metrics"]["is_valid"] is True
-    assert parsed["metrics"]["bounding_box"]["z"][1] > 11.9

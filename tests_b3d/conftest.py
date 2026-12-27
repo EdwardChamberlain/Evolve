@@ -58,7 +58,7 @@ show_object(Compound(children=[a, b]))
 @pytest.fixture
 def b3d_project(runner, isolated_dir):
     """Initialized build123d-mode project. Yields the project dir."""
-    result = runner.invoke(cli_app(), ["init", "--name", "test", "--runtime", "build123d"])
+    result = runner.invoke(cli_app(), ["init", "--name", "test"])
     assert result.exit_code == 0, result.output
     return isolated_dir
 

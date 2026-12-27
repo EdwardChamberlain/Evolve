@@ -1,9 +1,5 @@
-"""End-to-end `agentcad run` through the build123d runtime.
-
-Mirrors the integration surface covered by tests/test_run.py for the
-CadQuery runtime. Goal: every user-facing `run` behavior the CadQuery
-path exercises — version directory layout, metadata, preview, params,
-renders, exports, failures, metrics — also works on build123d. Flag
+"""End-to-end `agentcad run`: version directory layout, metadata, preview,
+params, renders, exports, failures and metrics. Flag
 combinations matter more than unit-level assertions; this file is
 coarse-grained on purpose.
 """
@@ -145,7 +141,7 @@ show_object(solid)
 
 
 def _init(runner, isolated_dir):
-    r = runner.invoke(cli, ["init", "--name", "p", "--runtime", "build123d"])
+    r = runner.invoke(cli, ["init", "--name", "p"])
     assert r.exit_code == 0, r.output
 
 
@@ -240,7 +236,7 @@ class TestPreview:
         _write(isolated_dir, "s.py", SIMPLE)
         r = _run(runner, "s.py", "--output", "np", "--no-preview")
         assert not (isolated_dir / "v1_np" / "preview.png").exists()
-        # Parity with cq: --no-preview also drops the preview key from JSON + meta.
+        # --no-preview also drops the preview key from JSON + meta.
         parsed = json.loads(r.stdout)
         assert "preview" not in parsed
         meta = json.loads((isolated_dir / "v1_np" / "meta.json").read_text())
@@ -304,7 +300,7 @@ class TestPreview:
 
     def test_default_does_not_auto_render_preview_gif(self, runner, isolated_dir):
         """Turntable GIFs are on-demand via the viewer's Export GIF button —
-        they are not auto-rendered on every run. b3d twin of the cq test."""
+        they are not auto-rendered on every run."""
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
         r = _run(runner, "s.py", "--output", "v1")
@@ -320,7 +316,7 @@ class TestPreview:
     def test_no_preview_still_writes_viewer_and_glb(self, runner, isolated_dir):
         """--no-preview only skips the 4-view composite PNG. viewer.html and
         output.glb still ship because they are cheap and the agent needs them
-        for the comparison viewer to load. b3d twin of the cq test."""
+        for the comparison viewer to load."""
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
         r = _run(runner, "s.py", "--output", "label", "--no-preview")
@@ -337,7 +333,7 @@ class TestPreview:
         assert "glb" not in meta["outputs"]
 
     def test_no_preview_second_run_still_writes_diff(self, runner, isolated_dir):
-        """Auto-diff runs regardless of --preview. b3d twin of the cq test."""
+        """Auto-diff runs regardless of --preview."""
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
         _run(runner, "s.py", "--output", "first", "--no-preview")
@@ -387,7 +383,7 @@ class TestParams:
         parsed = json.loads(r.stdout)
         assert parsed["status"] == "error"
         assert "nope" in parsed["message"]
-        # Should list available params to help the agent (parity with cq).
+        # Should list available params to help the agent.
         assert "length" in parsed["message"]
         # No version consumed
         assert not any(p.name.startswith("v1_") for p in isolated_dir.iterdir())
@@ -395,7 +391,7 @@ class TestParams:
     # ---- parity ports from tests/test_run.py::test_run_params_* ----
 
     def test_override_dims_grow(self, runner, isolated_dir):
-        """Override changes the bounding box. cq parity: a different angle on
+        """Override changes the bounding box. A different angle on
         override-correctness than test_override_changes_geometry above (which
         asserts on volume); this one targets the JSON dimensions key directly."""
         _init(runner, isolated_dir)
@@ -1062,14 +1058,7 @@ class TestMultiCompound:
 # ---------- named parts (parity with tests/test_run.py) ----------
 
 class TestNamedParts:
-    """Mirror of test_run.py's named-parts coverage on the b3d runtime.
-
-    The cq integration tests (test_run_named_parts_*, test_run_partial_naming_*,
-    test_run_duplicate_part_names_*, test_run_single_show_object_has_parts_array,
-    test_run_no_preview_skips_per_part_renders, test_run_parts_persisted_in_meta_json,
-    test_run_viewer_parts_panel_includes_named_parts) verify run.py's per-part
-    handling using cq scripts. These twins exercise the same code path through
-    build123d so the behavior stays in lockstep until cadquery is deprecated."""
+    """Named-parts coverage."""
 
     def test_named_parts_emits_parts_array(self, runner, isolated_dir):
         _init(runner, isolated_dir)
@@ -1319,7 +1308,7 @@ show_object(pin, options={"id": "pivot_pin", "name": "Pivot Pin", "color": "blue
 # ---------- multi-show (parity with tests/test_run.py) ----------
 
 class TestMultiShow:
-    """Mirror of test_run.py's multi-show_object integration coverage on b3d.
+    """Multi-show_object integration coverage.
 
     Two separate ``show_object()`` calls (not a single Compound) must
     produce a compound STEP, populate ``parts`` on both run JSON and
@@ -1541,7 +1530,7 @@ class TestWarnings:
 # ---------- auto-diff (parity with tests/test_run.py) ----------
 
 class TestAutoDiff:
-    """Mirror of cq's auto-diff coverage on b3d. From v2 onward, run
+    """Auto-diff coverage. From v2 onward, run
     produces diff_side.png + diff_overlay.png against the previous
     successful version. Failed versions are skipped when picking the
     diff target."""
@@ -1589,7 +1578,7 @@ class TestAutoDiff:
 # ---------- first-run/second-run viewer + hint (parity) ----------
 
 class TestViewerHints:
-    """Mirror of cq's viewer/hint coverage on b3d. The viewer.html
+    """Viewer/hint coverage. The viewer.html
     DEFAULT_MODE flips on the second run; the run JSON's `hint` field
     references the previous version when one exists."""
 
@@ -1770,7 +1759,7 @@ class TestScriptOutput:
 # ---------- daemon via field (parity) ----------
 
 class TestDaemonViaField:
-    """Mirror of cq's daemon plumbing tests. The run command stamps a
+    """Daemon plumbing. The run command stamps a
     ``via: daemon`` field on the JSON when the request was routed
     through the background daemon, and omits it on direct execution.
     Runtime-agnostic, but exercising it on b3d locks the contract for
@@ -1804,7 +1793,7 @@ class TestDaemonViaField:
 # ---------- progress heartbeats (parity with tests/test_run.py) ----------
 
 class TestProgressHeartbeats:
-    """Mirror of cq's heartbeat coverage on b3d. Issue #164 — stderr
+    """Heartbeat coverage. Issue #164 — stderr
     progress lines per phase so agents can distinguish 'still working'
     from 'wedged' during long preview/GIF phases."""
 

@@ -170,7 +170,7 @@ def test_interrupted_import_recovers_original_promotion_without_moving_selection
     assert newer_step.read_bytes() == newer_step_bytes
 
 
-@pytest.mark.parametrize("change", ["bytes", "filename", "label", "profile", "runtime", "images", "text", "diff", "view"])
+@pytest.mark.parametrize("change", ["bytes", "filename", "label", "profile", "images", "text", "diff", "view"])
 def test_conflicting_key_never_changes_history(runner, isolated_dir, change):
     source = isolated_dir / "supplier.step"
     source.write_bytes(REAL_SOURCE.read_bytes())
@@ -185,7 +185,7 @@ def test_conflicting_key_never_changes_history(runner, isolated_dir, change):
         args[1] = str(source)
     else:
         args.extend({"label": ["--label", "another"], "profile": ["--validation-profile", "kernel"],
-                     "runtime": ["--runtime", "cadquery"], "images": ["--max-images", "1"],
+                     "images": ["--max-images", "1"],
                      "text": ["--text-budget", "1600"], "diff": ["--diff"], "view": ["--view"]}[change])
     result, payload = _invoke(runner, args)
     assert result.exit_code == 1
@@ -268,7 +268,7 @@ def test_replaying_old_request_preserves_newer_work(runner, isolated_dir):
 
 
 def test_runtime_bootstrap_replay_and_build_root_scope(runner, isolated_dir):
-    args = _args(REAL_SOURCE, "bootstrap", "--runtime", "build123d", "--build-dir", "build one")
+    args = _args(REAL_SOURCE, "bootstrap", "--build-dir", "build one")
     first, one = _invoke(runner, args)
     second, replay = _invoke(runner, args)
     assert first.exit_code == second.exit_code == 0
@@ -281,7 +281,7 @@ def test_runtime_bootstrap_replay_and_build_root_scope(runner, isolated_dir):
     assert two["outputs"]["step"] != one["outputs"]["step"]
 
 
-@pytest.mark.parametrize("failure", ["malformed", "invalid", "runtime"])
+@pytest.mark.parametrize("failure", ["malformed", "invalid"])
 def test_terminal_errors_replay_with_original_exit_code(runner, isolated_dir, failure):
     source = REAL_SOURCE
     if failure == "malformed":
@@ -290,16 +290,13 @@ def test_terminal_errors_replay_with_original_exit_code(runner, isolated_dir, fa
     elif failure == "invalid":
         source = REPO / "tests/fixtures/validation/open_shell.step"
     args = _args(source)
-    if failure == "runtime":
-        args.remove("--init")
-        args.extend(["--runtime", "build123d"])
     first, one = _invoke(runner, args)
     second, replay = _invoke(runner, args)
     assert first.exit_code == second.exit_code == 1
     assert one["status"] == replay["status"]
     assert replay["idempotency"]["replayed"]
     assert replay.get("change") == one.get("change")
-    assert len(_attempts(isolated_dir)) == (0 if failure == "runtime" else 1)
+    assert len(_attempts(isolated_dir)) == 1
     if failure == "invalid":
         assert len(_history(isolated_dir)) == 1
         assert replay["version"] == one["version"]

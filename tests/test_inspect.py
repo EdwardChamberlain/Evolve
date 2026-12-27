@@ -1,15 +1,14 @@
 import json
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, Pos, Compound, export_step
 
 from agentcad.cli import cli
 
 
 def _make_step(directory, name="output.step"):
-    box = cq.Workplane("XY").box(10, 10, 10)
+    box = Box(10, 10, 10)
     path = directory / name
-    exporters.export(box, str(path))
+    export_step(box, str(path))
     return path
 
 
@@ -173,12 +172,12 @@ class TestInspectCommand:
 
     def test_inspect_compound(self, runner, isolated_dir):
         """Compound with 2 solids should report correctly."""
-        box1 = cq.Workplane("XY").box(10, 10, 10)
-        box2 = cq.Workplane("XY").workplane(offset=20).box(5, 5, 5)
-        compound = cq.Compound.makeCompound([box1.val(), box2.val()])
-        wp = cq.Workplane("XY").newObject([compound])
+        box1 = Box(10, 10, 10)
+        box2 = Pos(0, 0, 20) * Box(5, 5, 5)
+        compound = Compound([box1, box2])
+        wp = compound
         step = isolated_dir / "compound.step"
-        exporters.export(wp, str(step))
+        export_step(wp, str(step))
 
         result = runner.invoke(cli, ["inspect", str(step)])
         assert result.exit_code == 0
@@ -235,11 +234,11 @@ class TestInspectEditRisk:
         # 200 separate boxes -> 1200 faces, over the large-topology threshold.
         solids = []
         for i in range(200):
-            solids.append(cq.Workplane("XY").transformed(offset=(i * 20, 0, 0)).box(10, 10, 10).val())
-        compound = cq.Compound.makeCompound(solids)
-        wp = cq.Workplane("XY").newObject([compound])
+            solids.append(Pos(i * 20, 0, 0) * Box(10, 10, 10))
+        compound = Compound(solids)
+        wp = compound
         step = isolated_dir / "big.step"
-        exporters.export(wp, str(step))
+        export_step(wp, str(step))
 
         result = runner.invoke(cli, ["inspect", str(step), "--no-daemon"])
         assert result.exit_code == 0, result.stdout

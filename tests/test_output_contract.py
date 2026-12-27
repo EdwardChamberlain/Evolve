@@ -1,8 +1,6 @@
 """Missing capture repairs must be cheap, explicit, and usable by an agent."""
 
-# collect-on-default-profile
 
-import importlib.util
 import json
 
 import pytest
@@ -19,7 +17,7 @@ from agentcad.validate import validate_script
     ("result = Box(1, 2, 3)\nresult = None\n", []),
     ("plate = Box(1, 2, 3)\ndel plate\n", []),
     ("plate: Part = Box(1, 2, 3)\n", ["plate"]),
-    ("plate = cq.Workplane('XY').box(1, 2, 3)\n", ["plate"]),
+    ("plate = Box(1, 2, 3)\n", ["plate"]),
     ("with BuildPart() as bracket:\n    Box(1, 2, 3)\n", ["bracket.part"]),
     ("def build():\n    local = Box(1, 2, 3)\n", []),
     ("plate = Box(1, 2, 3)\nexport_step(plate, 'manual.step')\n", ["plate"]),
@@ -44,17 +42,12 @@ def test_missing_capture_does_not_import_modules(monkeypatch):
     assert check["repair_snippets"] == ["show_object(plate)"]
 
 
-@pytest.mark.parametrize("runtime", ["build123d", "cadquery"])
 @pytest.mark.parametrize("count", [0, 1, 2])
-def test_runtime_missing_capture_candidates(runtime, count):
-    if importlib.util.find_spec(runtime) is None:
-        pytest.skip(f"{runtime} is not installed")
-    from agentcad.runners.dispatch import get_runner
+def test_missing_capture_candidates(count):
+    from agentcad.runners import build123d as runner
 
-    runner = get_runner(runtime)
-    shape = "Box(1, 2, 3)" if runtime == "build123d" else "cq.Workplane('XY').box(1, 2, 3)"
     names = ["plate", "pin"][:count]
-    source = "".join(f"{name} = {shape}\n" for name in names)
+    source = "".join(f"{name} = Box(1, 2, 3)\n" for name in names)
     # A dynamically skipped call passes static validation but captures nothing.
     source += "emit = False\nif emit:\n    show_object(None)\n"
     assert runner.validate(source) == []

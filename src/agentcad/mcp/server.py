@@ -87,8 +87,8 @@ class AgentCADMCP(FastMCP):
 
 
 mcp = AgentCADMCP(name="agentcad", instructions=(
-    "AgentCAD local and cloud CAD tools. Default runtime is build123d (CadQuery is explicit "
-    "compatibility mode via runtime='cadquery'). Follow the five-stage workflow: "
+    "AgentCAD local and cloud CAD tools. Models are build123d scripts. "
+    "Follow the five-stage workflow: "
     "Inspect -> Specify -> Build -> Validate -> Deliver. A successful command or accepted cloud "
     "job does not authorize delivery: verify valid geometry, delivery_readiness.ready, any "
     "spec.json verdict, and rendered views separately. Local tools run offline with no account; "
@@ -620,7 +620,6 @@ def import_cad(
     cwd: str,
     label: str | None = None,
     initialize: bool = False,
-    runtime: Literal["build123d", "cadquery"] | None = None,
     validation_profile: Literal["deliverable", "kernel"] = "deliverable",
     view: bool = True,
     diff: bool = True,
@@ -649,7 +648,7 @@ def import_cad(
     file and cwd refer to the MCP execution filesystem. No cloud account is
     needed; cloud_import uploads to a hosted project instead. initialize=True
     maps to CLI --init and can create the selected project/build root. New
-    projects default to build123d; runtime only pins a newly initialized project.
+    projects use build123d.
 
     Inspection is available by default; experimental_inspect is a deprecated,
     ignored compatibility input. report/report_images=None use the defaults.
@@ -731,8 +730,6 @@ def import_cad(
         args.extend(["--label", label])
     if initialize:
         args.append("--init")
-    if runtime is not None:
-        args.extend(["--runtime", runtime])
     args.extend(["--validation-profile", validation_profile])
     if not view:
         args.append("--no-view")
@@ -788,8 +785,6 @@ def run(
 ) -> dict:
     """Execute a build123d script and produce a versioned STEP file with metrics.
 
-    New projects use build123d. Existing CadQuery compatibility projects follow
-    the runtime pinned in their agentcad.json.
     Saved STEP versions issue typed geometry IDs by default.
     Use inspect with report=True or entity_id to inspect the result without re-importing.
     Reports/images are prepared on request; dry runs do not issue IDs.
@@ -1469,25 +1464,20 @@ def changes_repair(idempotency_key: str, cwd: str, revision: str | None = None,
 @mcp.tool(annotations=_READ_ONLY)
 def docs(
     section: str | None = None,
-    runtime: str | None = None,
     cwd: str | None = None,
     build_dir: str | None = None,
 ) -> dict:
-    """Show build123d documentation, or explicit CadQuery compatibility docs.
+    """Show the built-in documentation.
 
     Args:
         section: Optional section name (quickstart, commands, helpers, patterns, etc).
-        runtime: Optional runtime override. Pass ``cadquery`` to retrieve the
-            same compatibility docs as ``agentcad docs --runtime cadquery``.
-        cwd: Optional source project directory for runtime-aware documentation.
+        cwd: Optional source project directory, used for session logging.
         build_dir: Optional artifact/history root, relative to the project root.
             Overrides agentcad.toml for this call only.
     """
     args = ["docs"]
     if section:
         args.append(section)
-    if runtime:
-        args.extend(["--runtime", runtime])
     return _invoke(_build_args(args, build_dir), cwd=cwd)
 
 

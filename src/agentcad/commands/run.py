@@ -29,6 +29,7 @@ from agentcad.commands.export_cmd import (
 )
 from agentcad.comparison_phases import ComparisonPhaseRecorder
 from agentcad.manifest import load_manifest
+from agentcad.runners import RUNTIME
 from agentcad.change_retention import change_options
 
 
@@ -81,9 +82,7 @@ def _run_contract_payload(payload: dict) -> dict:
             payload["message"] = readiness_message(readiness)
     ctx = click.get_current_context(silent=True)
     contract = ctx.meta if ctx is not None else {}
-    for key in ("runtime", "runtime_source"):
-        if f"run_{key}" in contract:
-            payload.setdefault(key, contract[f"run_{key}"])
+    payload.setdefault("runtime", RUNTIME)
     label = contract.get("run_label")
     payload.setdefault("label", label)
     script_output = contract.get("run_script_output")
@@ -211,7 +210,6 @@ def _run_retry_command(ctx, *, script=None, omit=(), **overrides):
         ("--stage", values.get("stage", False)),
         ("--idempotency-key", values.get("idempotency_key") if not ctx.meta.get("run_request") else None),
         ("--dry-run", values.get("dry_run", False)),
-        ("--runtime", values.get("runtime")),
         ("--validation-profile", values.get("validation_profile")
          if values.get("validation_profile") != "deliverable" else None),
         ("--no-daemon", values.get("no_daemon", False)),
@@ -323,8 +321,7 @@ class _PhaseTracker:
 def _timeout_suggestion(phase, completed):
     suggestions = {
         "validation": (
-            "Static validation or runtime detection timed out; check for very large "
-            "source files or slow imports during runtime selection."
+            "Static validation timed out; check for very large source files."
         ),
         "script_exec": (
             "The script timed out before producing exportable geometry; simplify "
@@ -684,15 +681,9 @@ def _coordinate_error_suggestion(msg):
     return None
 
 
-_CAD_BASE_CLASSES = {
-    "build123d": ("Shape",),
-    "cadquery": ("Shape", "Workplane"),
-}
-
-
-def _is_cad_class(name, runtime, source):
-    """True when ``name`` is the runtime's own shape class, not a user class."""
-    import importlib
+def _is_cad_class(name, source):
+    """True when ``name`` is a build123d shape class, not a user class."""
+    import build123d
 
     try:
         tree = ast.parse(source)
@@ -703,34 +694,26 @@ def _is_cad_class(name, runtime, source):
         for node in ast.walk(tree)
     ):
         return False
-    try:
-        module = importlib.import_module(runtime)
-    except ImportError:
-        return False
-    cls = getattr(module, name, None)
-    bases = tuple(
-        getattr(module, base) for base in _CAD_BASE_CLASSES.get(runtime, ())
-        if isinstance(getattr(module, base, None), type)
-    )
-    return isinstance(cls, type) and bool(bases) and issubclass(cls, bases)
+    cls = getattr(build123d, name, None)
+    return isinstance(cls, type) and issubclass(cls, build123d.Shape)
 
 
-def _transform_method_suggestion(msg, runtime, source):
+def _transform_method_suggestion(msg, source):
     """Point foreign translate method forms at the supported equivalents.
 
-    build123d and CadQuery shapes only offer ``.translate(vector)``;
+    build123d shapes only offer ``.translate(vector)``;
     ``.translated(...)`` and ``.translate(x, y, z)`` come from other CAD
     libraries and fail with generic Python errors. ``Translate(...)`` is
     covered by ``_undefined_name_guidance``. Method hints require the
-    receiver (or the method's owner) to be one of the runtime's own shape
-    classes, so user helpers and plain values that happen to use these
+    receiver (or the method's owner) to be a build123d shape
+    class, so user helpers and plain values that happen to use these
     names are left alone. Native ``.translate`` returns a moved copy, so
     the correction assigns it.
     """
     match = re.search(r"'(\w+)' object has no attribute 'translated'", msg)
-    if match and _is_cad_class(match.group(1), runtime, source):
+    if match and _is_cad_class(match.group(1), source):
         return (
-            "`.translated(...)` is not a build123d or CadQuery method. Use "
+            "`.translated(...)` is not a build123d method. Use "
             "`moved = translate(shape, (x, y, z))`, or the native "
             "`moved = shape.translate((x, y, z))`."
         )
@@ -738,7 +721,7 @@ def _transform_method_suggestion(msg, runtime, source):
         r"\b(\w+)\.translate\(\) takes 2 positional arguments but \d+ were given",
         msg,
     )
-    if match and _is_cad_class(match.group(1), runtime, source):
+    if match and _is_cad_class(match.group(1), source):
         return (
             "Native `.translate()` takes one vector, not separate numbers, "
             "and returns a moved copy: `moved = shape.translate((x, y, z))`, "
@@ -775,54 +758,6 @@ def _undefined_name(msg):
     return match.group(1) if match else None
 
 
-def _uses_unbound_name(source, name):
-    """True when the script reads ``name`` but never defines or imports it."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return False
-    loaded = False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and node.id == name:
-            if not isinstance(node.ctx, ast.Load):
-                return False
-            loaded = True
-        elif isinstance(
-            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-        ) and node.name == name:
-            return False
-        elif isinstance(node, (ast.Import, ast.ImportFrom)) and any(
-            (alias.asname or alias.name.split(".")[0]) == name
-            for alias in node.names
-        ):
-            return False
-    return loaded
-
-
-def _cadquery_undefined_name_guidance(msg, source):
-    """CadQuery counterpart for the generated names both runtimes share.
-
-    The CadQuery runner reports ``Script execution failed: name 'X' is not
-    defined`` without the exception type, so require source evidence that
-    the script really reads an unbound ``Translate``.
-    """
-    match = re.fullmatch(
-        r"Script execution failed: (?:NameError: )?name '([^']+)' is not defined",
-        msg,
-    )
-    if match and match.group(1) == "Translate" and _uses_unbound_name(source, "Translate"):
-        return {
-            "suggestion": (
-                "The active CadQuery runtime has no `Translate` constructor. "
-                "Use the pre-injected `moved = translate(shape, (x, y, z))`, "
-                "or the native `moved = shape.translate((x, y, z))` (it "
-                "returns a moved copy)."
-            ),
-            "more_at": "agentcad docs helpers",
-        }
-    return None
-
-
 def _undefined_name_guidance(msg):
     """Return build123d-specific recovery for common generated-code names.
 
@@ -837,48 +772,48 @@ def _undefined_name_guidance(msg):
 
     suggestions = {
         "Vec": (
-            "The active build123d runtime has no `Vec` name. Use the "
+            "build123d has no `Vec` name. Use the "
             "pre-injected `Vector(x, y, z)`, or explicitly import it with "
             "`from build123d import Vector`."
         ),
         "V": (
-            "The active build123d runtime has no `V` name. If this value is a "
+            "build123d has no `V` name. If this value is a "
             "3D vector, use `Vector(x, y, z)`; otherwise define or import the "
             "intended name explicitly."
         ),
         "Pnt3D": (
-            "The active build123d runtime has no `Pnt3D` name. For a 3D point "
+            "build123d has no `Pnt3D` name. For a 3D point "
             "or direction, use `Vector(x, y, z)` or an `(x, y, z)` tuple, "
             "depending on the receiving API."
         ),
         "Translate": (
-            "The active build123d runtime has no `Translate` constructor. For "
+            "build123d has no `Translate` constructor. For "
             "a build123d shape use `moved = shape.translate((x, y, z))` (it "
             "returns a moved copy); for a raw or wrapped shape use the "
             "pre-injected `moved = translate(shape, (x, y, z))`."
         ),
         "difference": (
-            "The active build123d runtime does not define a `difference()` "
+            "build123d does not define a `difference()` "
             "operation. For new build123d shapes use `left - right`; for raw "
             "or imported shapes use the pre-injected `safe_cut(left, right)`."
         ),
         "cylinder": (
-            "The active build123d runtime is case-sensitive. Use "
+            "build123d is case-sensitive. Use "
             "`Cylinder(radius=..., height=...)` instead of `cylinder(...)`."
         ),
         "Pocket": (
-            "The active build123d runtime has no `Pocket` constructor. For new "
+            "build123d has no `Pocket` constructor. For new "
             "geometry subtract the tool shape with `base - tool`; for imported "
             "geometry use the pre-injected `cut_pocket(...)` or `safe_cut(...)` "
             "helper, depending on the intended edit."
         ),
         "Center": (
-            "The active build123d runtime has no standalone `Center` name. If "
+            "build123d has no standalone `Center` name. If "
             "this is primitive alignment, use `Align.CENTER`; otherwise define "
             "the intended point or operation explicitly."
         ),
         "Capsule": (
-            "The active build123d runtime has no `Capsule` primitive. Construct "
+            "build123d has no `Capsule` primitive. Construct "
             "the intended profile or solid explicitly from build123d primitives "
             "so its dimensions and axis are unambiguous."
         ),
@@ -895,7 +830,7 @@ def _undefined_name_guidance(msg):
     if name in _COMMON_MATH_NAMES:
         return {
             "suggestion": (
-                f"The active build123d runtime does not pre-inject Python's "
+                f"build123d does not pre-inject Python's "
                 f"`{name}` math name. Add `from math import {name}` to the script."
             ),
             "more_at": "agentcad docs preamble",
@@ -903,7 +838,7 @@ def _undefined_name_guidance(msg):
     return None
 
 
-def _execution_error_guidance(msg, runtime, source):
+def _execution_error_guidance(msg, source):
     """Return focused recovery fields for known script API mistakes."""
     from agentcad.output_contract import step_export_guidance
 
@@ -911,13 +846,11 @@ def _execution_error_guidance(msg, runtime, source):
     if export_guidance:
         return export_guidance
     transform = (
-        _transform_method_suggestion(msg, runtime, source)
+        _transform_method_suggestion(msg, source)
         or _helper_correction_suggestion(msg)
     )
     if transform:
         return {"suggestion": transform, "more_at": "agentcad docs helpers"}
-    if runtime != "build123d":
-        return _cadquery_undefined_name_guidance(msg, source) or {}
 
     undefined_guidance = _undefined_name_guidance(msg)
     if undefined_guidance is not None:
@@ -1058,8 +991,6 @@ def _record_failure(
     label,
     reservation,
     error_msg,
-    runtime=None,
-    runtime_source=None,
     guidance=None,
 ):
     """Record a script failure on disk and in the manifest."""
@@ -1083,10 +1014,7 @@ def _record_failure(
         "error": error_msg,
         "script": f"{dir_name}/script.py",
     }
-    if runtime is not None:
-        meta["runtime"] = runtime
-    if runtime_source is not None:
-        meta["runtime_source"] = runtime_source
+    meta["runtime"] = RUNTIME
     if guidance:
         meta.update(guidance)
     prepare_change(meta)
@@ -1106,8 +1034,7 @@ def _record_failure(
         "error": error_msg,
         "path": f"{dir_name}/",
     }
-    if runtime is not None:
-        output_json["runtime"] = runtime
+    output_json["runtime"] = RUNTIME
     if guidance:
         output_json.update(guidance)
     _emit_run(output_json)
@@ -1118,7 +1045,6 @@ def _record_invalid_geometry(
     script_path,
     label,
     reservation,
-    runtime,
     output_type,
     metrics,
     parts,
@@ -1140,7 +1066,7 @@ def _record_invalid_geometry(
         "version_recorded": True,
         "version": version_num,
         "label": label,
-        "runtime": runtime,
+        "runtime": RUNTIME,
         "output_type": output_type,
         "created": datetime.now(timezone.utc).isoformat(),
         "script": f"{dir_name}/script.py",
@@ -1164,7 +1090,7 @@ def _record_invalid_geometry(
         "version_recorded": True,
         "version": version_num,
         "label": label,
-        "runtime": runtime,
+        "runtime": RUNTIME,
         "output_type": output_type,
         "path": f"{dir_name}/",
     }
@@ -1480,7 +1406,7 @@ def _refuse_retained_sketch(script, label):
 
 
 def _run_sketch_only(
-    result, *, script, script_path, label, runtime_name, runtime_source,
+    result, *, script, script_path, label,
     params, dry_run, tracker, timings, start_phase, finish_phase, heartbeat,
     total_start,
 ):
@@ -1499,7 +1425,7 @@ def _run_sketch_only(
         "command": "run",
         "status": "success",
         "sketch_only": True,
-        "runtime": runtime_name,
+        "runtime": RUNTIME,
         "output_type": "sketch",
     }
     if dry_run:
@@ -1538,8 +1464,7 @@ def _run_sketch_only(
         "sketch_only": True,
         "version": reservation.number,
         "label": label,
-        "runtime": runtime_name,
-        "runtime_source": runtime_source,
+        "runtime": RUNTIME,
         "output_type": "sketch",
         "created": datetime.now(timezone.utc).isoformat(),
         "script": f"{dir_name}/script.py",
@@ -1671,16 +1596,6 @@ def _run_sketch_only(
 @click.option("--params", default=None, help="Parameter overrides as key=value,key=value.")
 @click.option("--dry-run", is_flag=True, default=False, help="Compute metrics without creating a version or disk artifacts. --label is optional.")
 @click.option(
-    "--runtime",
-    default=None,
-    type=click.Choice(["cadquery", "build123d"]),
-    help=(
-        "One-off runtime override. Without it, the project runtime is "
-        "authoritative; legacy unpinned projects detect source syntax, then "
-        "fall back to build123d."
-    ),
-)
-@click.option(
     "--validation-profile",
     type=click.Choice(["deliverable", "kernel"]),
     default="deliverable",
@@ -1699,7 +1614,7 @@ def _run_sketch_only(
 @change_options
 def run(
     ctx, script, label, legacy_output, render, export, preview, auto_diff,
-    open_view, params, dry_run, runtime, validation_profile, no_daemon,
+    open_view, params, dry_run, validation_profile, no_daemon,
     idempotency_key, request_status,
 ):
     """Execute the project's CAD script and produce a versioned STEP file.
@@ -1707,9 +1622,7 @@ def run(
     --stage saves a checked candidate at change.geometry instead of accepting a
     version. outputs.step stays null; inspect the candidate, then use promote.
 
-    New projects use build123d. CadQuery scripts remain supported in projects
-    explicitly pinned to the compatibility runtime or through
-    ``--runtime cadquery``.
+    Models are build123d scripts. See `agentcad docs porting` for CadQuery.
 
     If `script` is a CAD file (.step / .stp / .brep), dispatches to
     `agentcad import` instead — agents who instinctively reach for `run`
@@ -1820,7 +1733,7 @@ def run(
     def execute():
         return _execute_run(
             ctx, script, output, render, export, preview, auto_diff, open_view,
-            params, dry_run, runtime, no_daemon or idempotency_key is not None,
+            params, dry_run, no_daemon or idempotency_key is not None,
             validation_profile,
         )
 
@@ -1830,7 +1743,7 @@ def run(
             **ordinary_semantic(),
             "label": output, "render": render, "export": export,
             "preview": preview, "auto_diff": auto_diff, "open_view": open_view,
-            "params": params, "runtime": runtime,
+            "params": params,
             "validation_profile": validation_profile,
             "requirements": ctx.meta.get("change_requirements"),
             "defer_checks": ctx.meta.get("change_defer_checks", False),
@@ -1841,7 +1754,7 @@ def run(
 
 
 def _execute_run(ctx, script, output, render, export, preview, auto_diff, open_view,
-                 params, dry_run, runtime, no_daemon, validation_profile):
+                 params, dry_run, no_daemon, validation_profile):
     # Run the actual work inside a try/except so internal exceptions
     # (e.g. `Bnd_Box is void` from compute_metrics on a degenerate
     # shape) surface as JSON on stdout — preserving the docs' "All
@@ -1851,7 +1764,7 @@ def _execute_run(ctx, script, output, render, export, preview, auto_diff, open_v
     try:
         _run_impl(
             ctx, script, output, render, export,
-            preview, auto_diff, open_view, params, dry_run, runtime, no_daemon,
+            preview, auto_diff, open_view, params, dry_run, no_daemon,
             validation_profile=validation_profile,
         )
     except SystemExit:
@@ -1889,7 +1802,7 @@ def _execute_run(ctx, script, output, render, export, preview, auto_diff, open_v
 
 def _run_impl(
     ctx, script, output, render, export, preview, auto_diff, open_view,
-    params, dry_run, runtime, no_daemon, validation_profile="deliverable",
+    params, dry_run, no_daemon, validation_profile="deliverable",
 ):
     _t_total_start = time.perf_counter()
     _timings = {}
@@ -1942,8 +1855,6 @@ def _run_impl(
         argv.extend(["--params", params])
     if dry_run:
         argv.append("--dry-run")
-    if runtime:
-        argv.extend(["--runtime", runtime])
     if validation_profile != "deliverable":
         argv.extend(["--validation-profile", validation_profile])
     from agentcad.change_retention import forward_check_options
@@ -1952,27 +1863,9 @@ def _run_impl(
     # Check syntax/capture locally before contacting a daemon or importing CAD.
     _t = _start_phase("validation")
 
-    # An explicit --runtime naming an engine that is not installed is the
-    # real blocker regardless of project state; report it before the
-    # manifest check so a fresh folder does not hide it behind "run init".
-    if runtime:
-        from agentcad.runners import dispatch as _dispatch
-        ctx.meta["run_runtime"] = runtime
-        ctx.meta["run_runtime_source"] = "command"
-        try:
-            _dispatch.require_runtime_available(runtime)
-        except ValueError as e:
-            _emit_run({
-                "command": "run",
-                "status": "error",
-                "message": str(e),
-                "suggestion": _dispatch.PORT_TO_BUILD123D_HINT,
-            })
-            sys.exit(1)
-
     manifest = load_manifest(command="run")
 
-    # Python version check (before CadQuery imports)
+    # Python version check (before CAD imports)
     if sys.version_info >= (3, 13):
         _emit_run({
             "command": "run",
@@ -1980,16 +1873,12 @@ def _run_impl(
             "message": (
                 f"agentcad requires Python 3.10-3.12 "
                 f"(found {sys.version_info[0]}.{sys.version_info[1]}). "
-                f"CadQuery/OCP bindings are not available on newer Python versions."
+                "The OpenCascade bindings are not available on newer Python versions."
             ),
         })
         sys.exit(1)
 
     script_path = Path(script)
-    # Dispatch to the right runner. Precedence:
-    #   --runtime flag > project mode > legacy source detection > default
-    from agentcad.runners import dispatch
-
     try:
         source_bytes = ctx.meta.get("run_request_source_bytes")
         if source_bytes is None:
@@ -2004,46 +1893,26 @@ def _run_impl(
             "next_actions": [_run_retry_command(ctx)],
         })
         sys.exit(1)
-    project_default = dispatch.project_runtime()
+    from agentcad.runners.cadquery_check import cadquery_error
 
-    try:
-        runtime_name, runtime_source = dispatch.select_runtime(
-            raw_source, override=runtime, project_default=project_default
-        )
-        ctx.meta["run_runtime"] = runtime_name
-        ctx.meta["run_runtime_source"] = runtime_source
-        if runtime_source == "project":
-            dispatch.validate_project_source(raw_source, runtime_name)
-        runner = dispatch.get_runner(runtime_name)
-    except ValueError as e:
-        # Ambiguous/mismatched source, unknown --runtime, or a runtime whose
-        # optional extra is not installed — surface cleanly.
-        payload = {
-            "command": "run",
-            "status": "error",
-            "message": str(e),
-            "runtime_source": ctx.meta.get("run_runtime_source", "detection"),
-        }
-        if dispatch.MISSING_CADQUERY_MESSAGE in str(e):
-            payload["suggestion"] = dispatch.PORT_TO_BUILD123D_HINT
-        _emit_run(payload)
+    unsupported = cadquery_error(raw_source, manifest)
+    if unsupported:
+        _emit_run({"command": "run", "status": "error", **unsupported})
         sys.exit(1)
 
-    from agentcad.validate import validate_script, validate_script_allowing_regions
+    from agentcad.runners import build123d as runner
+    from agentcad.validate import validate_script_allowing_regions
 
-    if runtime_name == "build123d":
-        # show_regions() alone is a valid sketch-only script.
-        static_errors = validate_script_allowing_regions(
-            raw_source, ("show_object", "show_compound", "show_assembly"),
-            check_imports=False,
-        )
-    else:
-        static_errors = validate_script(raw_source, ("show_object",), check_imports=False)
+    # show_regions() alone is a valid sketch-only script.
+    static_errors = validate_script_allowing_regions(
+        raw_source, ("show_object", "show_compound", "show_assembly"),
+        check_imports=False,
+    )
     if static_errors:
         _emit_run({
             "command": "run",
             "status": "validation_error",
-            "runtime": runtime_name,
+            "runtime": RUNTIME,
             "checks": static_errors,
         })
         sys.exit(1)
@@ -2059,7 +1928,7 @@ def _run_impl(
         _emit_run({
             "command": "run",
             "status": "validation_error",
-            "runtime": runtime_name,
+            "runtime": RUNTIME,
             "checks": validation_errors,
         })
         sys.exit(1)
@@ -2099,8 +1968,8 @@ def _run_impl(
     # parallel-OCP request.
     maybe_spawn_daemon_for_next_run(no_daemon=no_daemon)
 
-    # Execute via the runner — returns a runtime-agnostic ExecutionResult.
-    _heartbeat(f"running script ({runtime_name})…")
+    # Execute via the runner — returns an ExecutionResult.
+    _heartbeat("running script…")
     _t = _start_phase("script_exec")
     # stdout carries exactly one JSON document. Capture everything the script
     # writes to stdout (print, raw fd 1, child processes, C extensions) and
@@ -2118,7 +1987,7 @@ def _run_impl(
         _emit_run({
             "command": "run",
             "status": "error",
-            "runtime": runtime_name,
+            "runtime": RUNTIME,
             "message": result.exception,
         })
         sys.exit(1)
@@ -2134,14 +2003,13 @@ def _run_impl(
         error_msg = _enrich_error(result.exception)
         guidance = _execution_error_guidance(
             error_msg,
-            runtime=runtime_name,
             source=raw_source,
         )
         if result.error_kind:
             guidance["error_kind"] = result.error_kind
         if dry_run:
             _emit_run({
-                "command": "run", "status": "error", "runtime": runtime_name,
+                "command": "run", "status": "error", "runtime": RUNTIME,
                 "message": error_msg, **guidance,
             })
             sys.exit(1)
@@ -2152,8 +2020,6 @@ def _run_impl(
             label,
             reservation,
             error_msg,
-            runtime=runtime_name,
-            runtime_source=runtime_source,
             guidance=guidance,
         )
 
@@ -2164,8 +2030,6 @@ def _run_impl(
             script=script,
             script_path=script_path,
             label=label,
-            runtime_name=runtime_name,
-            runtime_source=runtime_source,
             params=parsed_params,
             dry_run=dry_run,
             tracker=_phase_tracker,
@@ -2393,11 +2257,10 @@ def _run_impl(
 
     invalid_response = invalid_geometry_payload("run", metrics, validation)
     if invalid_response is not None:
-        invalid_response["runtime_source"] = runtime_source
         _discard_staged_step()
         if dry_run:
             invalid_response.update({
-                "runtime": runtime_name,
+                "runtime": RUNTIME,
                 "output_type": output_type,
             })
             if parts_output:
@@ -2428,7 +2291,6 @@ def _run_impl(
             script_path,
             label,
             reservation,
-            runtime_name,
             output_type,
             metrics,
             parts_output,
@@ -2468,7 +2330,7 @@ def _run_impl(
         output_json = {
             "command": "run",
             "status": "success",
-            "runtime": runtime_name,
+            "runtime": RUNTIME,
             "output_type": output_type,
             "metrics": metrics,
             "validation": validation,
@@ -2539,8 +2401,7 @@ def _run_impl(
         },
         "version": version_num,
         "label": label,
-        "runtime": runtime_name,
-        "runtime_source": runtime_source,
+        "runtime": RUNTIME,
         "output_type": output_type,
         "created": created,
         "script": f"{dir_name}/script.py",
@@ -2634,7 +2495,7 @@ def _run_impl(
             geometry_data = create_manifest(version_dir / "output.step", version_num, source={
                 "kind": "script", "filename": script_path.name,
                 "sha256": hashlib.sha256((version_dir / "script.py").read_bytes()).hexdigest(),
-                "runtime": runtime_name, "assembly_metadata": "derived_normalized_geometry",
+                "runtime": RUNTIME, "assembly_metadata": "derived_normalized_geometry",
             })
             lifecycle.meta["outputs"]["geometry_manifest"] = f"{dir_name}/geometry_manifest.json"
             lifecycle.meta["geometry_manifest"] = geometry_summary(
@@ -3169,7 +3030,7 @@ def _run_impl(
         "status": "success",
         "core": lifecycle.meta["core"],
         "artifacts": lifecycle.meta["artifacts"],
-        "runtime": runtime_name,
+        "runtime": RUNTIME,
         "output_type": output_type,
         "version": version_num,
         "label": label,

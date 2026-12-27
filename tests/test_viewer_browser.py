@@ -10,11 +10,11 @@ from agentcad.reviews import create_comment, submit_drafts
 
 
 GROUPED_PARTS_SCRIPT = """\
-import cadquery as cq
-base = cq.Workplane("XY").box(20, 10, 2)
-rib = cq.Workplane("XY").box(3, 14, 4).translate((0, 0, 3))
-pin = cq.Workplane("XY").circle(1).extrude(5).translate((8, 0, 0))
-cover = cq.Workplane("XY").box(12, 8, 1).translate((0, 0, 6))
+from build123d import Box, Cylinder, Pos, Axis, fillet
+base = Box(20, 10, 2)
+rib = Pos(0, 0, 3) * Box(3, 14, 4)
+pin = Pos(8, 0, 0) * Pos(0, 0, 2.5) * Cylinder(1, 5)
+cover = Pos(0, 0, 6) * Box(12, 8, 1)
 show_object(base, id="base_plate", name="Base Plate", options={
     "part_of": "frame", "group_color": "steelblue"
 })
@@ -70,7 +70,7 @@ def _canvas_pixel_summary(page):
 @pytest.mark.parametrize("deferred", [False, True])
 def test_retained_revision_viewer_shows_required_check_states(runner, isolated_dir, deferred):
     sync_playwright = _require_playwright()
-    initialized = runner.invoke(cli, ["init", "--name", "checks", "--runtime", "build123d"])
+    initialized = runner.invoke(cli, ["init", "--name", "checks"])
     assert initialized.exit_code == 0, initialized.output
     (isolated_dir / "bracket.py").write_text(
         "plate = Box(60, 30, 6) - Pos(-20, 0, 0) * Cylinder(3, 12) - Pos(20, 0, 0) * Cylinder(3, 12)\n"
@@ -123,7 +123,7 @@ def test_group_review_viewer_isolates_group_with_ghost_rest(runner, isolated_dir
 
     init_result = runner.invoke(
         cli,
-        ["init", "--name", "browser_smoke", "--runtime", "cadquery"],
+        ["init", "--name", "browser_smoke"],
     )
     assert init_result.exit_code == 0, init_result.output
     script = isolated_dir / "script.py"
@@ -270,7 +270,7 @@ def test_previous_current_modes_preserve_camera_orientation(runner, isolated_dir
     sync_playwright = _require_playwright()
     init_result = runner.invoke(
         cli,
-        ["init", "--name", "camera_smoke", "--runtime", "cadquery"],
+        ["init", "--name", "camera_smoke"],
     )
     assert init_result.exit_code == 0, init_result.output
     script = isolated_dir / "script.py"
@@ -321,7 +321,7 @@ def test_previous_current_modes_preserve_camera_orientation(runner, isolated_dir
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_viewer_pan_and_fit_controls(engine, runner, isolated_dir):
     sync_playwright = _require_playwright()
-    assert runner.invoke(cli, ["init", "--name", "pan_smoke", "--runtime", "cadquery"]).exit_code == 0
+    assert runner.invoke(cli, ["init", "--name", "pan_smoke"]).exit_code == 0
     (isolated_dir / "script.py").write_text(GROUPED_PARTS_SCRIPT)
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "pan", "--no-preview", "--no-view", "--no-daemon",
@@ -401,7 +401,7 @@ def test_viewer_pan_and_fit_controls(engine, runner, isolated_dir):
 
 def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_dir):
     sync_playwright = _require_playwright()
-    assert runner.invoke(cli, ["init", "--name", "comment_smoke", "--runtime", "cadquery"]).exit_code == 0
+    assert runner.invoke(cli, ["init", "--name", "comment_smoke"]).exit_code == 0
     script = isolated_dir / "script.py"
     script.write_text(GROUPED_PARTS_SCRIPT)
     run = runner.invoke(
@@ -744,7 +744,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_comment_pins_follow_part_visibility(engine, runner, isolated_dir):
     sync_playwright = _require_playwright()
-    assert runner.invoke(cli, ["init", "--name", "pin_visibility", "--runtime", "cadquery"]).exit_code == 0
+    assert runner.invoke(cli, ["init", "--name", "pin_visibility"]).exit_code == 0
     (isolated_dir / "script.py").write_text(GROUPED_PARTS_SCRIPT)
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "current", "--no-preview", "--no-view", "--no-daemon",
@@ -819,7 +819,7 @@ def test_comment_pins_follow_part_visibility(engine, runner, isolated_dir):
 
 def test_carried_surface_comment_maps_by_part_and_missing_part_is_unplaced(runner, isolated_dir):
     sync_playwright = _require_playwright()
-    assert runner.invoke(cli, ["init", "--name", "carry_smoke", "--runtime", "cadquery"]).exit_code == 0
+    assert runner.invoke(cli, ["init", "--name", "carry_smoke"]).exit_code == 0
     script = isolated_dir / "script.py"
     script.write_text(GROUPED_PARTS_SCRIPT)
     run = runner.invoke(

@@ -1,7 +1,7 @@
 import math
 
-import cadquery as cq
 import pytest
+from build123d import Box, Pos, Shape, Vector
 from OCP.BRep import BRep_Tool
 from OCP.BRepGProp import BRepGProp
 from OCP.BRepBndLib import BRepBndLib
@@ -13,9 +13,9 @@ from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS, TopoDS_Shape
 from OCP.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Vec
 
+from agentcad.api import assemble
 from agentcad.helpers import (
     annular_boss,
-    assemble,
     bbox_point,
     copy_shape,
     ellipse_wire,
@@ -245,9 +245,7 @@ class TestNacaWire:
 class TestMirrorFuse:
     def _make_half_box(self):
         """A box spanning x=[0,10], y=[0,10], z=[0,10]."""
-        import cadquery as cq
-        box = cq.Workplane("XY").box(10, 10, 10, centered=False)
-        return box.val().wrapped
+        return (Pos(5, 5, 5) * Box(10, 10, 10)).wrapped
 
     def test_mirror_fuse_xz_plane(self):
         shape = self._make_half_box()
@@ -287,7 +285,7 @@ class TestMirrorFuse:
 
 class TestCopyShape:
     def test_copy_has_independent_topology_and_same_geometry(self):
-        source = cq.Workplane("XY").box(10, 20, 30).val().wrapped
+        source = Box(10, 20, 30).wrapped
         copied = copy_shape(source)
 
         assert not source.IsPartner(copied)
@@ -298,12 +296,11 @@ class TestCopyShape:
         copied_face = TopExp_Explorer(copied, TopAbs_FACE).Current()
         assert not source_face.IsPartner(copied_face)
 
-    def test_copy_accepts_wrapped_cadquery_shape(self):
-        source = cq.Workplane("XY").box(10, 10, 10).val()
+    def test_copy_keeps_the_build123d_wrapper(self):
+        source = Box(10, 10, 10)
         copied = copy_shape(source)
 
-        # Issue #194: a CadQuery shape in gives a CadQuery shape out.
-        assert isinstance(copied, cq.Shape)
+        assert isinstance(copied, Shape)
         assert not source.wrapped.IsPartner(copied.wrapped)
         assert _volume(copied.wrapped) == pytest.approx(1000.0)
 
@@ -329,23 +326,23 @@ class TestCopyShape:
 
 
 class TestTranslate:
-    @pytest.mark.parametrize("offset", [(50, -40, 30), cq.Vector(50, -40, 30)])
-    def test_translate_accepts_cadquery_shape_and_vector(self, offset):
-        box = cq.Workplane("XY").box(10, 10, 10).val()
+    @pytest.mark.parametrize("offset", [(50, -40, 30), Vector(50, -40, 30)])
+    def test_translate_accepts_build123d_shape_and_vector(self, offset):
+        box = Box(10, 10, 10)
         moved = translate(box, offset)
-        assert isinstance(moved, cq.Shape)  # issue #194: kind preserved
+        assert isinstance(moved, Shape)  # issue #194: kind preserved
         assert bbox_point(moved) == pytest.approx((50, -40, 30))
         assert bbox_point(box.wrapped) == pytest.approx((0, 0, 0))
         assert not box.wrapped.IsPartner(moved.wrapped)
 
     def test_translate_moves_bounding_box(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         moved = translate(box, 50, 0, 0)
         bb = _bounding_box(moved)
         assert bb[0] > 40  # xmin moved from -5 to 45
 
     def test_translate_preserves_volume(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         moved = translate(box, 50, 100, 200)
         from OCP.GProp import GProp_GProps
         from OCP.BRepGProp import BRepGProp
@@ -355,7 +352,7 @@ class TestTranslate:
         assert abs(props_orig.Mass() - props_moved.Mass()) < 0.01
 
     def test_translate_zero_is_identity(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         moved = translate(box, 0, 0, 0)
         assert not box.IsPartner(moved)
         bb_orig = _bounding_box(box)
@@ -369,7 +366,7 @@ class TestTranslate:
 
 class TestRotate:
     def test_rotate_z_90_swaps_dims(self):
-        box = cq.Workplane("XY").box(10, 20, 5).val().wrapped
+        box = Box(10, 20, 5).wrapped
         rotated = rotate(box, "Z", 90)
         bb = _bounding_box(rotated)
         x_extent = bb[3] - bb[0]
@@ -378,7 +375,7 @@ class TestRotate:
         assert abs(y_extent - 10) < 0.1  # was X=10, now Y≈10
 
     def test_rotate_preserves_volume(self):
-        box = cq.Workplane("XY").box(10, 20, 5).val().wrapped
+        box = Box(10, 20, 5).wrapped
         rotated = rotate(box, "X", 45)
         assert not box.IsPartner(rotated)
         from OCP.GProp import GProp_GProps
@@ -389,7 +386,7 @@ class TestRotate:
         assert abs(props_orig.Mass() - props_rotated.Mass()) < 0.01
 
     def test_rotate_invalid_axis_raises(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         with pytest.raises(ValueError, match="must be"):
             rotate(box, "W", 90)
 
@@ -400,28 +397,28 @@ class TestRotate:
 class TestBboxPoint:
     def test_min_center_max_on_centered_box(self):
         """A 10x20x30 box centered at origin: min=-5,-10,-15 max=5,10,15."""
-        box = cq.Workplane("XY").box(10, 20, 30).val().wrapped
+        box = Box(10, 20, 30).wrapped
         pt_min = bbox_point(box, "min", "min", "min")
         assert abs(pt_min[0] - (-5)) < 0.01
         assert abs(pt_min[1] - (-10)) < 0.01
         assert abs(pt_min[2] - (-15)) < 0.01
 
     def test_max_corner(self):
-        box = cq.Workplane("XY").box(10, 20, 30).val().wrapped
+        box = Box(10, 20, 30).wrapped
         pt_max = bbox_point(box, "max", "max", "max")
         assert abs(pt_max[0] - 5) < 0.01
         assert abs(pt_max[1] - 10) < 0.01
         assert abs(pt_max[2] - 15) < 0.01
 
     def test_center_is_midpoint(self):
-        box = cq.Workplane("XY").box(10, 20, 30).val().wrapped
+        box = Box(10, 20, 30).wrapped
         pt = bbox_point(box, "center", "center", "center")
         assert abs(pt[0]) < 0.01
         assert abs(pt[1]) < 0.01
         assert abs(pt[2]) < 0.01
 
     def test_mixed_axes(self):
-        box = cq.Workplane("XY").box(10, 20, 30).val().wrapped
+        box = Box(10, 20, 30).wrapped
         pt = bbox_point(box, "min", "max", "center")
         assert abs(pt[0] - (-5)) < 0.01
         assert abs(pt[1] - 10) < 0.01
@@ -429,7 +426,7 @@ class TestBboxPoint:
 
     def test_non_origin_shape(self):
         """A box translated away from origin."""
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         moved = translate(box, 100, 200, 300)
         pt = bbox_point(moved, "min", "min", "min")
         assert abs(pt[0] - 95) < 0.01
@@ -437,12 +434,12 @@ class TestBboxPoint:
         assert abs(pt[2] - 295) < 0.01
 
     def test_invalid_axis_value_raises(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         with pytest.raises(ValueError, match="bad"):
             bbox_point(box, "bad", "center", "center")
 
     def test_returns_tuple_of_three(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         pt = bbox_point(box, "center", "center", "center")
         assert isinstance(pt, tuple)
         assert len(pt) == 3
@@ -480,7 +477,7 @@ class TestBboxPoint:
 
 class TestPlaceAt:
     def test_moves_shape_correctly(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         # Move bottom-center to (50, 50, 0)
         placed = place_at(
             box,
@@ -495,7 +492,7 @@ class TestPlaceAt:
     def test_preserves_volume(self):
         from OCP.BRepGProp import BRepGProp
         from OCP.GProp import GProp_GProps
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         placed = place_at(box, from_pt=(0, 0, 0), to_pt=(100, 200, 300))
         props_orig, props_placed = GProp_GProps(), GProp_GProps()
         BRepGProp.VolumeProperties_s(box, props_orig)
@@ -504,8 +501,8 @@ class TestPlaceAt:
 
     def test_combines_with_bbox_point(self):
         """The canonical use case: snap leg bottom to base top-corner."""
-        base = cq.Workplane("XY").box(100, 100, 10).val().wrapped
-        leg = cq.Workplane("XY").box(5, 5, 80).val().wrapped
+        base = Box(100, 100, 10).wrapped
+        leg = Box(5, 5, 80).wrapped
         placed_leg = place_at(
             leg,
             from_pt=bbox_point(leg, "center", "center", "min"),
@@ -526,22 +523,21 @@ class TestPlaceAt:
 
 class TestAssemble:
     def test_single_shape(self):
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+        box = Box(10, 10, 10).wrapped
         result = assemble(box)
-        # Should be a CQ Workplane usable with show_object
-        assert hasattr(result, "val")
+        assert len(result.solids()) == 1
 
     def test_multiple_shapes(self):
-        box1 = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-        box2 = translate(cq.Workplane("XY").box(5, 5, 20).val().wrapped, 20, 0, 0)
+        box1 = Box(10, 10, 10).wrapped
+        box2 = translate(Box(5, 5, 20).wrapped, 20, 0, 0)
         result = assemble(box1, box2)
-        assert hasattr(result, "val")
+        assert len(result.solids()) == 2
 
     def test_returns_valid_compound(self):
-        box1 = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-        box2 = translate(cq.Workplane("XY").box(5, 5, 5).val().wrapped, 30, 0, 0)
+        box1 = Box(10, 10, 10).wrapped
+        box2 = translate(Box(5, 5, 5).wrapped, 30, 0, 0)
         result = assemble(box1, box2)
-        compound = result.val()
+        compound = result
         # Should be a compound containing 2 solids
         from OCP.TopAbs import TopAbs_SOLID
         from OCP.TopExp import TopExp_Explorer
@@ -551,14 +547,6 @@ class TestAssemble:
             count += 1
             explorer.Next()
         assert count == 2
-
-    def test_show_object_compatible(self):
-        """assemble() output can be passed to show_object via CQGI."""
-        box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-        result = assemble(box)
-        # show_object expects a CQ object — val() should not raise
-        val = result.val()
-        assert val is not None
 
 
 # ── annular boss tests ────────────────────────────────────────
@@ -585,7 +573,7 @@ class TestAnnularBoss:
         assert abs(_volume(result) - expected) / expected < 0.001
 
     def test_raise_annulus_returns_compound_with_source_by_default(self):
-        base = cq.Workplane("XY").box(20, 20, 4).val().wrapped
+        base = Box(20, 20, 4).wrapped
         result = raise_annulus(
             base,
             center=(0, 0),

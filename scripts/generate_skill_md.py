@@ -3,7 +3,7 @@
 
 Source of truth:
 - Body: GUIDE_BODY in src/agentcad/guide.py
-- Base frontmatter: _BUILD123D_FRONTMATTER in src/agentcad/commands/skill.py
+- Base frontmatter: _FRONTMATTER in src/agentcad/commands/skill.py
 - Version: project.version in pyproject.toml
 
 Adds marketplace-only fields (version, metadata.openclaw) so the result
@@ -53,7 +53,7 @@ def main() -> int:
     try:
         frontmatter_source = _read_string_constant(
             ROOT / "src" / "agentcad" / "commands" / "skill.py",
-            "_BUILD123D_FRONTMATTER",
+            "_FRONTMATTER",
         )
         body = _read_string_constant(
             ROOT / "src" / "agentcad" / "guide.py",
@@ -65,7 +65,7 @@ def main() -> int:
 
     fm_match = re.match(r"^---\n(.*?)\n---\n", frontmatter_source, re.DOTALL)
     if not fm_match:
-        print("error: _BUILD123D_FRONTMATTER has no YAML frontmatter", file=sys.stderr)
+        print("error: _FRONTMATTER has no YAML frontmatter", file=sys.stderr)
         return 1
 
     frontmatter = yaml.safe_load(fm_match.group(1)) or {}

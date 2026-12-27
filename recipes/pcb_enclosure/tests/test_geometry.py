@@ -270,7 +270,7 @@ def test_copied_recipe_builds_and_checks_its_export(tmp_path, monkeypatch):
     monkeypatch.chdir(copied)
     monkeypatch.setenv("AGENTCAD_DAEMON", "1")
     runner = CliRunner()
-    initialized = runner.invoke(cli, ["init", "--runtime", "build123d", "--no-agent-setup"])
+    initialized = runner.invoke(cli, ["init", "--no-agent-setup"])
     assert initialized.exit_code == 0, initialized.output
     result = runner.invoke(cli, [
         "run", "example.py", "--label", "recipe", "--no-preview", "--no-diff",

@@ -1,5 +1,4 @@
 """Real process startup elections, always on private isolated endpoints."""
-# collect-on-default-profile
 import json
 import os
 from pathlib import Path

@@ -1,9 +1,7 @@
 """Find retained failures and compare exact saved evidence without mutation."""
 
-# collect-on-default-profile
 
 import asyncio
-import importlib.util
 import json
 from pathlib import Path
 
@@ -147,28 +145,17 @@ def test_labels_paths_and_unknown_revisions_never_select_or_create(
     assert snapshot(isolated_dir) == before
 
 
-@pytest.mark.parametrize(
-    "runtime,source",
-    [
-        (
-            "build123d",
-            "length=60\nplate=Box(length,30,6)-Pos(-20,0,0)*Cylinder(3,12)-Pos(20,0,0)*Cylinder(3,12)\nshow_object(fillet(plate.edges().filter_by(Axis.Z),1), options={'id':'bracket'})\nshow_object(Pos(0,50,0)*Cylinder(2,12), options={'id':'pin'})\n",
-        ),
-        pytest.param(
-            "cadquery",
-            "import cadquery as cq\nlength=60\nplate=cq.Workplane('XY').box(length,30,6).faces('>Z').workplane().pushPoints([(-20,0),(20,0)]).hole(6)\nshow_object(plate.edges('|Z').fillet(1), options={'id':'bracket'})\nshow_object(cq.Workplane('XY').center(0,50).circle(2).extrude(12), options={'id':'pin'})\n",
-            marks=pytest.mark.skipif(
-                importlib.util.find_spec("cadquery") is None,
-                reason="optional CadQuery extra",
-            ),
-        ),
-    ],
-)
 def test_compare_saved_measurements_checks_and_policy_without_claiming_geometry_equality(
-    runner, isolated_dir, runtime, source
+    runner, isolated_dir
 ):
-    invoke(runner, ["init", "--name", "bracket", "--runtime", runtime])
+    invoke(runner, ["init", "--name", "bracket"])
     script = isolated_dir / "assembly.py"
+    source = (
+        "length=60\n"
+        "plate=Box(length,30,6)-Pos(-20,0,0)*Cylinder(3,12)-Pos(20,0,0)*Cylinder(3,12)\n"
+        "show_object(fillet(plate.edges().filter_by(Axis.Z),1), options={'id':'bracket'})\n"
+        "show_object(Pos(0,50,0)*Cylinder(2,12), options={'id':'pin'})\n"
+    )
     script.write_text(source)
     baseline = invoke(runner, ["run", "--experimental-changes", "assembly.py", "--label", "accepted", *QUIET])
     base_id = baseline["change"]["revision_id"]
@@ -190,7 +177,6 @@ def test_compare_saved_measurements_checks_and_policy_without_claiming_geometry_
     moved = (
         source.replace("length=60", "length=80")
         .replace("Pos(20,0,0)", "Pos(23,0,0)")
-        .replace("(20,0)]", "(23,0)]")
     )
     script.write_text(moved)
     candidate = invoke(

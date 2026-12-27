@@ -327,7 +327,7 @@ def test_partial_image_failure_resumes_only_missing_image(isolated_dir, monkeypa
 
 def test_script_generated_baseline_uses_same_jobs(runner, isolated_dir):
     (isolated_dir / "part.py").write_text("from build123d import Box\nshow_object(Box(10, 20, 30))\n", encoding="utf-8")
-    initialized = runner.invoke(cli, experimental_args(full_response_args(["init", "--runtime", "build123d"])))
+    initialized = runner.invoke(cli, experimental_args(full_response_args(["init"])))
     assert initialized.exit_code == 0
     built, output = _invoke(runner, ["run", "part.py", "--label", "box", "--no-preview", "--no-view", "--no-diff"])
     assert built.exit_code == 0, output

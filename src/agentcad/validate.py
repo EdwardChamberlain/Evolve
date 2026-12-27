@@ -1,4 +1,4 @@
-"""Pre-execution validation for CadQuery scripts."""
+"""Pre-execution validation for build123d scripts."""
 
 import ast
 import importlib

@@ -7,7 +7,7 @@ must not be carried across normalization or edits without verification.
 
 OCCT's document reader supplies both the geometry and the source hierarchy
 in one transfer. Definitions retain local geometry; occurrences retain their
-path and composed assembly placement. No CadQuery dependency is required.
+path and composed assembly placement.
 """
 
 from dataclasses import dataclass, field

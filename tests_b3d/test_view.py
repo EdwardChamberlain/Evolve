@@ -17,7 +17,7 @@ B3D_BOX = "from build123d import Box\nshow_object(Box(10, 10, 10))\n"
 
 
 def _setup(runner, isolated_dir):
-    runner.invoke(cli, ["init", "--name", "p", "--runtime", "build123d"])
+    runner.invoke(cli, ["init", "--name", "p"])
     (isolated_dir / "s.py").write_text(B3D_BOX)
     runner.invoke(cli, ["run", "s.py", "--output", "v", "--export", "glb",
                         "--no-preview"])

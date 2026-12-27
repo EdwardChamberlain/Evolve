@@ -32,7 +32,7 @@ show_regions(regions, name="tiny")
 
 @pytest.fixture
 def project(runner, isolated_dir):
-    result = runner.invoke(cli, ["init", "--name", "t", "--runtime", "build123d"])
+    result = runner.invoke(cli, ["init", "--name", "t"])
     assert result.exit_code == 0, result.output
     return isolated_dir
 
@@ -404,15 +404,9 @@ def test_map_recovery_preserves_parameterized_invocation(runner, project, mode):
 
     history = project / 'alternate history'
     initialized = runner.invoke(cli, [
-        'init', '--build-dir', str(history), '--runtime', 'build123d', '--no-agent-setup',
+        'init', '--build-dir', str(history), '--no-agent-setup',
     ])
     assert initialized.exit_code == 0, initialized.output
-    # Model an existing compatibility project without requiring its optional
-    # engine: every operation here explicitly selects build123d instead.
-    manifest_path = history / 'agentcad.json'
-    manifest = json.loads(manifest_path.read_text())
-    manifest['runtime'] = 'cadquery'
-    manifest_path.write_text(json.dumps(manifest))
     (project / 'layout with spaces.py').write_text(
         'WIDTH = 20\n'
         'regions = sketch_regions(rect=Rectangle(WIDTH, 10))\n'
@@ -423,8 +417,7 @@ def test_map_recovery_preserves_parameterized_invocation(runner, project, mode):
         {'check_id': 'width', 'kind': 'dimension', 'axis': 'x', 'expected_mm': 40},
     ]}))
     args = [
-        'run', 'layout with spaces.py', '--label', 'saved map',
-        '--runtime', 'build123d', '--build-dir', str(history),
+        'run', 'layout with spaces.py', '--label', 'saved map', '--build-dir', str(history),
         '--params', 'WIDTH=40', '--no-view', '--no-preview', '--no-diff', '--no-daemon',
     ]
     if mode == 'dry-run':
@@ -451,7 +444,6 @@ def test_map_recovery_preserves_parameterized_invocation(runner, project, mode):
     for flag in ('--no-view', '--no-preview', '--no-diff', '--no-daemon'):
         assert flag in followup
     assert followup[followup.index('--params') + 1] == 'WIDTH=40'
-    assert followup[followup.index('--runtime') + 1] == 'build123d'
     assert Path(followup[followup.index('--build-dir') + 1]).resolve() == history
     for flag in ('--dry-run', '--stage', '--checks', '--defer-checks', '--idempotency-key'):
         assert flag not in followup
@@ -460,7 +452,7 @@ def test_map_recovery_preserves_parameterized_invocation(runner, project, mode):
     recovered = runner.invoke(cli, followup[1:])
     assert recovered.exit_code == 0, recovered.output
     saved = json.loads(recovered.stdout)
-    assert saved['runtime'] == 'build123d' and saved['runtime_source'] == 'command'
+    assert saved['runtime'] == 'build123d'
     assert saved['sketch_only'] and saved['outputs']['step'] is None
     assert saved['current_advanced'] is False
     listing_path = (project / saved['regions']['sized']['json']).resolve()

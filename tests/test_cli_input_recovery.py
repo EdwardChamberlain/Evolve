@@ -1,6 +1,5 @@
 """Cheap input mistakes return recovery before daemon or CAD startup.
 
-# collect-on-default-profile
 """
 
 import json
@@ -33,14 +32,13 @@ def forbid_startup(monkeypatch):
             f"agentcad.commands.{command}.maybe_route_through_daemon", unexpected
         )
     monkeypatch.setattr("agentcad.daemon.spawn_daemon_via_fork", unexpected)
-    monkeypatch.setattr("agentcad.runners.dispatch.resolve", unexpected)
+    monkeypatch.setattr("agentcad.runners.build123d.execute", unexpected)
 
 
 @pytest.mark.parametrize(
     "args, expected",
     [
         (["model.py"], "--label names this version"),
-        (["model.py", "--label", "v1", "--runtime", "python"], "This project uses build123d"),
         (["model.py", "--label", "v1", "--export", "step"], "outputs.step"),
         (["model.py", "--label", "v1", "--export", "fbx"], "Supported: stl, glb, obj"),
         (["model.py", "--label", "v1", "--export", ","], "No export formats"),
@@ -80,29 +78,6 @@ def test_run_input_errors_are_local(runner, project, forbid_startup, args, expec
         assert "output/model.step" not in recovery
     assert json.loads((project / "agentcad.json").read_text())["versions"] == []
     assert not list(project.glob("v[0-9]*"))
-
-
-@pytest.mark.parametrize("runtime", ["build123d", "cadquery"])
-@pytest.mark.parametrize("option_style", ["separate", "equals"])
-def test_runtime_hint_uses_selected_build_root(
-    runner, project, forbid_startup, runtime, option_style
-):
-    build = project / "other history"
-    build.mkdir()
-    (build / "agentcad.json").write_text(json.dumps({"runtime": runtime, "versions": []}))
-    option = ["--build-dir", str(build)] if option_style == "separate" else [f"--build-dir={build}"]
-    result = runner.invoke(cli, ["run", "model.py", "--label", "v1", "--runtime", "python", *option])
-    payload = json.loads(result.stdout)
-    assert f"This project uses {runtime} (--runtime {runtime})" in payload["message"]
-    recovery = shlex.split(payload["next_actions"][0])
-    assert "--runtime" not in recovery
-    assert recovery[recovery.index("--build-dir") + 1] == str(build)
-
-
-def test_runtime_hint_without_manifest_is_accurate(runner, isolated_dir, forbid_startup):
-    payload = json.loads(runner.invoke(cli, ["run", "model.py", "--label", "v1", "--runtime", "python"]).stdout)
-    assert "detect source syntax" in payload["message"]
-    assert "default to build123d" in payload["message"]
 
 
 @pytest.mark.parametrize("formats", ["step", "step,stl,fbx", ","])
@@ -194,7 +169,6 @@ from click.testing import CliRunner
 from agentcad.cli import cli
 for args in (
     ['run', 'model.py'],
-    ['run', 'model.py', '--label', 'first', '--runtime', 'python'],
     ['run', 'build.sh', '--label', 'first'],
     ['run', 'missing.py', '--label', 'first'],
     ['run', 'model.py', '--label', 'first', '--export', 'step'],
@@ -204,7 +178,7 @@ for args in (
     result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0, result.output
 loaded = {name.split('.')[0] for name in sys.modules}
-assert not loaded.intersection({'OCP', 'build123d', 'cadquery'}), loaded
+assert not loaded.intersection({'OCP', 'build123d'}), loaded
 """
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
     result = subprocess.run(

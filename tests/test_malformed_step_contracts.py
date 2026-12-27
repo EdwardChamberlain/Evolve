@@ -13,9 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Box, export_step
 import pytest
-from cadquery import exporters
 
 
 @pytest.fixture
@@ -26,8 +25,8 @@ def truncated_step(tmp_path):
     until 2c's silencer fix); the regression caught here is that the
     silencer alone leaves an unhandled ValueError on those three commands."""
     real = tmp_path / "_full.step"
-    box = cq.Workplane("XY").box(10, 10, 10)
-    exporters.export(box, str(real))
+    box = Box(10, 10, 10)
+    export_step(box, str(real))
     truncated = tmp_path / "truncated.step"
     truncated.write_text(real.read_text()[: len(real.read_text()) // 2])
     return truncated

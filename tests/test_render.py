@@ -3,7 +3,7 @@ import types
 from pathlib import Path
 
 import agentcad.render as render_module
-import cadquery as cq
+from build123d import Box, Pos
 from PIL import Image, ImageChops, ImageDraw
 
 import pytest
@@ -28,8 +28,8 @@ from agentcad.render import (
 
 def _make_box_shape():
     """Create a simple box TopoDS_Shape for testing."""
-    result = cq.Workplane("XY").box(10, 10, 10)
-    return result.val().wrapped
+    result = Box(10, 10, 10)
+    return result.wrapped
 
 
 def test_linux_render_window_uses_virtual_x11_drawable(monkeypatch):
@@ -152,8 +152,8 @@ def test_default_composite_balances_top_bottom_upper_and_lower_views():
 
 
 def test_render_diff_side_by_side_contains_four_views_per_shape(tmp_path):
-    shape_a = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-    shape_b = cq.Workplane("XY").box(20, 10, 5).val().wrapped
+    shape_a = Box(10, 10, 10).wrapped
+    shape_b = Box(20, 10, 5).wrapped
     output = tmp_path / "diff_side.png"
 
     render_diff_side_by_side(
@@ -166,8 +166,8 @@ def test_render_diff_side_by_side_contains_four_views_per_shape(tmp_path):
 
 
 def test_render_diff_overlay_contains_four_aligned_views(tmp_path):
-    shape_a = cq.Workplane("XY").box(10, 10, 10).translate((0, 0, 50)).val().wrapped
-    shape_b = cq.Workplane("XY").box(20, 10, 5).val().wrapped
+    shape_a = (Pos(0, 0, 50) * Box(10, 10, 10)).wrapped
+    shape_b = Box(20, 10, 5).wrapped
     output = tmp_path / "diff_overlay.png"
 
     comparison = render_diff_overlay(
@@ -192,8 +192,8 @@ def test_render_diff_overlay_contains_four_aligned_views(tmp_path):
 def test_side_by_side_and_overlay_reuse_each_source_view_render(
     tmp_path, monkeypatch
 ):
-    shape_a = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-    shape_b = cq.Workplane("XY").box(20, 10, 5).val().wrapped
+    shape_a = Box(10, 10, 10).wrapped
+    shape_b = Box(20, 10, 5).wrapped
     render_calls = []
     original = render_module.render_shape_batch
 
@@ -228,8 +228,8 @@ def test_side_by_side_and_overlay_reuse_each_source_view_render(
 
 
 def test_reused_source_views_preserve_overlay_pixels_and_measurements(tmp_path):
-    shape_a = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-    shape_b = cq.Workplane("XY").box(20, 10, 5).val().wrapped
+    shape_a = Box(10, 10, 10).wrapped
+    shape_b = Box(20, 10, 5).wrapped
     source_views = render_diff_side_by_side(
         shape_a,
         shape_b,
@@ -272,9 +272,9 @@ def test_reused_source_views_preserve_overlay_pixels_and_measurements(tmp_path):
 
 
 def test_render_diff_overlay_classifies_same_geometry_as_high_overlap(tmp_path):
-    shape_a = cq.Workplane("XY").box(10, 20, 5).val().wrapped
+    shape_a = Box(10, 20, 5).wrapped
     shape_b = (
-        cq.Workplane("XY").box(10, 20, 5).translate((100, -50, 25)).val().wrapped
+        (Pos(100, -50, 25) * Box(10, 20, 5)).wrapped
     )
 
     comparison = render_diff_overlay(
@@ -292,8 +292,8 @@ def test_render_diff_overlay_classifies_same_geometry_as_high_overlap(tmp_path):
 
 
 def test_projection_mask_ignores_different_display_materials(tmp_path):
-    shape_a = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-    shape_b = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+    shape_a = Box(10, 10, 10).wrapped
+    shape_b = Box(10, 10, 10).wrapped
 
     comparison = render_diff_overlay(
         shape_a,
@@ -336,8 +336,8 @@ def test_semantic_diff_panel_classifies_shared_removed_and_added_pixels():
 
 
 def test_diff_overlay_preserves_relative_scale():
-    shape_a = cq.Workplane("XY").box(10, 10, 10).val().wrapped
-    shape_b = cq.Workplane("XY").box(20, 20, 20).val().wrapped
+    shape_a = Box(10, 10, 10).wrapped
+    shape_b = Box(20, 20, 20).wrapped
 
     scale_a, scale_b = _comparison_frame_scales(shape_a, shape_b, "top")
 
@@ -363,7 +363,7 @@ def test_render_views_creates_files(tmp_path):
 
 
 def test_views_dict_has_expected_keys():
-    expected = {"front", "back", "left", "right", "top", "bottom", "iso"}
+    expected = {"front", "back", "left", "right", "top", "bottom", "iso", "lower_iso"}
     assert set(VIEWS.keys()) == expected
 
 

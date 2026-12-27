@@ -1,17 +1,8 @@
 """Tests for the agentcad --help how-to guide and command reference."""
-import importlib.util
 import json
 
-import pytest
 
 from agentcad.cli import cli
-
-# `agentcad init --runtime cadquery` refuses to pin an engine that is not
-# installed, so tests that start from a CadQuery project need the extra.
-requires_cadquery = pytest.mark.skipif(
-    importlib.util.find_spec("cadquery") is None,
-    reason="needs the optional cadquery extra",
-)
 
 
 def test_help_mentions_json_output(runner):
@@ -31,8 +22,7 @@ def test_help_includes_quickstart_workflow(runner):
 
 
 def test_help_points_at_docs_for_preamble(runner):
-    """--help used to inline the cadquery-specific preamble; it now delegates
-    to `agentcad docs preamble` so the content can be runtime-aware."""
+    """--help delegates the list of injected names to `agentcad docs preamble`."""
     result = runner.invoke(cli, ["--help"])
     output = result.output
     assert "agentcad docs preamble" in output
@@ -46,49 +36,17 @@ def test_default_help_teaches_one_build123d_authoring_api(runner, isolated_dir):
 
     assert "BUILD123D AUTHORING" in output
     assert "box = Box(10, 20, 5)" in output
-    assert "CadQuery compatibility" in output
-    assert "CHOOSING A RUNTIME" not in output
     assert "cq.Workplane" not in output
-    assert "build123d or CadQuery" not in output
-    assert "CadQuery or build123d" not in output
-    assert "cadquery|build123d" not in output
-    assert "cadquery or build123d" not in output
+    assert "agentcad docs porting" in output
     assert "\x08" not in output
     assert "    $ agentcad docs preamble" in output
     assert "    $ agentcad docs quickstart" in output
 
 
-@requires_cadquery
-def test_cadquery_project_help_teaches_only_compatibility_api(
-    runner, isolated_dir
-):
-    init_result = runner.invoke(
-        cli,
-        ["init", "--name", "legacy", "--runtime", "cadquery"],
-    )
-    assert init_result.exit_code == 0
-
-    result = runner.invoke(cli, ["--help"])
-    assert result.exit_code == 0
-    output = result.output
-
-    assert "CADQUERY COMPATIBILITY AUTHORING" in output
-    assert "box = cq.Workplane" in output
-    assert "box = Box(10, 20, 5)" not in output
-    run_help = next(
-        line.strip() for line in output.splitlines()
-        if line.strip().startswith("run ")
-    )
-    assert "Execute a build123d script" not in run_help
-    assert "Execute the project's CAD script" in run_help
-    assert "CHOOSING A RUNTIME" not in output
-    assert "\x08" not in output
-
-
-def test_cadquery_preamble_docs_list_helpers(runner, isolated_dir):
-    """The CadQuery preamble docs must list the helpers
+def test_preamble_docs_list_helpers(runner, isolated_dir):
+    """The preamble docs must list the helpers
     that --help used to enumerate directly."""
-    result = runner.invoke(cli, ["docs", "preamble", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "preamble"])
     content = json.loads(result.stdout)["content"]
     for helper in ["loft_sections", "tapered_sweep", "naca_wire",
                    "mirror_fuse", "copy_shape", "safe_cut",
@@ -226,7 +184,7 @@ def test_help_mentions_render_view_specs(runner):
 
 
 def test_help_mentions_patterns(runner):
-    """Agent should know key CadQuery patterns."""
+    """Agent should know key build123d patterns."""
     result = runner.invoke(cli, ["--help"])
     output = result.output
     assert "show_object" in output
@@ -267,17 +225,6 @@ def test_help_documents_version_directory_layout(runner):
     assert "meta.json" in output
     assert "script.py" in output
     assert "preview.png" in output
-
-
-def test_cadquery_docs_explain_val_wrapped(runner, isolated_dir):
-    """.val().wrapped bridges CadQuery -> TopoDS_Shape. Used to live in --help
-    directly; now lives in the cadquery docs sections so the build123d
-    preamble doesn't get polluted with CadQuery-only idioms."""
-    # The bridge idiom is documented in either preamble or helpers section.
-    full = runner.invoke(cli, ["docs", "--runtime", "cadquery"])
-    content = json.loads(full.stdout)["content"]
-    assert ".val().wrapped" in content or "val().wrapped" in content
-    assert "TopoDS_Shape" in content
 
 
 def test_help_documents_dry_run(runner):
@@ -378,42 +325,16 @@ def test_help_presents_automatic_previous_current_review(runner):
     assert "previous/current A/B comparison" in run_help
 
 
-def test_help_example_runtime_defaults_to_dispatch_default(runner, isolated_dir):
-    """Outside any project, EXAMPLE SESSION shows whatever the global
-    DEFAULT_RUNTIME currently is. Tracks the constant rather than
-    hardcoding so Phase-6-style flips carry the test along
-    automatically. Closes #96 (runtime-aware EXAMPLE SESSION)."""
-    from agentcad.runners import dispatch
-
-    result = runner.invoke(cli, ["--help"])
-    assert result.exit_code == 0
-    expected_default = dispatch.DEFAULT_RUNTIME
-    expected_other = "build123d" if expected_default == "cadquery" else "cadquery"
-    assert f'"runtime": "{expected_default}"' in result.output
-    assert f'"runtime": "{expected_other}"' not in result.output
-
-
 def test_help_example_runtime_follows_build123d_project(runner, isolated_dir):
-    runner.invoke(cli, ["init", "--name", "b3d_test", "--runtime", "build123d"])
+    runner.invoke(cli, ["init", "--name", "b3d_test"])
     result = runner.invoke(cli, ["--help"])
     assert result.exit_code == 0
     assert '"runtime": "build123d"' in result.output
-    assert '"runtime": "cadquery"' not in result.output
-
-
-@requires_cadquery
-def test_help_example_runtime_follows_cadquery_project(runner, isolated_dir):
-    runner.invoke(cli, ["init", "--name", "cq_test", "--runtime", "cadquery"])
-    result = runner.invoke(cli, ["--help"])
-    assert result.exit_code == 0
-    assert '"runtime": "cadquery"' in result.output
-    assert '"runtime": "build123d"' not in result.output
-    assert "--runtime cadquery" in result.output
 
 
 def test_help_example_uses_default_build123d_init(runner, isolated_dir):
     """The default example should demonstrate that build123d needs no flag."""
-    runner.invoke(cli, ["init", "--name", "b3d_consistency", "--runtime", "build123d"])
+    runner.invoke(cli, ["init", "--name", "b3d_consistency"])
     result = runner.invoke(cli, ["--help"])
     assert result.exit_code == 0
     output = result.output

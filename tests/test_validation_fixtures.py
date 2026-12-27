@@ -156,10 +156,19 @@ def test_checked_in_fixtures_stay_small_enough_for_the_public_repo():
         assert path.stat().st_size < 200_000, path.name
 
 
-def test_checked_in_steps_match_the_deterministic_generator(tmp_path):
-    # The generator script builds its geometry with CadQuery; skip on the
-    # default (build123d-only) profile where that extra is absent.
-    pytest.importorskip("cadquery")
+def _measurements(path):
+    metrics = compute_metrics(load_cad_shape(path))
+    return {
+        **metrics["dimensions"],
+        "volume": metrics["volume"],
+        "area": metrics["surface_area"],
+        "faces": metrics["face_count"],
+        "edges": metrics["edge_count"],
+        "valid": metrics["is_valid"],
+    }
+
+
+def test_checked_in_steps_match_the_generator(tmp_path):
     script = Path(__file__).parents[1] / "scripts" / "generate_validation_fixtures.py"
     completed = subprocess.run(
         [sys.executable, str(script), "--output-dir", str(tmp_path)],
@@ -173,7 +182,8 @@ def test_checked_in_steps_match_the_deterministic_generator(tmp_path):
     checked_in = _fixture_files(FIXTURE_DIR)
     generated = _fixture_files(tmp_path)
     assert generated == checked_in
+    # Compare geometry, not bytes: STEP text depends on the kernel build.
     for filename in checked_in:
-        assert (tmp_path / filename).read_bytes() == (
-            FIXTURE_DIR / filename
-        ).read_bytes(), filename
+        assert _measurements(tmp_path / filename) == pytest.approx(
+            _measurements(FIXTURE_DIR / filename), abs=1e-3
+        ), filename

@@ -1,15 +1,15 @@
-# collect-on-default-profile
 import json
+import textwrap
 
-import pytest
 import shlex
 
+from build123d import Compound
 from click.testing import CliRunner
 from agentcad.cli import cli
 
 
-# Issue #116: the default (build123d) docs surface must not teach CadQuery
-# API tokens. Prose pointers to compatibility mode are fine; code is not.
+# Only the porting guide may show CadQuery code; anywhere else an agent could
+# copy an API that no longer runs.
 CADQUERY_CODE_TOKENS = [
     "cq.Workplane",
     ".val().wrapped",
@@ -20,20 +20,11 @@ CADQUERY_CODE_TOKENS = [
 ]
 
 
-def test_default_docs_contain_no_cadquery_code(runner, isolated_dir):
-    result = runner.invoke(cli, ["docs"])
-    data = json.loads(result.stdout)
-    assert data["runtime"] == "build123d"
-    for token in CADQUERY_CODE_TOKENS:
-        assert token not in data["content"], f"default docs teach {token!r}"
-
-
 def test_default_docs_sections_contain_no_cadquery_code(runner, isolated_dir):
-    """Every individually fetchable default section stays clean. Only the
-    `runtimes` comparison shows both APIs, and only on explicit request."""
+    """Only `porting` compares the two APIs."""
     sections = json.loads(runner.invoke(cli, ["docs"]).stdout)["sections"]
     for section in sections:
-        if section == "runtimes":
+        if section == "porting":
             continue
         data = json.loads(runner.invoke(cli, ["docs", section]).stdout)
         for token in CADQUERY_CODE_TOKENS:
@@ -45,51 +36,6 @@ def test_default_help_contains_no_cadquery_code(runner, isolated_dir):
     assert result.exit_code == 0
     for token in CADQUERY_CODE_TOKENS:
         assert token not in result.output, f"--help teaches {token!r}"
-
-
-def test_docs_cadquery_pointer_section(runner, isolated_dir):
-    """`docs cadquery` is discoverable, points at compatibility mode, and
-    contains no CadQuery code itself."""
-    result = runner.invoke(cli, ["docs", "cadquery"])
-    data = json.loads(result.stdout)
-    assert data["status"] == "success"
-    assert "--runtime cadquery" in data["content"]
-    for token in CADQUERY_CODE_TOKENS:
-        assert token not in data["content"], token
-
-
-def test_docs_full_rollup_excludes_cadquery_pointer(runner, isolated_dir):
-    data = json.loads(runner.invoke(cli, ["docs"]).stdout)
-    assert "cadquery" in data["sections"]
-    assert "CadQuery compatibility — overview pointer" not in data["content"]
-
-
-# Issue #118: the mirror-image guard — CadQuery compatibility docs must not
-# present build123d code as usable. Naming build123d-only helpers in a
-# "these are build123d-only" warning is fine; code snippets are not.
-def test_cadquery_editing_docs_lead_with_native_path(runner, isolated_dir):
-    result = runner.invoke(cli, ["docs", "editing", "--runtime", "cadquery"])
-    data = json.loads(result.stdout)
-    content = data["content"]
-    assert "importers.importStep" in content
-    assert "from build123d import" not in content
-    assert "Plane.XY" not in content
-    assert "Sketch()" not in content
-    # the native selector path comes before the build123d-only pointer
-    assert content.index("importers.importStep") < content.index("build123d-only")
-    # One-command flow (#129). `import --init --runtime cadquery` now pins cq,
-    # so the docs no longer prescribe the two-step init-first dance nor warn
-    # against the --init shortcut. This previously required the
-    # `agentcad init --name legacy --runtime cadquery` line and forbade
-    # `import vendor.step --init`; both were workarounds for the missing flag.
-    assert "agentcad import vendor.step --init --runtime cadquery" in content
-    assert "Do not use the `import --init` shortcut" not in content
-
-
-def test_cadquery_full_docs_contain_no_build123d_imports(runner, isolated_dir):
-    result = runner.invoke(cli, ["docs", "--runtime", "cadquery"])
-    content = json.loads(result.stdout)["content"]
-    assert "from build123d import" not in content
 
 
 def test_docs_returns_full_documentation(runner):
@@ -133,9 +79,8 @@ def test_docs_recipes_section_indexes_the_pcb_enclosure(runner, isolated_dir):
     assert data["status"] == "success"
     content = data["content"]
     assert "recipes/pcb_enclosure/" in content
-    assert "build123d runtime" in content
     assert "cp -r recipes/pcb_enclosure" in content
-    assert "agentcad init --name pcb-enclosure --runtime build123d" in content
+    assert "agentcad init --name pcb-enclosure" in content
     assert "agentcad run example.py --label pcb_v1 --render iso" in content
     assert "agentcad check-spec" in content
     assert "physical board fit" in content
@@ -347,9 +292,7 @@ def test_docs_export_section(runner):
 
 
 def test_docs_helpers_section(runner):
-    # Pinned cq — these helpers are listed in the cadquery preamble's
-    # helper section; the b3d preamble has a different curated list.
-    result = runner.invoke(cli, ["docs", "helpers", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "helpers"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
@@ -393,12 +336,12 @@ def test_docs_unknown_section_error(runner):
 
 
 def test_docs_parts_mentions_review_viewers(runner):
-    result = runner.invoke(cli, ["docs", "parts", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "parts"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
 
     assert "agentcad parts view" in content
-    assert "--isolate main_deck" in content
+    assert "--isolate front_leg" in content
     assert "--isolate-group frame" in content
     assert "--ghost-rest" in content
     assert "viewer_glb" in content
@@ -410,52 +353,6 @@ def test_docs_parts_mentions_review_viewers(runner):
     assert "saved-views catalog" in content
     assert "canonical live viewer" in content.lower()
     assert "persistent comments" in content.lower()
-
-
-def test_docs_runtimes_dispatch_precedence_matches_dispatcher(runner):
-    """`docs runtimes` must teach the same precedence order as dispatch.py.
-
-    Precedence per dispatch.py:14 (highest to lowest):
-      1. --runtime CLI flag
-      2. Project manifest
-      3. Legacy source detection for unpinned projects
-      4. Global default (build123d, post-#163)
-    """
-    result = runner.invoke(cli, ["docs", "runtimes"])
-    assert result.exit_code == 0
-    content = json.loads(result.stdout)["content"]
-
-    assert "Beats the project manifest" not in content
-    # Must NOT still advertise cadquery as the global default (post-#163 it's build123d).
-    assert "will flip after Phase 6" not in content, (
-        "Phase 6 already shipped; the default is build123d"
-    )
-
-    # Must teach the correct precedence: override > manifest > legacy > default.
-    runtime_pos = content.find("--runtime")
-    manifest_pos = content.find("Project manifest")
-    legacy_pos = content.find("Legacy projects")
-    default_pos = content.find("Global default")
-    assert (
-        0 <= runtime_pos < manifest_pos < legacy_pos < default_pos
-    ), "dispatch precedence should be listed in order"
-    assert "Global default: build123d" in content
-
-
-def test_docs_runtimes_positions_build123d_before_cadquery(runner):
-    result = runner.invoke(cli, ["docs", "runtimes"])
-    assert result.exit_code == 0
-    content = json.loads(result.stdout)["content"]
-
-    assert content.startswith(
-        "Choosing a runtime — build123d default, CadQuery compatibility:"
-    )
-    assert content.find("    build123d:") < content.find(
-        "    CadQuery compatibility:"
-    )
-    assert "geometry and metrics are identical" not in content
-    assert "agentcad init --runtime cadquery" in content
-    assert "--runtime cadquery" in content
 
 
 def test_docs_works_without_project(runner, isolated_dir):
@@ -470,14 +367,13 @@ def test_docs_works_without_project(runner, isolated_dir):
 
 
 def test_docs_quickstart_section(runner):
-    # Explicit CQ compatibility docs show both the project flag and CQ idiom.
-    result = runner.invoke(cli, ["docs", "quickstart", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "quickstart"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
     assert "show_object" in content
-    assert "cq.Workplane" in content
-    assert "agentcad init --name myproject --runtime cadquery" in content
+    assert "Box(10, 20, 5)" in content
+    assert "agentcad init --name myproject" in content
 
 
 def test_docs_default_quickstart_uses_build123d_without_runtime_flag(runner):
@@ -496,14 +392,6 @@ def test_docs_default_workflow_does_not_require_build123d_flag(runner):
     content = json.loads(result.stdout)["content"]
     assert "agentcad init --name myproject" in content
     assert "--runtime build123d" not in content
-
-
-def test_docs_cadquery_workflow_pins_compatibility_mode(runner):
-    result = runner.invoke(cli, ["docs", "workflow", "--runtime", "cadquery"])
-    assert result.exit_code == 0
-    content = json.loads(result.stdout)["content"]
-    assert "CadQuery compatibility project" in content
-    assert "agentcad init --name myproject --runtime cadquery" in content
 
 
 def test_docs_quickstart_shows_multi_show_object(runner):
@@ -529,7 +417,7 @@ def test_docs_metrics_mentions_units(runner):
 
 
 def test_docs_helpers_tapered_sweep_limitation(runner):
-    result = runner.invoke(cli, ["docs", "helpers", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "helpers"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
@@ -540,11 +428,11 @@ def test_docs_helpers_tapered_sweep_limitation(runner):
 
 
 def test_docs_helpers_conversion_patterns(runner):
-    result = runner.invoke(cli, ["docs", "helpers", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "helpers"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
-    assert "cq.Shape.cast" in content
+    assert "TopoDS_Shape" in content
 
 
 # --- M18: Preview in commands docs ---
@@ -638,20 +526,16 @@ def test_docs_patterns_section(runner):
 
 
 def test_docs_patterns_mentions_compound_vs_union(runner):
-    # cq-specific: makeCompound is a cq.Workplane API, b3d uses Compound.
-    result = runner.invoke(cli, ["docs", "patterns", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "patterns"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
-    assert "makeCompound" in content
-    assert "union" in content
+    assert "Compound" in content
+    assert "fuse" in content.lower()
 
 
 def test_docs_patterns_mentions_revolve(runner):
-    # cq docs cover .revolve() on a Workplane; b3d patterns docs mention
-    # revolve too but in a different context — pin cq to keep this test's
-    # original intent (cq patterns content).
-    result = runner.invoke(cli, ["docs", "patterns", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "patterns"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     assert "revolve" in data["content"].lower()
@@ -673,7 +557,7 @@ def test_docs_parametric_section(runner):
 
 
 def test_docs_helpers_rotate_direction_convention(runner):
-    result = runner.invoke(cli, ["docs", "helpers", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "helpers"])
     data = json.loads(result.stdout)
     content = data["content"]
     assert "right-hand rule" in content.lower() or "counterclockwise" in content.lower()
@@ -797,27 +681,11 @@ def test_docs_measure_section(runner):
     assert "Omitted by --cylinders-only" in content
 
 
-# --- M26: twistExtrude performance warning ---
-
-
-def test_docs_patterns_mentions_twist_extrude(runner):
-    # cq-specific: twistExtrude is a cq.Workplane method.
-    result = runner.invoke(cli, ["docs", "patterns", "--runtime", "cadquery"])
-    assert result.exit_code == 0
-    data = json.loads(result.stdout)
-    content = data["content"]
-    assert "twistExtrude" in content
-    assert "polyline" in content
-
-
 # --- M33: Parts docs ---
 
 
 def test_docs_parts_section(runner):
-    # Parts docs are runtime-aware (cq vs b3d show different examples);
-    # this asserts the cq-tagged content. b3d parts docs have a parallel
-    # test in tests_b3d/.
-    result = runner.invoke(cli, ["docs", "parts", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "parts"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
@@ -832,7 +700,7 @@ def test_docs_parts_section(runner):
 
 
 def test_docs_helpers_mentions_wire_helpers(runner):
-    result = runner.invoke(cli, ["docs", "helpers", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "helpers"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
@@ -853,7 +721,7 @@ def test_docs_preamble_mentions_wire_helpers(runner):
 
 
 def test_docs_build123d_mentions_annular_edit_helpers(runner):
-    result = runner.invoke(cli, ["docs", "helpers", "--runtime", "build123d"])
+    result = runner.invoke(cli, ["docs", "helpers"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
     assert "annular_boss" in content
@@ -873,32 +741,23 @@ def test_docs_build123d_mentions_annular_edit_helpers(runner):
 
 
 def test_docs_preamble_mentions_annular_edit_helpers(runner):
-    result = runner.invoke(cli, ["docs", "preamble", "--runtime", "build123d"])
+    result = runner.invoke(cli, ["docs", "preamble"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
     assert "annular_boss" in content
     assert "raise_annulus" in content
 
 
-def test_docs_cadquery_preamble_mentions_annular_edit_helpers(runner):
-    result = runner.invoke(cli, ["docs", "preamble", "--runtime", "cadquery"])
+def test_docs_editing_describes_annular_helpers(runner):
+    result = runner.invoke(cli, ["docs", "editing"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
-    assert "annular_boss" in content
-    assert "raise_annulus" in content
-
-
-def test_docs_editing_describes_runtime_neutral_annular_helpers(runner):
-    result = runner.invoke(cli, ["docs", "editing", "--runtime", "cadquery"])
-    assert result.exit_code == 0
-    content = json.loads(result.stdout)["content"]
-    assert "Runtime-neutral edit helpers" in content
     assert "annular_boss" in content
     assert "raise_annulus" in content
 
 
 def test_docs_build123d_editing_starts_with_imported_part_contract(runner):
-    result = runner.invoke(cli, ["docs", "editing", "--runtime", "build123d"])
+    result = runner.invoke(cli, ["docs", "editing"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
 
@@ -914,7 +773,6 @@ def test_docs_build123d_editing_starts_with_imported_part_contract(runner):
     assert "from agentcad.api import bbox_point, bbox_size" in content
     assert "bounds.center().X" in content
     assert content.index("Imported-part contract") < content.index("1. Import the file")
-    assert "CadQuery" not in content
 
 
 # --- M38: Complex profile patterns ---
@@ -922,7 +780,7 @@ def test_docs_build123d_editing_starts_with_imported_part_contract(runner):
 
 def test_docs_patterns_subtractive_construction(runner):
     """Patterns should document cut-from-blank strategy."""
-    result = runner.invoke(cli, ["docs", "patterns", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "patterns"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"].lower()
     assert "subtractive" in content or "cut from" in content
@@ -931,7 +789,7 @@ def test_docs_patterns_subtractive_construction(runner):
 
 def test_docs_patterns_wire_winding(runner):
     """Patterns should document wire winding direction and normals."""
-    result = runner.invoke(cli, ["docs", "patterns", "--runtime", "cadquery"])
+    result = runner.invoke(cli, ["docs", "patterns"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"].lower()
     assert "winding" in content
@@ -940,54 +798,81 @@ def test_docs_patterns_wire_winding(runner):
 
 
 def test_docs_patterns_mixed_edge_wire(runner):
-    """Patterns should document building wires from mixed edge types."""
-    result = runner.invoke(cli, ["docs", "patterns", "--runtime", "cadquery"])
-    assert result.exit_code == 0
+    """The hand-built wire in the patterns docs runs as written."""
+    from agentcad.runners.build123d import execute
+
+    content = json.loads(runner.invoke(cli, ["docs", "patterns"]).stdout)["content"]
+    block = content.split("then make a face:\n", 1)[1].split("    make_face()", 1)[0]
+    result = execute(textwrap.dedent(block))
+    assert result.success, result.exception
+
+
+def test_docs_preamble_explains_extrude_direction(runner, isolated_dir):
+    """extrude(sketch, amount=N) pushes along the sketch plane's +normal,
+    and fresh agents have to guess that without a doc. Issue #168 — UC4
+    phone-stand friction trial inferred it from build123d experience but
+    flagged the absence."""
+    runner.invoke(cli, ["init", "--name", "p"])
+    result = runner.invoke(cli, ["docs", "preamble"])
     content = json.loads(result.stdout)["content"]
-    assert "BRepBuilderAPI_MakeWire" in content
-    assert "BRepBuilderAPI_MakeEdge" in content
+    # Each plane → axis mapping must be present so the agent doesn't guess.
+    assert "Plane.XY" in content and "+Z" in content
+    assert "Plane.XZ" in content and "+Y" in content
+    assert "Plane.YZ" in content and "+X" in content
+    # And the "amount=-N flips" escape hatch.
+    assert "amount=-N" in content or "flip" in content.lower()
 
 
-def test_cadquery_editing_docs_teach_wrapper_preserving_helpers(runner):
-    """Issue #194 review: the CadQuery overlay must not send agents back to
-    the raw .val().wrapped bridge, which drops every object but the first on
-    a multi-object Workplane."""
-    result = runner.invoke(cli, ["docs", "editing", "--runtime", "cadquery"])
-    assert result.exit_code == 0
-    content = json.loads(result.stdout)["content"]
-    assert "operate on raw shapes" not in content
-    assert "Workplane in, Workplane out" in content
-    assert "every\n  stack object preserved" in content or "stack object preserved" in content
-    assert "show_object(assemble(result))" not in content
-    assert "importers.importStep" in content
+def test_docs_examples_section_exists(runner, isolated_dir):
+    runner.invoke(cli, ["init", "--name", "p"])
+    result = runner.invoke(cli, ["docs", "examples"])
+    parsed = json.loads(result.stdout)
+    assert parsed["status"] == "success"
+    # Three examples: plate, bracket, gear
+    assert "Example 1" in parsed["content"]
+    assert "Example 2" in parsed["content"]
+    assert "Example 3" in parsed["content"]
 
 
-@pytest.mark.parametrize("section", ["helpers", "patterns", "editing", "preamble"])
-def test_cadquery_overlays_do_not_teach_val_wrapped_bridge(runner, section):
-    """Issue #194 review: every CadQuery overlay must show Workplane-in /
-    Workplane-out helper use; `.val().wrapped` drops all but the first
-    object of a multi-object Workplane."""
-    result = runner.invoke(cli, ["docs", section, "--runtime", "cadquery"])
-    assert result.exit_code == 0
-    content = json.loads(result.stdout)["content"]
-    assert "= cq.Workplane('XY').box(10, 20, 5).val().wrapped" not in content
-    assert ".extrude(120).val().wrapped" not in content
-    assert ".box(5, 5, 80).val().wrapped" not in content
+def test_docs_example3_is_buildable(runner, isolated_dir):
+    """The headline gear recipe must produce working geometry — it did not
+    previously, which is exactly the Phase 2.5 friction-log finding."""
+    runner.invoke(cli, ["init", "--name", "p"])
+    result = runner.invoke(cli, ["docs", "examples"])
+    parsed = json.loads(result.stdout)
+    # Subtractive cylinder-blank recipe, not the broken Face(Wire(involute)) path.
+    assert "Cylinder(radius=tip_radius" in parsed["content"]
+    from agentcad.runners.build123d import execute
+
+    example = parsed["content"].split("Example 3", 1)[1].split("\n", 1)[1]
+    result = execute(textwrap.dedent(example.split("  Run:", 1)[0]))
+    assert result.success, result.exception
+    assert len(Compound(result.topo_shape).faces()) > 60  # 20 teeth, not a disc
+    assert "Face(Wire(profile))" not in parsed["content"]
+    # And the limitation is documented so future agents know why.
+    assert "issue #68" in parsed["content"]
 
 
-def test_cadquery_helpers_docs_state_same_kind_contract(runner):
-    result = runner.invoke(cli, ["docs", "helpers", "--runtime", "cadquery"])
-    content = json.loads(result.stdout)["content"]
-    assert "cq.Workplane in, cq.Workplane out" in content
-    assert "every stack object preserved" in content
-    assert "combine=False" in content
-    assert "Combine cq.Workplane, cq.Shape, or raw TopoDS_Shape" in content
-    assert "STEP path, raw shape, cq.Shape, or" in content
+def test_docs_parts_documents_per_part(runner, isolated_dir):
+    """After PR #79 closed issue #69, build123d supports per-part output.
+    The overlay should now teach the working API, not the old limitation."""
+    runner.invoke(cli, ["init", "--name", "p"])
+    result = runner.invoke(cli, ["docs", "parts"])
+    parsed = json.loads(result.stdout)
+    content = parsed["content"]
+    # Teaches the per-part API
+    assert "parts" in content.lower()
+    assert "name=" in content
+    assert "color" in content.lower()
+    # Stale limitation language should be gone
+    assert "CADQUERY-ONLY" not in content
+    assert "issues/69" not in content
 
 
-def test_cadquery_patterns_docs_use_workplanes_with_helpers(runner):
-    result = runner.invoke(cli, ["docs", "patterns", "--runtime", "cadquery"])
-    content = json.loads(result.stdout)["content"]
-    assert "placed = translate(part, 50, 0, 0)     # still a cq.Workplane" in content
-    assert "do\n    not pass .val().wrapped" in content
-    assert "base = cq.Workplane('XY').box(100, 100, 10)\n" in content
+def test_docs_patterns_includes_edges_by_position(runner, isolated_dir):
+    """filter_by(Axis.Z) footgun: docs should teach position-based fallback."""
+    runner.invoke(cli, ["init", "--name", "p"])
+    result = runner.invoke(cli, ["docs", "patterns"])
+    parsed = json.loads(result.stdout)
+    assert "parallel to the Z axis" in parsed["content"].lower() or "PARALLEL to the Z axis" in parsed["content"]
+    assert "e.center().Z" in parsed["content"]

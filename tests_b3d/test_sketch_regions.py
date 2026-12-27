@@ -268,13 +268,6 @@ def test_runner_regions_are_not_part_of_the_captured_shape():
     assert len(result.region_maps) == 1
 
 
-def test_cadquery_runner_flags_the_build123d_only_helpers():
-    from agentcad.runners import cadquery
-
-    errors = cadquery._check_b3d_only_helpers("show_regions(sketch_regions(1))\n")
-    assert errors and "sketch_regions" in errors[0]["message"]
-
-
 # ---------- region map rendering ----------
 
 def test_region_map_labels_every_region_and_uses_leader_for_tiny_one(tmp_path):

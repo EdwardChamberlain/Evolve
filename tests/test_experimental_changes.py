@@ -1,6 +1,5 @@
 """Experimental change workflows require an explicit opt-in on every call."""
 
-# collect-on-default-profile
 
 import asyncio
 import json

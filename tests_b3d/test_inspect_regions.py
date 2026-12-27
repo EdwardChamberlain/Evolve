@@ -21,7 +21,7 @@ MAP = "v1_layout_sketch/regions/plate.json"
 
 @pytest.fixture
 def project(runner, isolated_dir):
-    result = runner.invoke(cli, ["init", "--name", "t", "--runtime", "build123d"])
+    result = runner.invoke(cli, ["init", "--name", "t"])
     assert result.exit_code == 0, result.output
     (isolated_dir / "sketch.py").write_text(SKETCH)
     result = runner.invoke(

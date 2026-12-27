@@ -9,19 +9,18 @@ import json
 import shlex
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
 import pytest
-from cadquery import exporters
 
 from agentcad.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
-    plate = cq.Workplane("XY").box(40, 30, 5)
-    hole = cq.Workplane("XY").circle(5).extrude(10).translate((10, 0, 0))
-    part = plate.cut(hole).edges(">Z").fillet(1)
+    plate = Box(40, 30, 5)
+    body = plate - Pos(10, 0, 5) * Cylinder(5, 10)
+    part = fillet(body.edges().group_by(Axis.Z)[-1], 1)
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
@@ -44,9 +43,9 @@ class TestRunDispatchesStep:
     def test_run_brep_file_dispatches_to_import(self, runner, isolated_dir):
         """BREP files dispatch too — anything in Tier 0."""
         from OCP.BRepTools import BRepTools
-        plate = cq.Workplane("XY").box(20, 20, 5)
+        plate = Box(20, 20, 5)
         brep_path = isolated_dir / "thing.brep"
-        BRepTools.Write_s(plate.val().wrapped, str(brep_path))
+        BRepTools.Write_s(plate.wrapped, str(brep_path))
 
         runner.invoke(cli, ["init"])
         result = runner.invoke(cli, ["run", str(brep_path), "--output", "stub"])

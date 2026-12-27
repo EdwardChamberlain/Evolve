@@ -2,9 +2,8 @@ import json
 import math
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Box, Cylinder, Pos, Compound, Face, Shell, export_step
 import pytest
-from cadquery import exporters
 
 from agentcad.cli import cli
 
@@ -13,51 +12,42 @@ _REAL_WORLD_FIXTURES = Path(__file__).parent / "fixtures" / "real_world"
 
 
 def _box_step(directory, name="box.step"):
-    box = cq.Workplane("XY").box(10, 20, 5)
+    box = Box(10, 20, 5)
     path = directory / name
-    exporters.export(box, str(path))
+    export_step(box, str(path))
     return path
 
 
 def _cylinder_step(directory, name="cylinder.step"):
-    cyl = cq.Workplane("XY").circle(5).extrude(20)
+    cyl = Pos(0, 0, 10) * Cylinder(5, 20)
     path = directory / name
-    exporters.export(cyl, str(path))
+    export_step(cyl, str(path))
     return path
 
 
 def _plate_with_two_holes_step(directory, name="two_holes.step"):
-    plate = cq.Workplane("XY").box(50, 20, 5)
-    cutters = (
-        cq.Workplane("XY")
-        .pushPoints([(-10, 0), (10, 0)])
-        .circle(3)
-        .extrude(10)
-    )
-    part = plate.cut(cutters)
+    plate = Box(50, 20, 5)
+    part = plate - Pos(-10, 0, 0) * Cylinder(3, 20) - Pos(10, 0, 0) * Cylinder(3, 20)
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
 def _many_boxes_step(directory, name="many_boxes.step", count=20):
     solids = [
-        cq.Workplane("XY").box(1, 1, 1).translate((i * 3, 0, 0)).val()
+        Pos(i * 3, 0, 0) * Box(1, 1, 1)
         for i in range(count)
     ]
-    compound = cq.Compound.makeCompound(solids)
+    compound = Compound(solids)
     path = directory / name
-    exporters.export(compound, str(path))
+    export_step(compound, str(path))
     return path
 
 
 def _surface_step(directory, name="surface.step"):
-    from cadquery.occ_impl.shapes import Face, Shell
-
-    face = Face.makePlane(length=10, width=10)
-    shell = Shell.makeShell([face])
+    shell = Shell([Face.make_rect(10, 10)])
     path = directory / name
-    exporters.export(cq.Workplane("XY").newObject([shell]), str(path))
+    export_step(shell, str(path))
     return path
 
 
@@ -106,9 +96,9 @@ class TestMeasureCommand:
     ):
         """Use topology, not rounded volume, to distinguish tiny solids from
         surface-only inputs."""
-        tiny = cq.Workplane("XY").box(0.01, 0.01, 0.01)
+        tiny = Box(0.01, 0.01, 0.01)
         path = isolated_dir / "tiny.step"
-        exporters.export(tiny, str(path))
+        export_step(tiny, str(path))
 
         result = runner.invoke(cli, ["measure", str(path), "--no-daemon"])
         assert result.exit_code == 0, result.output
@@ -301,13 +291,13 @@ class TestMeasureEditRisk:
 
     def test_large_part_flagged_with_guidance(self, runner, isolated_dir):
         solids = [
-            cq.Workplane("XY").transformed(offset=(i * 20, 0, 0)).box(10, 10, 10).val()
+            Pos(i * 20, 0, 0) * Box(10, 10, 10)
             for i in range(200)
         ]
-        compound = cq.Compound.makeCompound(solids)
-        wp = cq.Workplane("XY").newObject([compound])
+        compound = Compound(solids)
+        wp = compound
         step = isolated_dir / "big.step"
-        exporters.export(wp, str(step))
+        export_step(wp, str(step))
 
         result = runner.invoke(cli, ["measure", str(step), "--no-daemon"])
         assert result.exit_code == 0, result.stdout

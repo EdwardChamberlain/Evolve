@@ -1,9 +1,7 @@
 """Saved CAD is recovered as staged successors without losing current intent."""
 
-# collect-on-default-profile
 
 import asyncio
-import importlib.util
 import json
 from pathlib import Path
 
@@ -307,34 +305,11 @@ def test_restore_retains_artifact_bytes_and_parameter_metadata(runner, isolated_
     assert {p["id"] for p in shown["parts"]} == {"bracket", "pin"}
 
 
-@pytest.mark.parametrize(
-    "runtime",
-    [
-        "build123d",
-        pytest.param(
-            "cadquery",
-            marks=pytest.mark.skipif(
-                importlib.util.find_spec("cadquery") is None,
-                reason="optional CadQuery extra",
-            ),
-        ),
-    ],
-)
 def test_failed_bore_repair_preserves_requirements_and_can_be_explicitly_accepted(
-    runner, isolated_dir, runtime
+    runner, isolated_dir
 ):
-    source = (
-        SOURCE
-        if runtime == "build123d"
-        else """import cadquery as cq
-length=60
-plate=cq.Workplane('XY').box(length,30,6).faces('>Z').workplane().pushPoints([(-20,0),(20,0)]).hole(6)
-show_object(plate.edges('|Z').fillet(1), options={'id':'bracket','part_of':'mount'})
-show_object(cq.Workplane('XY').center(0,50).circle(2).extrude(12), options={'id':'pin','part_of':'mount'})
-"""
-    )
-    invoke(runner, ["init", "--name", "repair", "--runtime", runtime])
-    (isolated_dir / "part.py").write_text(source)
+    invoke(runner, ["init", "--name", "repair"])
+    (isolated_dir / "part.py").write_text(SOURCE)
     base = invoke(runner, ["run", "part.py", "--label", "baseline", FLAG, *QUIET])
     checks = {
         "schema_version": 1,
@@ -349,9 +324,7 @@ show_object(cq.Workplane('XY').center(0,50).circle(2).extrude(12), options={'id'
         ],
     }
     (isolated_dir / "checks.json").write_text(json.dumps(checks))
-    wrong = source.replace("Cylinder(3,12)", "Cylinder(4,12)").replace(
-        ".hole(6)", ".hole(8)"
-    )
+    wrong = SOURCE.replace("Cylinder(3,12)", "Cylinder(4,12)")
     (isolated_dir / "bad.py").write_text(wrong)
     failed = invoke(
         runner,
@@ -376,7 +349,7 @@ show_object(cq.Workplane('XY').center(0,50).circle(2).extrude(12), options={'id'
     assert repaired["change"]["validation_checks"]["promotion_ready"] is True
     assert (isolated_dir / "agentcad.json").read_bytes() == accepted_before
     shown = invoke(runner, ["changes", "show", repaired["change"]["revision_id"], FLAG])
-    assert shown["model"]["runtime"] == runtime
+    assert shown["model"]["runtime"] == "build123d"
     assert any(
         r["check_id"] == "bores" and r["state"] == "pass"
         for r in shown["checks"]["results"]

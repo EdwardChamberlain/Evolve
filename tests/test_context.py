@@ -95,13 +95,12 @@ def test_context_includes_tool_version(runner, isolated_dir):
 def test_context_reports_unregistered_core_step_as_recoverable(
     runner, isolated_dir
 ):
-    import cadquery as cq
-    from cadquery import exporters
+    from build123d import Box, export_step
 
     runner.invoke(cli, ["init", "--name", "proj"])
     orphan = isolated_dir / "v1_interrupted_box"
     orphan.mkdir()
-    exporters.export(cq.Workplane("XY").box(10, 10, 10), str(orphan / "output.step"))
+    export_step(Box(10, 10, 10), str(orphan / "output.step"))
     manifest_path = isolated_dir / "agentcad.json"
     manifest_before = manifest_path.read_bytes()
     step_before = (orphan / "output.step").read_bytes()
@@ -149,14 +148,13 @@ def test_context_reports_interrupted_directory_without_core_step(
 def test_context_reports_registered_version_with_missing_metadata(
     runner, isolated_dir
 ):
-    import cadquery as cq
-    from cadquery import exporters
+    from build123d import Box, export_step
 
     runner.invoke(cli, ["init", "--name", "proj"])
     version_dir = isolated_dir / "v1_box"
     version_dir.mkdir()
-    exporters.export(
-        cq.Workplane("XY").box(10, 10, 10),
+    export_step(
+        Box(10, 10, 10),
         str(version_dir / "output.step"),
     )
     manifest_path = isolated_dir / "agentcad.json"

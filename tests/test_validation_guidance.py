@@ -20,9 +20,9 @@ def fixture(case):
     return FIXTURES / CATALOG[case]["file"]
 
 
-def run_script(runner, directory, source, *, runtime="build123d", dry=False, extra=()):
+def run_script(runner, directory, source, *, dry=False, extra=()):
     if not (directory / "agentcad.json").exists():
-        assert runner.invoke(cli, ["init", "--runtime", runtime]).exit_code == 0
+        assert runner.invoke(cli, ["init"]).exit_code == 0
     (directory / "part.py").write_text(source)
     result = runner.invoke(cli, ["run", "part.py", "--label", "part", *QUIET, *extra, *(["--dry-run"] if dry else [])])
     assert result.stdout, repr(result.exception)
@@ -200,37 +200,10 @@ def test_touching_named_parts_do_not_warn(runner, isolated_dir):
     assert not any("touches no other part" in w for w in data.get("warnings", []))
 
 
-@pytest.mark.parametrize("runtime,source", [
-    ("build123d", 'show_object(Box(2,2,2), options={"expect_solids":True})'),
-    ("cadquery", 'show_object(cq.Workplane("XY").box(2,2,2), options={"expect_solids":True})'),
-])
-def test_invalid_expectation_is_actionable(runner, isolated_dir, runtime, source):
-    if runtime == "cadquery":
-        pytest.importorskip("cadquery")
-    result, data = run_script(runner, isolated_dir, source, runtime=runtime, dry=True)
+def test_invalid_expectation_is_actionable(runner, isolated_dir):
+    result, data = run_script(runner, isolated_dir, 'show_object(Box(2,2,2), options={"expect_solids":True})', dry=True)
     assert result.exit_code != 0
     assert "expect_solids must be a non-negative integer" in json.dumps(data)
-
-
-def test_cadquery_structure_gate(runner, isolated_dir):
-    pytest.importorskip("cadquery")
-    result, data = run_script(runner, isolated_dir,
-        'show_object(cq.Workplane("XY").box(2,2,2), options={"expect_solids":2})',
-        runtime="cadquery", dry=True)
-    assert result.exit_code == 1
-    assert data["validation"]["first_failure"] == "structure"
-
-
-def test_cadquery_compound_capture_reaches_structure_gate(runner, isolated_dir):
-    pytest.importorskip("cadquery")
-    result, data = run_script(runner, isolated_dir,
-        'a = cq.Workplane("XY").box(2,2,2)\n'
-        'b = cq.Workplane("XY").box(2,2,2).translate((4,0,0))\n'
-        'show_object(cq.Compound.makeCompound([a.val(), b.val()]), '
-        'options={"expect_solids":1})', runtime="cadquery", dry=True)
-    assert result.exit_code == 1, result.output
-    assert data["status"] == "invalid_geometry", data
-    assert data["validation"]["first_failure"] == "structure"
 
 
 @pytest.mark.parametrize("expected,passed", [(1, True), (11, False)])

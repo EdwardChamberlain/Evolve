@@ -153,7 +153,7 @@ def test_public_bracket_exports_closed_meshes(runner, isolated_dir):
     """The published bracket/spacer example must survive the GLB handoff."""
     source = Path(__file__).parents[1] / "examples/cloud/bracket.py"
     (isolated_dir / "bracket.py").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-    assert runner.invoke(cli, ["init", "--runtime", "build123d", "--no-agent-setup"]).exit_code == 0
+    assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
     result = runner.invoke(cli, [
         "run", "bracket.py", "--label", "bracket", "--export", "stl,glb,obj",
         "--no-preview", "--no-view", "--no-diff", "--no-daemon",
@@ -205,17 +205,12 @@ def test_bracket_glb_preserves_closed_components_orientation_and_parts(tmp_path,
         assert (1.0, 0.0, 0.0, 1.0) in colors and (0.0, 0.0, 1.0, 1.0) in colors
 
 
-@pytest.mark.parametrize('runtime,source', [
-    ('build123d', 'plate=Box(40,20,4)-Cylinder(3,10)\n'
-     'show_object(Compound(children=[plate, Pos(35,0,0)*Box(4,4,8)]), name="bracket")'),
-    ('cadquery', 'plate=cq.Workplane("XY").box(40,20,4).faces(">Z").workplane().hole(6)\n'
-     'cap=cq.Workplane("XY").box(4,4,8).translate((35,0,0))\n'
-     'show_object(cq.Compound.makeCompound([plate.val(),cap.val()]), name="bracket")'),
-])
-def test_run_exports_persist_checked_meshes_and_step_comparison(runner, isolated_dir, runtime, source):
-    if runtime == 'cadquery':
-        pytest.importorskip('cadquery')
-    assert runner.invoke(cli, ['init', '--runtime', runtime]).exit_code == 0
+def test_run_exports_persist_checked_meshes_and_step_comparison(runner, isolated_dir):
+    source = (
+        'plate=Box(40,20,4)-Cylinder(3,10)\n'
+        'show_object(Compound(children=[plate, Pos(35,0,0)*Box(4,4,8)]), name="bracket")'
+    )
+    assert runner.invoke(cli, ['init']).exit_code == 0
     (isolated_dir / 'part.py').write_text(source)
     result = runner.invoke(cli, ['run', 'part.py', '--label', 'bracket', '--export', 'stl,glb,obj',
                                  '--no-preview', '--no-view', '--no-diff', '--no-daemon'])

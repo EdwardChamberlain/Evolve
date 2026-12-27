@@ -23,19 +23,20 @@ from agentcad.cli import cli
 
 
 SIMPLE_SCRIPT = """\
-import cadquery as cq
-result = cq.Workplane('XY').box(10, 10, 10)
+from build123d import Box
+result = Box(10, 10, 10)
 show_object(result)
 """
 
-THREE_D_KEYS = {"step", "script", "stl", "glb", "obj"}
+# Model files, plus the manifest that names their faces, edges and parts.
+THREE_D_KEYS = {"step", "script", "stl", "glb", "obj", "geometry_manifest"}
 RENDER_KEY_HINTS = {"iso", "front", "back", "left", "right", "top", "bottom"}
 
 
 def _init(runner):
     return runner.invoke(
         cli,
-        ["init", "--name", "p", "--runtime", "cadquery"],
+        ["init", "--name", "p"],
     )
 
 
@@ -213,8 +214,8 @@ def test_diff_response_shape(runner, isolated_dir):
     runner.invoke(cli, ["run", "s.py", "--output", "a", "--no-preview"])
     # Slightly different script for v2
     (isolated_dir / "s.py").write_text(
-        "import cadquery as cq\n"
-        "show_object(cq.Workplane('XY').box(20, 10, 10))\n"
+        "from build123d import *\n"
+        "show_object(Box(20, 10, 10))\n"
     )
     runner.invoke(cli, ["run", "s.py", "--output", "b", "--no-preview"])
 

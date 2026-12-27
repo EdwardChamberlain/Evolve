@@ -1,7 +1,7 @@
 # Real-world CAD fixtures
 
 STEP / BREP files exported from actual CAD tools (Fusion, Onshape,
-SolidWorks). They're meaningfully different from cadquery-generated
+SolidWorks). They're meaningfully different from script-generated
 STEPs — AP214 schema variation, named features, multi-component
 assemblies, import-orientation skew — and these differences catch
 bugs synthetic fixtures cannot.
@@ -28,7 +28,7 @@ Used by:
   `face_orientations` alarm finding (fixed in PR #127's follow-up).
 - `tests/test_subprocess_contract.py` — the load-bearing input
   for verifying the JSON-on-stdout contract holds against real
-  AP214 input, not just synthetic cadquery exports.
+  AP214 input, not just synthetic exports.
 
 ### `cadgenbench_101_agentcad.step` (556KB, STEP)
 

@@ -256,7 +256,7 @@ def test_benchmark_foreign_translate_forms_replay(expression, correction):
     source = f"{_BENCHMARK_PREFIX}show_object(Compound({expression}))\n"
     result = b3d_runner.execute(source)
     assert not result.success
-    guidance = _execution_error_guidance(result.exception, "build123d", source)
+    guidance = _execution_error_guidance(result.exception, source)
     assert correction in guidance["suggestion"]
     assert guidance["more_at"] == _BENCHMARK_MORE_AT.get(
         expression, "agentcad docs helpers"
@@ -283,17 +283,17 @@ def test_benchmark_foreign_translate_forms_replay(expression, correction):
 def test_translate_method_guidance_requires_a_cad_receiver(source):
     result = b3d_runner.execute(source)
     assert not result.success
-    assert _execution_error_guidance(result.exception, "build123d", source) == {}
+    assert _execution_error_guidance(result.exception, source) == {}
 
 
 def test_translate_method_guidance_matches_build123d_subclasses():
     for name in ("Box", "Part", "Solid", "Compound", "Shape", "Cylinder"):
         message = f"AttributeError: '{name}' object has no attribute 'translated'"
-        guidance = _execution_error_guidance(message, "build123d", "")
+        guidance = _execution_error_guidance(message, "")
         assert "moved = translate(shape, (x, y, z))" in guidance["suggestion"], name
     for name in ("Vector", "Location", "Helper", "str"):
         message = f"AttributeError: '{name}' object has no attribute 'translated'"
-        assert _execution_error_guidance(message, "build123d", "") == {}, name
+        assert _execution_error_guidance(message, "") == {}, name
 
 
 def test_helper_suggestion_requires_agentcad_correction_text():
@@ -301,7 +301,7 @@ def test_helper_suggestion_requires_agentcad_correction_text():
         "ValueError: Use translate(part) before exporting",
         "ValueError: Use rotate(shape, 'Z') here",
     ):
-        assert _execution_error_guidance(message, "build123d", "") == {}
+        assert _execution_error_guidance(message, "") == {}
 
 
 def test_translate_method_guidance_ignores_unrelated_errors():
@@ -311,7 +311,7 @@ def test_translate_method_guidance_ignores_unrelated_errors():
         "NameError: name 'Translation' is not defined",
         "ValueError: Use the force",
     ):
-        assert _execution_error_guidance(message, "build123d", "") == {}
+        assert _execution_error_guidance(message, "") == {}
 
 
 def test_imported_compound_repeated_transforms_are_independent():

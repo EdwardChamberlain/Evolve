@@ -1,9 +1,7 @@
 """Authored CAD request identities survive lost responses and process death."""
 
-# collect-on-default-profile
 
 import asyncio
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -17,29 +15,11 @@ import pytest
 from agentcad.cli import cli
 
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
-SOURCES = [
-    (
-        "build123d",
-        """length = 60
+SOURCE = """length = 60
 plate = Box(length, 30, 6) - Pos(-20, 0, 0) * Cylinder(3, 12) - Pos(20, 0, 0) * Cylinder(3, 12)
 show_object(fillet(plate.edges().filter_by(Axis.Z), radius=1), options={"id": "bracket", "part_of": "mount"})
 show_object(Pos(0, 50, 0) * Cylinder(2, 12), options={"id": "pin", "part_of": "mount"})
-""",
-    ),
-    pytest.param(
-        "cadquery",
-        """import cadquery as cq
-length = 60
-plate = cq.Workplane('XY').box(length,30,6).faces('>Z').workplane().pushPoints([(-20,0),(20,0)]).hole(6)
-show_object(plate.edges('|Z').fillet(1), options={"id": "bracket", "part_of": "mount"})
-show_object(cq.Workplane('XY').center(0,50).circle(2).extrude(12), options={"id": "pin", "part_of": "mount"})
-""",
-        marks=pytest.mark.skipif(
-            importlib.util.find_spec("cadquery") is None,
-            reason="optional CadQuery extra",
-        ),
-    ),
-]
+"""
 
 
 def invoke(runner, args, code=0):
@@ -48,8 +28,8 @@ def invoke(runner, args, code=0):
     return json.loads(result.stdout)
 
 
-def setup(runner, root, runtime="build123d", source=SOURCES[0][1]):
-    invoke(runner, ["init", "--name", "run-retry", "--runtime", runtime])
+def setup(runner, root, source=SOURCE):
+    invoke(runner, ["init", "--name", "run-retry"])
     (root / "part.py").write_text(source)
 
 
@@ -70,11 +50,10 @@ def status(runner, key="edit:1", code=0):
     return invoke(runner, ["run", "--experimental-changes", "--idempotency-key", key, "--status"], code)
 
 
-@pytest.mark.parametrize("runtime,source", SOURCES)
 def test_lost_run_response_replays_saved_parts_without_execution(
-    runner, isolated_dir, monkeypatch, runtime, source
+    runner, isolated_dir, monkeypatch
 ):
-    setup(runner, isolated_dir, runtime, source)
+    setup(runner, isolated_dir)
     echo = click.echo
 
     def lose_response(message=None, **kwargs):
@@ -158,12 +137,12 @@ def test_source_changes_conflict_but_status_needs_no_source(runner, isolated_dir
 
 @pytest.mark.parametrize("ending", ["bad syntax (\n", "raise RuntimeError('failed')\n"])
 def test_failed_run_is_cached_and_repair_uses_a_new_key(runner, isolated_dir, ending):
-    setup(runner, isolated_dir, source=SOURCES[0][1] + ending)
+    setup(runner, isolated_dir, source=SOURCE + ending)
     first = invoke(runner, args(), 1)
     replay = invoke(runner, args(), 1)
     assert replay["change"] == first["change"]
     assert replay["idempotency"]["replayed"]
-    (isolated_dir / "part.py").write_text(SOURCES[0][1])
+    (isolated_dir / "part.py").write_text(SOURCE)
     assert invoke(runner, args(), 1)["reason"] == "idempotency_conflict"
     repaired = invoke(runner, args("repair:1"))
     assert repaired["change"]["parent_revision_id"] == first["change"]["revision_id"]
@@ -238,14 +217,13 @@ def test_requirements_content_is_bound_and_staged_replay_stays_staged(
     )
 
 
-@pytest.mark.parametrize("runtime,source", SOURCES)
 @pytest.mark.parametrize("lose_cache", [False, True])
 def test_deferred_run_recovery_keeps_original_checks_after_completion(
-    runner, isolated_dir, monkeypatch, runtime, source, lose_cache
+    runner, isolated_dir, monkeypatch, lose_cache
 ):
     import agentcad.run_requests as requests
 
-    setup(runner, isolated_dir, runtime, source)
+    setup(runner, isolated_dir)
     checks = {
         "schema_version": 1,
         "checks": [
@@ -323,13 +301,13 @@ def test_execution_uses_the_source_saved_before_work_begins(
     monkeypatch.setattr(command, "_run_impl", change_working_source)
     first = invoke(runner, args())
     assert first["metrics"]["dimensions"]["x"] == pytest.approx(60)
-    assert Path(first["outputs"]["script"]).read_text() == SOURCES[0][1]
+    assert Path(first["outputs"]["script"]).read_text() == SOURCE
 
 
 def test_configured_roots_scope_keys_and_status_works_from_subdirectory(
     runner, isolated_dir
 ):
-    (isolated_dir / "part.py").write_text(SOURCES[0][1])
+    (isolated_dir / "part.py").write_text(SOURCE)
     for build_dir in ("artifacts with spaces", "other build"):
         invoke(runner, ["init", "--name", "configured", "--build-dir", build_dir])
         first = invoke(runner, [*args(), "--build-dir", build_dir])
@@ -471,7 +449,7 @@ def counting_source(root):
         "from pathlib import Path\n"
         "counter = Path('executions')\n"
         "counter.write_text(str(int(counter.read_text()) + 1) if counter.exists() else '1')\n"
-        + SOURCES[0][1]
+        + SOURCE
     )
 
 
@@ -490,7 +468,7 @@ def test_process_death_never_reexecutes_or_reselects_older_work(
         if mode != "request"
         else not (isolated_dir / "executions").exists()
     )
-    (isolated_dir / "newer.py").write_text(SOURCES[0][1])
+    (isolated_dir / "newer.py").write_text(SOURCE)
     newer = invoke(runner, ["run", "--experimental-changes", "newer.py", "--label", "newer", *QUIET])
     protected = [
         isolated_dir / "agentcad.json",

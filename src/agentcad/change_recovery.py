@@ -299,7 +299,6 @@ class RecoveryRequest:
                         label=label,
                         stage=True,
                         params=params if params is not None else model.get("params"),
-                        runtime=model.get("runtime"),
                         validation_profile=model.get(
                             "validation_profile", "deliverable"
                         ),

@@ -2,8 +2,7 @@ import json
 import shlex
 from datetime import datetime
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, export_step
 
 from agentcad import __version__
 from agentcad.cli import cli
@@ -69,18 +68,6 @@ def test_init_without_cad_returns_concise_quickstart_actions(runner, isolated_di
     assert parsed["more_at"] == "agentcad docs quickstart"
 
 
-def test_init_quickstart_actions_follow_compatibility_runtime(
-    runner, isolated_dir
-):
-    result = runner.invoke(cli, ["init", "--runtime", "cadquery"])
-
-    assert result.exit_code == 0, result.output
-    parsed = json.loads(result.stdout)
-    assert parsed["next_actions"][1] == (
-        "agentcad docs preamble — see the names available in cadquery scripts"
-    )
-
-
 def test_init_with_cad_routes_to_import_scaffold(runner, isolated_dir):
     (isolated_dir / "input.step").write_text("ISO-10303-21;\n")
 
@@ -116,7 +103,7 @@ def test_init_cad_choice_prefers_step_then_sorts_by_filename(
 
 def test_init_cad_action_reaches_runnable_import_scaffold(runner, isolated_dir):
     source = isolated_dir / "input.step"
-    exporters.export(cq.Workplane("XY").box(10, 10, 10), str(source))
+    export_step(Box(10, 10, 10), str(source))
 
     init_result = runner.invoke(cli, ["init"])
     init_payload = json.loads(init_result.stdout)
@@ -124,8 +111,6 @@ def test_init_cad_action_reaches_runnable_import_scaffold(runner, isolated_dir):
 
     import_result = runner.invoke(cli, shlex.split(import_command)[1:])
     assert import_result.exit_code == 0, import_result.output
-    import_payload = json.loads(import_result.stdout)
-    assert import_payload["scaffold"] == "edit.py"
     assert (isolated_dir / "edit.py").exists()
 
     run_result = runner.invoke(

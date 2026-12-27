@@ -59,7 +59,7 @@ def _linux_render_unavailable_error(exc):
 def _create_render_window(display_connection, width, height):
     """Create the platform window backing an otherwise offscreen render.
 
-    The CadQuery OCP wheels use GLX on Linux.  GLX requires a real X11
+    The OCP wheels use GLX on Linux.  GLX requires a real X11
     drawable even when the final image is read from a framebuffer, so a
     size-only ``Aspect_NeutralWindow`` leaves OCCT querying window handle 0.
     Keep the X11 window virtual so it is never mapped on the user's desktop.

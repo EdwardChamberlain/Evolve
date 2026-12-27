@@ -7,17 +7,16 @@ above z=5", "separate the assembly along the parting plane".
 import json
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Box, export_step
 import pytest
-from cadquery import exporters
 
 from agentcad.cli import cli
 
 
 def _box_step(directory: Path, name: str = "box.step") -> Path:
-    box = cq.Workplane("XY").box(20, 20, 20)
+    box = Box(20, 20, 20)
     path = directory / name
-    exporters.export(box, str(path))
+    export_step(box, str(path))
     return path
 
 
@@ -147,31 +146,3 @@ show_object(below)
         # Error should mention the invalid string and list valid options.
         assert "qq" in text or "invalid" in text or "plane" in text
         assert "Traceback" not in result.output
-
-
-# --- CQ-side validation ----------------------------------------------------
-
-class TestSplitByPlaneInCadqueryScriptFails:
-    def test_cq_script_using_split_by_plane_fails_with_kernel_neutral_hint(
-        self, runner, isolated_dir
-    ):
-        _init_and_import(runner, isolated_dir)
-        (isolated_dir / "edit.py").write_text(
-            '''import cadquery as cq
-from cadquery import importers
-base = importers.importStep("v1_part/output.step")
-below, above = split_by_plane(base, "XY")
-show_object(below)
-'''
-        )
-        result = runner.invoke(
-            cli,
-            [
-                "run", "edit.py", "--output", "should_fail",
-                "--runtime", "cadquery",
-            ],
-        )
-        assert result.exit_code != 0
-        text = result.output.lower()
-        assert "split_by_plane" in text
-        assert "build123d" in text or "importers" in text

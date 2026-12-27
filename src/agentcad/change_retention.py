@@ -12,6 +12,7 @@ import click
 
 from agentcad.change_store import ChangeStore, ChangeStoreError
 from agentcad.project import ProjectError, get_project
+from agentcad.runners import RUNTIME
 
 
 def change_options(function):
@@ -183,7 +184,7 @@ def begin_run_change():
         source=source,
         source_name=name,
         model={
-            "runtime": ctx.meta.get("run_runtime"),
+            "runtime": RUNTIME,
             "params": ctx.params.get("params"),
             "validation_profile": ctx.params.get("validation_profile", "deliverable"),
         },

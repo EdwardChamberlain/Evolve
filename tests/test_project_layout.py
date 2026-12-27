@@ -1,19 +1,11 @@
 """Artifact location is a project contract, independent of invocation cwd."""
 
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
 from agentcad.cli import cli
-
-# CadQuery is an optional extra; tests that build fixtures with it or pin a
-# project to it need the extra installed.
-requires_cadquery = pytest.mark.skipif(
-    importlib.util.find_spec("cadquery") is None,
-    reason="needs the optional cadquery extra",
-)
 
 
 def invoke(runner, *args):
@@ -35,7 +27,7 @@ def test_configured_live_viewer_owns_state_and_serves_build(runner, isolated_dir
     invoke(runner, "init", "--no-agent-setup")
     sources = isolated_dir / "source"
     sources.mkdir()
-    (sources / "model.py").write_text(SCRIPTS["build123d"])
+    (sources / "model.py").write_text(SCRIPT)
     monkeypatch.chdir(sources)
     try:
         first = invoke(runner, "run", "model.py", "--label", "first", "--no-daemon", "--no-diff")
@@ -128,23 +120,17 @@ def test_artifact_containment(isolated_dir):
         layout.artifact_path("escape/output.step")
 
 
-SCRIPTS = {
-    "build123d": 'show_object(Box(40, 30, 6) - Cylinder(3, 12), name="plate", id="plate")\n',
-    "cadquery": 'show_object(cq.Workplane("XY").box(40,30,6).faces(">Z").workplane().hole(6), name="plate")\n',
-}
+SCRIPT = 'show_object(Box(40, 30, 6) - Cylinder(3, 12), name="plate", id="plate")\n'
 
 
-@pytest.mark.parametrize(
-    "runtime", ["build123d", pytest.param("cadquery", marks=requires_cadquery)]
-)
 def test_real_build_and_readers_from_nested_directory(
-    runner, isolated_dir, monkeypatch, runtime
+    runner, isolated_dir, monkeypatch
 ):
     (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
-    invoke(runner, "init", "--runtime", runtime, "--no-agent-setup")
+    invoke(runner, "init", "--no-agent-setup")
     source = isolated_dir / "source"
     source.mkdir()
-    (source / "model.py").write_text(SCRIPTS[runtime])
+    (source / "model.py").write_text(SCRIPT)
     monkeypatch.chdir(source)
     first = invoke(
         runner,
@@ -160,7 +146,7 @@ def test_real_build_and_readers_from_nested_directory(
     step = Path(first["outputs"]["step"])
     assert step == isolated_dir / "build/v1_first/output.step"
     assert step.is_file()
-    assert first["runtime"] == runtime
+    assert first["runtime"] == "build123d"
     meta = json.loads((step.parent / "meta.json").read_text())
     assert meta["outputs"]["step"] == "v1_first/output.step"
     second = invoke(
@@ -241,7 +227,7 @@ def test_import_scaffold_and_recovery_use_external_root(
 
 def test_unwritable_root_fails_before_execution(runner, isolated_dir, monkeypatch):
     invoke(runner, "init", "--no-agent-setup")
-    (isolated_dir / "model.py").write_text(SCRIPTS["build123d"])
+    (isolated_dir / "model.py").write_text(SCRIPT)
 
     def denied(*args, **kwargs):
         raise PermissionError("test permission denied")
@@ -326,7 +312,7 @@ def test_configured_full_review_workflow(runner, isolated_dir):
     invoke(runner, "init", "--no-agent-setup")
     model = isolated_dir / "model.py"
     model.write_text(
-        SCRIPTS["build123d"]
+        SCRIPT
         + 'show_object(Box(4,4,4).translate((30,0,0)), id="spacer", name="Spacer")\n'
     )
     first = invoke(
@@ -359,12 +345,11 @@ def test_configured_full_review_workflow(runner, isolated_dir):
     assert not list(isolated_dir.glob("*.html"))
 
 
-@requires_cadquery
 def test_legacy_two_file_view_accepts_relative_paths(runner, isolated_dir):
-    import cadquery as cq
+    from build123d import Box, export_step
 
-    cq.exporters.export(
-        cq.Workplane("XY").box(10, 20, 5), str(isolated_dir / "source.step")
+    export_step(
+        Box(10, 20, 5), str(isolated_dir / "source.step")
     )
     invoke(runner, "export", "source.step", "--format", "glb", "--no-daemon")
     result = invoke(runner, "view", "source.glb", "source.glb")
@@ -376,7 +361,7 @@ def test_legacy_two_file_view_accepts_relative_paths(runner, isolated_dir):
 def test_dry_run_does_not_write_to_build(runner, isolated_dir):
     (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
-    (isolated_dir / "model.py").write_text(SCRIPTS["build123d"])
+    (isolated_dir / "model.py").write_text(SCRIPT)
     before = {
         p: p.read_bytes() for p in (isolated_dir / "build").rglob("*") if p.is_file()
     }
@@ -435,14 +420,13 @@ def test_daemon_forwards_override(runner, isolated_dir, monkeypatch):
     assert seen[0][-2:] == ["--build-dir", str(build)]
 
 
-@requires_cadquery
 def test_derived_exports_and_view_do_not_write_beside_source(runner, isolated_dir):
-    import cadquery as cq
+    from build123d import Box, export_step
 
     (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
-    cq.exporters.export(
-        cq.Workplane("XY").box(10, 20, 5), str(isolated_dir / "source.step")
+    export_step(
+        Box(10, 20, 5), str(isolated_dir / "source.step")
     )
     output = invoke(runner, "export", "source.step", "--format", "glb", "--no-daemon")
     assert Path(output["outputs"]["glb"]).is_relative_to(isolated_dir / "build/derived")
@@ -452,7 +436,6 @@ def test_derived_exports_and_view_do_not_write_beside_source(runner, isolated_di
     assert not (isolated_dir / "source_viewer.html").exists()
 
 
-@requires_cadquery
 def test_mcp_build_dir_parameter(runner, isolated_dir):
     from agentcad.mcp import server
 
@@ -462,15 +445,13 @@ def test_mcp_build_dir_parameter(runner, isolated_dir):
         "init",
         "--build-dir",
         str(build),
-        "--runtime",
-        "cadquery",
         "--no-agent-setup",
     )
     result = server.context(str(isolated_dir), build_dir=str(build))
     assert result["build_root"] == str(build)
     assert result["_exit_code"] == 0
     docs = server.docs("quickstart", cwd=str(isolated_dir), build_dir=str(build))
-    assert docs["runtime"] == "cadquery"
+    assert docs["runtime"] == "build123d"
     assert docs["build_root"] == str(build)
 
 
@@ -481,7 +462,7 @@ def test_daemon_handler_uses_override_and_restores_cwd(runner, isolated_dir):
     invoke(runner, "init", "--build-dir", str(build), "--no-agent-setup")
     source = isolated_dir / "source"
     source.mkdir()
-    (source / "model.py").write_text(SCRIPTS["build123d"])
+    (source / "model.py").write_text(SCRIPT)
     # A source marker makes relative overrides independent of the request cwd.
     (isolated_dir / "agentcad.toml").write_text('build_dir = "unused"\n')
     response = DaemonServer().handle_request(
@@ -516,7 +497,7 @@ def test_layout_is_frozen_before_script_changes_configuration(runner, isolated_d
     (isolated_dir / "model.py").write_text(
         "from pathlib import Path\n"
         'Path("agentcad.toml").write_text(\'build_dir = "changed"\\n\')\n'
-        + SCRIPTS["build123d"]
+        + SCRIPT
     )
     output = invoke(
         runner,
@@ -537,7 +518,7 @@ def test_layout_is_frozen_before_script_changes_configuration(runner, isolated_d
 def test_failure_and_invalid_import_keep_diagnostics_inside_build(runner, isolated_dir):
     (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
-    (isolated_dir / "model.py").write_text(SCRIPTS["build123d"])
+    (isolated_dir / "model.py").write_text(SCRIPT)
     invoke(
         runner,
         "run",

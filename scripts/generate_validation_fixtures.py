@@ -5,7 +5,7 @@ Each fixture is a small, original, synthetic shape that reproduces one class
 of disagreement between AgentCAD's kernel-only ``is_valid`` and the validity
 gate downstream consumers apply (closed shells plus a closed orientable
 manifold mesh). They are generated from source so they can live in the public
-repository, and a test pins the checked-in bytes to this generator.
+repository, and a test compares the checked-in geometry with this generator.
 
 See ``tests/fixtures/validation/catalog.json`` for what each case expects.
 """
@@ -16,9 +16,9 @@ import argparse
 import re
 from pathlib import Path
 
-import cadquery as cq
-from cadquery import exporters
+from build123d import Box, Face, Plane, Polyline, Pos, Shell, extrude, make_face
 from OCP.BRep import BRep_Builder
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
 from OCP.BRepBuilderAPI import (
     BRepBuilderAPI_MakeFace,
     BRepBuilderAPI_MakePolygon,
@@ -29,12 +29,14 @@ from OCP.BRepTools import BRepTools
 from OCP.gp import gp_Pnt, gp_Vec
 from OCP.TopoDS import TopoDS_Compound
 
+from agentcad.step_io import write_step_shape
+
 
 FIXED_STEP_TIMESTAMP = "2000-01-01T00:00:00"
 
 
 def _box(size=20.0, at=(0.0, 0.0, 0.0)):
-    return cq.Workplane("XY").box(size, size, size).translate(at).val()
+    return (Pos(*at) * Box(size, size, size)).solid()
 
 
 def _compound(*shapes):
@@ -43,12 +45,16 @@ def _compound(*shapes):
     builder.MakeCompound(compound)
     for shape in shapes:
         builder.Add(compound, shape.wrapped)
-    return cq.Shape.cast(compound)
+    return compound
+
+
+def _fused(a, b):
+    return BRepAlgoAPI_Fuse(a.wrapped, b.wrapped).Shape()
 
 
 def closed_box():
     """Control: one closed 20 mm cube. Passes every layer."""
-    return _box()
+    return _box().wrapped
 
 
 def open_shell():
@@ -58,8 +64,8 @@ def open_shell():
     "volume" is meaningless.
     """
     box = _box()
-    faces = [f for f in box.Faces() if f.Center().z < 9.9]
-    return cq.Shell.makeShell(faces)
+    faces = [f for f in box.faces() if f.center().Z < 9.9]
+    return Shell(faces).wrapped
 
 
 def touching_edge_solids():
@@ -71,14 +77,14 @@ def touching_edge_solids():
     """
     a = _box(10, (0, 0, 0))
     b = _box(10, (10, 10, 0))
-    return a.fuse(b)
+    return _fused(a, b)
 
 
 def touching_vertex_solids():
     """Two 10 mm cubes that touch only at one corner, fused. Same guard."""
     a = _box(10, (0, 0, 0))
     c = _box(10, (10, 10, 10))
-    return a.fuse(c)
+    return _fused(a, c)
 
 
 def nonmanifold_sewn_cubes():
@@ -92,10 +98,10 @@ def nonmanifold_sewn_cubes():
     sewing = BRepBuilderAPI_Sewing(1e-6)
     sewing.SetNonManifoldMode(True)
     for cube in (_box(10, (0, 0, 0)), _box(10, (10, 10, 0))):
-        for face in cube.Faces():
+        for face in cube.faces():
             sewing.Add(face.wrapped)
     sewing.Perform()
-    return cq.Shape.cast(sewing.SewedShape())
+    return sewing.SewedShape()
 
 
 def loose_face_compound():
@@ -105,7 +111,7 @@ def loose_face_compound():
     ignored by every current metric.
     """
     box = _box()
-    face = cq.Face.makePlane(5, 5, basePnt=cq.Vector(40, 0, 0))
+    face = Face.make_rect(5, 5, Plane((40, 0, 0)))
     return _compound(box, face)
 
 
@@ -137,13 +143,8 @@ def nonmanifold_edge_prism():
     the crossing edge, with zero net volume, and calls it valid. The mesh
     gate rejects the four-triangle edge.
     """
-    return (
-        cq.Workplane("XY")
-        .polyline([(0, 0), (20, 20), (20, 0), (0, 20)])
-        .close()
-        .extrude(5)
-        .val()
-    )
+    outline = Polyline((0, 0), (20, 20), (20, 0), (0, 20), close=True)
+    return extrude(make_face(outline), 5).wrapped
 
 
 def bowtie_prism_invalid():
@@ -158,7 +159,7 @@ def bowtie_prism_invalid():
         polygon.Add(gp_Pnt(x, y, 0))
     polygon.Close()
     face = BRepBuilderAPI_MakeFace(polygon.Wire(), True).Face()
-    return cq.Shape.cast(BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, 5)).Shape())
+    return BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, 5)).Shape()
 
 
 def validation_fixture_shapes():
@@ -195,9 +196,9 @@ def generate(output_dir: Path):
     for filename, shape in validation_fixture_shapes().items():
         destination = output_dir / filename
         if destination.suffix == ".brep":
-            BRepTools.Write_s(shape.wrapped, str(destination))
+            BRepTools.Write_s(shape, str(destination))
             continue
-        exporters.export(shape, str(destination))
+        write_step_shape(shape, destination)
         _normalize_step_header(destination)
 
 

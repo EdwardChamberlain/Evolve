@@ -1,9 +1,8 @@
 import json
 from pathlib import Path
 
-import cadquery as cq
+from build123d import Box, Cylinder, Pos, export_step
 import pytest
-from cadquery import exporters
 
 from agentcad.cli import cli
 from agentcad.export import export_glb
@@ -11,22 +10,16 @@ from agentcad.export import export_glb
 
 def _make_glb(directory):
     """Create a real GLB file in the given directory."""
-    box = cq.Workplane("XY").box(10, 10, 10).val().wrapped
+    box = Box(10, 10, 10).wrapped
     glb_path = directory / "output.glb"
     export_glb(box, str(glb_path))
     return glb_path
 
 
 def _make_two_hole_step(directory):
-    plate = cq.Workplane("XY").box(50, 20, 5)
-    cutters = (
-        cq.Workplane("XY")
-        .pushPoints([(-10, 0), (10, 0)])
-        .circle(3)
-        .extrude(10)
-    )
+    plate = Box(50, 20, 5)
     step_path = directory / "two_holes.step"
-    exporters.export(plate.cut(cutters), str(step_path))
+    export_step(plate - Pos(-10, 0, 0) * Cylinder(3, 20) - Pos(10, 0, 0) * Cylinder(3, 20), str(step_path))
     return step_path
 
 
@@ -68,10 +61,9 @@ def test_view_glb_returns_json(runner, isolated_dir, monkeypatch):
 
 def test_view_step_auto_exports(runner, isolated_dir, monkeypatch):
     # Create a STEP file
-    box = cq.Workplane("XY").box(10, 10, 10)
+    box = Box(10, 10, 10)
     step_path = isolated_dir / "output.step"
-    from cadquery import exporters
-    exporters.export(box, str(step_path))
+    export_step(box, str(step_path))
 
     opened_urls = []
     monkeypatch.setattr("webbrowser.open", lambda url: opened_urls.append(url))
@@ -119,7 +111,7 @@ def test_view_relative_path(runner, isolated_dir, monkeypatch):
 
 def _make_glb_named(directory, name, size=10):
     """Create a GLB with a custom filename and size."""
-    box = cq.Workplane("XY").box(size, size, size).val().wrapped
+    box = Box(size, size, size).wrapped
     glb_path = directory / f"{name}.glb"
     export_glb(box, str(glb_path))
     return glb_path
@@ -196,11 +188,10 @@ def test_view_two_files_side_by_side_markers(runner, isolated_dir, monkeypatch):
 
 def test_view_two_files_step_auto_converts(runner, isolated_dir, monkeypatch):
     """Both files auto-convert from STEP; STEP inputs also produce a side-by-side PNG for the agent."""
-    from cadquery import exporters as cq_exporters
     a_step = isolated_dir / "a.step"
     b_step = isolated_dir / "b.step"
-    cq_exporters.export(cq.Workplane("XY").box(10, 10, 10), str(a_step))
-    cq_exporters.export(cq.Workplane("XY").box(20, 20, 20), str(b_step))
+    export_step(Box(10, 10, 10), str(a_step))
+    export_step(Box(20, 20, 20), str(b_step))
     monkeypatch.setattr("webbrowser.open", lambda url: None)
 
     result = runner.invoke(cli, ["view", str(a_step), str(b_step)])
@@ -272,12 +263,11 @@ def test_view_two_glbs_no_png(runner, isolated_dir, monkeypatch):
 def test_view_exact_exception_is_attributed_and_projection_survives(
     runner, isolated_dir, monkeypatch
 ):
-    from cadquery import exporters as cq_exporters
 
     a_step = isolated_dir / "a.step"
     b_step = isolated_dir / "b.step"
-    cq_exporters.export(cq.Workplane("XY").box(10, 10, 10), str(a_step))
-    cq_exporters.export(cq.Workplane("XY").box(20, 20, 20), str(b_step))
+    export_step(Box(10, 10, 10), str(a_step))
+    export_step(Box(20, 20, 20), str(b_step))
 
     def fail_exact(*_args, **_kwargs):
         raise RuntimeError("injected view exact failure")
@@ -308,12 +298,11 @@ def test_view_exact_exception_is_attributed_and_projection_survives(
 def test_view_exact_timeout_preserves_projection(
     runner, isolated_dir, monkeypatch
 ):
-    from cadquery import exporters as cq_exporters
 
     a_step = isolated_dir / "a.step"
     b_step = isolated_dir / "b.step"
-    cq_exporters.export(cq.Workplane("XY").box(10, 10, 10), str(a_step))
-    cq_exporters.export(cq.Workplane("XY").box(20, 20, 20), str(b_step))
+    export_step(Box(10, 10, 10), str(a_step))
+    export_step(Box(20, 20, 20), str(b_step))
 
     def exact_timeout(*_args, **_kwargs):
         from agentcad.solid_compare import SolidComparison
@@ -613,25 +602,22 @@ def test_view_missing_spec_returns_json_error(runner, isolated_dir, monkeypatch)
 
 
 def _init_project_with_two_runs(runner, isolated_dir):
-    """Set up a project with two runs so diff has something to work with.
-
-    Scripts explicitly import cadquery — post-Phase-6 the no-import path
-    defaults to b3d, which doesn't inject ``cq``."""
+    """Set up a project with two runs so diff has something to work with."""
     runner.invoke(
         cli,
-        ["init", "--name", "diffproj", "--runtime", "cadquery"],
+        ["init", "--name", "diffproj"],
     )
     script_a = isolated_dir / "a.py"
     script_a.write_text(
-        "import cadquery as cq\n"
-        "result = cq.Workplane('XY').box(10, 10, 10)\n"
+        "from build123d import *\n"
+        "result = Box(10, 10, 10)\n"
         "show_object(result)\n"
     )
     runner.invoke(cli, ["run", "a.py", "--output", "a", "--no-preview"])
     script_b = isolated_dir / "b.py"
     script_b.write_text(
-        "import cadquery as cq\n"
-        "result = cq.Workplane('XY').box(20, 20, 20)\n"
+        "from build123d import *\n"
+        "result = Box(20, 20, 20)\n"
         "show_object(result)\n"
     )
     runner.invoke(cli, ["run", "b.py", "--output", "b", "--no-preview"])

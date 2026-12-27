@@ -2,7 +2,7 @@
 
 **CAD tool for AI agents.** Give your coding agent the ability to design 3D models.
 
-Your agent writes build123d Python scripts by default. agentcad handles execution, STEP export, PNG rendering, mesh export (STL/GLB/OBJ), geometric metrics, validation, diffing, and browser preview. CadQuery remains available as an explicit compatibility mode. Each command's final response is structured JSON on stdout.
+Your agent writes build123d Python scripts. agentcad handles execution, STEP export, PNG rendering, mesh export (STL/GLB/OBJ), geometric metrics, validation, diffing, and browser preview. Each command's final response is structured JSON on stdout.
 
 > **Reading the output:** the JSON response is written to **stdout**; human-readable progress and diagnostics go to **stderr**. Parse stdout as JSON and treat stderr as plain text — don't merge the streams with `2>&1` before a JSON parser, or the progress lines will break parsing. If you need both, capture them separately.
 
@@ -235,7 +235,7 @@ restart; approval for the previous recipient does not enable the new one.
 
 ## No boilerplate
 
-Scripts need zero imports. By default, build123d primitives, `show_object`, and agentcad edit helpers are pre-injected:
+Scripts need zero imports. build123d primitives, `show_object`, and agentcad edit helpers are pre-injected:
 
 ```python
 box = Box(10, 20, 5)
@@ -262,50 +262,8 @@ changing the name or ID does not create another instance. For intentional
 instances, use `from copy import deepcopy`, then copy the shape before positioning
 and capturing it. See `agentcad docs parts` for an example.
 
-`agentcad init` records build123d as the project runtime. That keeps the
-script API, built-in docs, and subsequent runs on one clear default.
-
-## CadQuery compatibility
-
-CadQuery remains supported for existing scripts and projects, but it is not
-the default authoring path and it is not installed by default. `pip install
-agentcad` ships build123d and the OpenCascade binding only. Enable the
-compatibility runtime with the optional extra:
-
-```bash
-pip install "agentcad[cadquery]"
-agentcad daemon restart   # if a daemon was already running
-```
-
-The extra pulls in CadQuery and its own dependency chain (CasADi and the
-COIN-OR solver libraries it bundles), which carries a larger third-party
-license surface than the default install. Selecting the CadQuery runtime
-without the extra returns a structured error naming this command. Adopting
-agentcad inside a product or hosted service? See
-[Incorporating agentcad into your project](https://agentcad.dev/incorporating-agentcad).
-
-For a CadQuery project:
-
-```bash
-agentcad init --name legacy-model --runtime cadquery
-agentcad docs quickstart --runtime cadquery
-agentcad run script.py --label first
-```
-
-For a one-off CadQuery script inside a build123d project:
-
-```bash
-agentcad docs preamble --runtime cadquery
-agentcad run legacy.py --label legacy --runtime cadquery
-```
-
-Keep each script on one CAD API. Conflicting imports, including mixed imports,
-are rejected against the project runtime before daemon startup or version
-creation, with guidance for fixing the script or intentionally overriding the
-runtime. Unpinned projects still detect the runtime and reject ambiguous scripts.
-Run responses identify the selection in `runtime_source` (`command`, `project`,
-or `detection`, which includes the default fallback). Run
-`agentcad docs runtimes` for the complete dispatch contract.
+CadQuery scripts are not supported. `agentcad docs porting` shows the same
+shapes in both APIs; existing STEP files and version histories stay readable.
 
 Before delivering a run's STEP, check `delivery_readiness.ready` in its response
 or saved `meta.json`. A successful kernel-profile run saves an intermediate
@@ -321,8 +279,6 @@ For native tool integration with Claude Code, Cursor, or Windsurf:
 ```bash
 pip install 'agentcad[mcp]'
 ```
-
-Extras combine: `pip install "agentcad[mcp,cadquery]"` installs both.
 
 For Claude Code, add to `.mcp.json` and use the absolute path to your virtual
 environment's Python:

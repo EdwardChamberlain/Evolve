@@ -15,9 +15,8 @@ python3.12 -m venv .venv
 
 Check `context.tool_version`. `init` installs the operating guide and creates
 project history. For an existing project, enter its source folder and run
-`context`; skip `init` and preserve its runtime and history. CadQuery is optional:
-install `agentcad[cadquery]==0.8.2` and use an explicitly CadQuery project for
-existing CadQuery scripts.
+`context`; skip `init` and preserve its history. CadQuery
+scripts are not supported; see `agentcad docs porting`.
 
 Save the [example script and spec](example.md). The commands below assume a new example project.
 

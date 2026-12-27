@@ -123,7 +123,7 @@ def _count_kernel_checks(monkeypatch):
 
 
 def _run(runner, isolated_dir, source, label):
-    assert runner.invoke(cli, ["init", "--runtime", "build123d"]).exit_code == 0
+    assert runner.invoke(cli, ["init"]).exit_code == 0
     (isolated_dir / "part.py").write_text(source)
     result = runner.invoke(cli, ["run", "part.py", "--label", label,
                                  "--no-preview", "--no-view", "--no-diff", "--no-daemon"])

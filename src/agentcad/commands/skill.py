@@ -12,12 +12,13 @@ from pathlib import Path
 import click
 from agentcad.project import get_project, project_options
 
-from agentcad.guide import effective_runtime, guide_body, guide_fingerprint, read_text_file
+from agentcad.guide import GUIDE_BODY, guide_fingerprint, read_text_file
+from agentcad.runners import RUNTIME
 
 
 SKILL_RELATIVE_PATH = Path(".claude") / "skills" / "agentcad" / "SKILL.md"
 
-_BUILD123D_FRONTMATTER = """\
+_FRONTMATTER = """\
 ---
 name: agentcad
 description: >
@@ -30,40 +31,24 @@ allowed-tools: Bash(agentcad:*)
 
 """
 
-_CADQUERY_FRONTMATTER = """\
----
-name: agentcad
-description: >
-  CAD tool for AI agents. Use when the user asks you to design, model, or build
-  a 3D object in an existing CadQuery compatibility project. agentcad
-  produces STEP files, PNG renders, mesh exports (STL/GLB/OBJ), and metrics.
-compatibility: Requires Python 3.10-3.12 and the CadQuery extra installed (pip install "agentcad[cadquery]").
-allowed-tools: Bash(agentcad:*)
----
 
-"""
+def _skill_content() -> str:
+    return _FRONTMATTER + GUIDE_BODY
 
 
-def _skill_content(runtime: str) -> str:
-    frontmatter = (
-        _CADQUERY_FRONTMATTER if runtime == "cadquery" else _BUILD123D_FRONTMATTER
-    )
-    return frontmatter + guide_body(runtime)
-
-
-def install_skill(cwd: Path, runtime: str) -> dict:
-    """Write the skill file for ``runtime`` and return install evidence."""
+def install_skill(cwd: Path) -> dict:
+    """Write the skill file and return install evidence."""
     skill_path = cwd / SKILL_RELATIVE_PATH
     skill_path.parent.mkdir(parents=True, exist_ok=True)
-    skill_path.write_text(_skill_content(runtime), encoding="utf-8")
+    skill_path.write_text(_skill_content(), encoding="utf-8")
     return {
-        "runtime": runtime,
+        "runtime": RUNTIME,
         "path": str(skill_path),
-        "guide_fingerprint": guide_fingerprint(runtime),
+        "guide_fingerprint": guide_fingerprint(),
     }
 
 
-def skill_status(cwd: Path, runtime: str) -> dict:
+def skill_status(cwd: Path) -> dict:
     """Report whether the installed skill matches this package's guide."""
     skill_path = cwd / SKILL_RELATIVE_PATH
     if not skill_path.exists():
@@ -74,7 +59,7 @@ def skill_status(cwd: Path, runtime: str) -> dict:
         return {"state": "stale", "path": str(skill_path)}
     except OSError:
         return {"state": "missing", "path": str(skill_path)}
-    state = "current" if installed == _skill_content(runtime) else "stale"
+    state = "current" if installed == _skill_content() else "stale"
     return {"state": state, "path": str(skill_path)}
 
 
@@ -85,34 +70,21 @@ def skill():
 
 
 @skill.command()
-@click.option(
-    "--runtime",
-    default=None,
-    type=click.Choice(["cadquery", "build123d"]),
-    help="Show the skill for an explicit runtime instead of the project mode.",
-)
-def show(runtime):
+def show():
     """Print the skill file content as JSON."""
-    runtime = effective_runtime(runtime)
     click.echo(json.dumps({
         "command": "skill show",
         "status": "success",
-        "runtime": runtime,
-        "guide_fingerprint": guide_fingerprint(runtime),
-        "content": _skill_content(runtime),
+        "runtime": RUNTIME,
+        "guide_fingerprint": guide_fingerprint(),
+        "content": _skill_content(),
     }))
 
 
 @skill.command()
-@click.option(
-    "--runtime",
-    default=None,
-    type=click.Choice(["cadquery", "build123d"]),
-    help="Install the skill for an explicit runtime instead of the project mode.",
-)
-def install(runtime):
+def install():
     """Install the agent skill to .claude/skills/agentcad/SKILL.md."""
-    result = install_skill(get_project().project_root, effective_runtime(runtime))
+    result = install_skill(get_project().project_root)
     click.echo(json.dumps({
         "command": "skill install",
         "status": "success",

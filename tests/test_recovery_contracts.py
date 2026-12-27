@@ -19,7 +19,7 @@ def _assert_no_artifact_recovery(payload, *, script, label):
     assert payload["outputs"]["step"] is None
     assert "No STEP was created" in payload["message"]
     assert payload["next_actions"] == [
-        f"agentcad run {script} --label {label}"
+        f"agentcad run {script} --label {label} --no-daemon"
     ]
 
 

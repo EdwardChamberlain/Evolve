@@ -1,32 +1,25 @@
 import json
 
-import cadquery as cq
+from build123d import Box, Compound, Cylinder, Pos, export_step
 import pytest
-from cadquery import exporters
 
 from agentcad.cli import cli
 
 
 def _plate_with_two_holes_step(directory, name="two_holes.step"):
-    plate = cq.Workplane("XY").box(50, 20, 5)
-    cutters = (
-        cq.Workplane("XY")
-        .pushPoints([(-10, 0), (10, 0)])
-        .circle(3)
-        .extrude(10)
-    )
-    part = plate.cut(cutters)
+    plate = Box(50, 20, 5)
+    part = plate - Pos(-10, 0, 0) * Cylinder(3, 20) - Pos(10, 0, 0) * Cylinder(3, 20)
     path = directory / name
-    exporters.export(part, str(path))
+    export_step(part, str(path))
     return path
 
 
 def _overlapping_compound_step(directory, name="overlapping.step"):
-    first = cq.Workplane("XY").box(10, 10, 10).val()
-    second = cq.Workplane("XY").box(10, 10, 10).translate((5, 0, 0)).val()
-    compound = cq.Compound.makeCompound([first, second])
+    first = Box(10, 10, 10)
+    second = Pos(5, 0, 0) * Box(10, 10, 10)
+    compound = Compound([first, second])
     path = directory / name
-    exporters.export(compound, str(path))
+    export_step(compound, str(path))
     return path
 
 

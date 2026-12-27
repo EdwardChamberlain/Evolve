@@ -1,7 +1,7 @@
 """Shared geometric feature probes for retained checks and ``check-spec``.
 
-These helpers deliberately work on raw OCCT shapes and plain dictionaries so
-the build123d and CadQuery runtimes can share one measurement vocabulary. A
+These helpers deliberately work on raw OCCT shapes and plain dictionaries,
+so every caller shares one measurement vocabulary. A
 probe box is always ``[xmin, ymin, zmin, xmax, ymax, zmax]`` in the assembly
 frame and may include negative coordinates (models may place floors below
 ``z=0``).

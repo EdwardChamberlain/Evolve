@@ -17,7 +17,7 @@ show_object(Box(length, width, 5))
 
 
 def _two_versions(runner, isolated_dir):
-    runner.invoke(cli, ["init", "--name", "p", "--runtime", "build123d"])
+    runner.invoke(cli, ["init", "--name", "p"])
     (isolated_dir / "s.py").write_text(B3D_PARAM)
     runner.invoke(cli, ["run", "s.py", "--output", "base", "--no-preview"])
     runner.invoke(cli, ["run", "s.py", "--output", "wide", "--no-preview",

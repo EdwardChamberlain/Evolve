@@ -19,16 +19,14 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install agentcad + test dependencies + CadQuery extra
-        # The full profile. The CadQuery compatibility suite in tests/ builds
-        # its fixtures with CadQuery, so it only collects here.
-        run: pip install -e .[mcp,dev,cadquery]
+      - name: Install agentcad + test dependencies
+        run: pip install -e .[mcp,dev]
 
-      - name: Verify both runtimes import on a clean install
+      - name: Verify build123d imports on a clean install
         # Catches dependency-resolution breakage (e.g. a second OCP generation
         # pulled in by an unpinned transitive dep) that pip and `pip check`
         # both miss. Nothing else in this workflow imports build123d.
-        run: python -c "import build123d, cadquery; print(build123d.__version__)"
+        run: python -c "import build123d; print(build123d.__version__)"
 
       - name: Collect tests
         run: pytest --collect-only -q
@@ -62,15 +60,13 @@ jobs:
         run: pytest tests/test_daemon_state.py tests/test_daemon_platform.py tests/test_daemon_election.py -q
 
       - name: Run daemon protocol and client guardrails
-        # Explicit selectors also exercise these CAD-free cases on the default
-        # profile, where the module's CadQuery integration cases are skipped.
         run: pytest tests/test_daemon.py::TestProtocol tests/test_daemon.py::TestSendRequest -q
 
       - name: Run interface and recovery guardrails under Xvfb
         # Copied CLI recovery actions include real PNG rendering.
         run: |
           xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
-            env LIBGL_ALWAYS_SOFTWARE=1 pytest tests/test_delivery_readiness.py tests/test_spec_evidence.py tests/test_validation_contract.py tests/test_feedback.py tests/test_feedback_reports.py tests/test_feedback_sharing.py tests/test_feedback_viewer.py tests/test_build_root_recovery.py tests/test_cli_input_recovery.py tests/test_session_logging_integration.py tests/test_text_encoding.py tests/test_help_consistency.py tests/test_package_positioning.py tests/test_docs.py tests/test_help.py tests/test_public_surface.py tests/test_project_viewer.py tests/test_canonical_viewer.py -q
+            env LIBGL_ALWAYS_SOFTWARE=1 pytest tests/test_delivery_readiness.py tests/test_spec_evidence.py tests/test_validation_contract.py tests/test_feedback.py tests/test_feedback_reports.py tests/test_feedback_sharing.py tests/test_feedback_viewer.py tests/test_build_root_recovery.py tests/test_cli_input_recovery.py tests/test_session_logging_integration.py tests/test_text_encoding.py tests/test_package_positioning.py tests/test_docs.py tests/test_help.py tests/test_public_surface.py tests/test_project_viewer.py tests/test_canonical_viewer.py -q
 
       - name: Run Linux render guardrails under Xvfb
         run: |
@@ -101,27 +97,22 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install the full profile on the oldest supported Python
-        # Include CadQuery so collection covers both runtime suites.
-        run: pip install -e .[mcp,dev,cadquery]
+      - name: Install on the oldest supported Python
+        run: pip install -e .[mcp,dev]
 
-      - name: Verify both CAD runtimes import
-        run: python -c "import build123d, cadquery; print(build123d.__version__)"
+      - name: Verify build123d imports
+        run: python -c "import build123d; print(build123d.__version__)"
 
       - name: Collect the complete suite
         run: pytest --collect-only -q
 
       - name: Verify TOML consumers and generated skill publication
         # These paths use tomli on 3.10; no rendering/display is needed.
-        run: pytest tests/test_generate_skill_md.py tests/test_package_positioning.py tests/test_cadquery_optional.py::TestPackaging tests/test_skill_publication.py -q
+        run: pytest tests/test_generate_skill_md.py tests/test_package_positioning.py tests/test_skill_publication.py -q
 
-  build123d-only:
+  build123d:
     runs-on: ubuntu-22.04
-    name: Default profile (no CadQuery extra)
-    # The contract of `pip install agentcad`: build123d + OCP only. A full
-    # environment cannot catch a hidden `import cadquery` on a shared command
-    # path, so this profile exists to keep the default install honest. See
-    # docs/product-plans/cadquery-optional.md.
+    name: build123d command suites
     steps:
       - uses: actions/checkout@v4
 
@@ -131,23 +122,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install agentcad + test dependencies (no cadquery extra)
+      - name: Install agentcad + test dependencies
         run: pip install -e .[mcp,dev]
 
-      - name: Verify CadQuery and CasADi are absent
-        run: |
-          python - <<'PY'
-          import importlib.util, sys
-          missing = [m for m in ("cadquery", "casadi") if importlib.util.find_spec(m) is None]
-          if missing != ["cadquery", "casadi"]:
-              sys.exit(f"default profile must not include cadquery/casadi; found: {set(['cadquery','casadi']) - set(missing)}")
-          print("cadquery and casadi absent")
-          PY
-          python -c "import build123d; print(build123d.__version__)"
-
-      - name: Collect tests on the default profile
-        # The repo conftest skips CadQuery-fixture modules here; collection
-        # must still succeed for everything else.
+      - name: Collect tests
         run: pytest --collect-only -q
 
       - name: Run geometry metric, contact and timing regressions
@@ -158,12 +136,12 @@ jobs:
 
       - name: Install Linux render smoke dependencies
         # The contract test and tests_b3d/test_render_cmd.py render PNGs,
-        # which needs an X11/GLX display on Linux (see the full-profile job).
+        # which needs an X11/GLX display on Linux.
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y xvfb xauth libgl1-mesa-dri
 
-      - name: Run the optional-extra contract + build123d command suites
+      - name: Run the build123d command suites
         run: |
           xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
             env LIBGL_ALWAYS_SOFTWARE=1 pytest \
@@ -192,21 +170,19 @@ jobs:
             tests_b3d/test_generated_inspection.py \
             tests_b3d/test_mcp_import.py \
             tests_b3d/test_import_retries.py \
-            tests/test_cadquery_optional.py tests/test_written_mesh_validation.py tests/test_run_guidance.py tests_b3d/test_step_output_contract.py tests_b3d/test_runner.py tests_b3d/test_export_cmd.py tests_b3d/test_render_cmd.py tests_b3d/test_inspect.py tests_b3d/test_diff.py tests_b3d/test_view.py tests_b3d/test_daemon_request_isolation.py tests_b3d/test_workspace_image_delivery.py -q
+            tests/test_written_mesh_validation.py tests/test_run_guidance.py tests_b3d/test_step_output_contract.py tests_b3d/test_runner.py tests_b3d/test_export_cmd.py tests_b3d/test_render_cmd.py tests_b3d/test_inspect.py tests_b3d/test_diff.py tests_b3d/test_view.py tests_b3d/test_daemon_request_isolation.py tests_b3d/test_workspace_image_delivery.py -q
 
-      - name: Run default-profile daemon election and state guardrails
+      - name: Run daemon election and state guardrails
         run: pytest tests/test_daemon_state.py tests/test_daemon_election.py tests/test_daemon_platform.py -q
 
       - name: Run daemon protocol and client guardrails
-        # Explicit selectors also exercise these CAD-free cases on the default
-        # profile, where the module's CadQuery integration cases are skipped.
         run: pytest tests/test_daemon.py::TestProtocol tests/test_daemon.py::TestSendRequest -q
 
       - name: Run interface and recovery guardrails under Xvfb
         # Copied CLI recovery actions include real PNG rendering.
         run: |
           xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \
-            env LIBGL_ALWAYS_SOFTWARE=1 pytest tests/test_delivery_readiness.py tests/test_spec_evidence.py tests/test_validation_contract.py tests/test_feedback.py tests/test_feedback_reports.py tests/test_feedback_sharing.py tests/test_feedback_viewer.py tests/test_build_root_recovery.py tests/test_cli_input_recovery.py tests/test_session_logging_integration.py tests/test_text_encoding.py tests/test_help_consistency.py tests/test_package_positioning.py tests/test_docs.py tests/test_help.py tests/test_public_surface.py tests/test_canonical_viewer.py tests/test_viewer_config.py tests/test_section_cavity.py -q
+            env LIBGL_ALWAYS_SOFTWARE=1 pytest tests/test_delivery_readiness.py tests/test_spec_evidence.py tests/test_validation_contract.py tests/test_feedback.py tests/test_feedback_reports.py tests/test_feedback_sharing.py tests/test_feedback_viewer.py tests/test_build_root_recovery.py tests/test_cli_input_recovery.py tests/test_session_logging_integration.py tests/test_text_encoding.py tests/test_package_positioning.py tests/test_docs.py tests/test_help.py tests/test_public_surface.py tests/test_canonical_viewer.py tests/test_viewer_config.py tests/test_section_cavity.py -q
 
       - name: Run the PCB enclosure recipe tests
         run: python -m pytest recipes/pcb_enclosure -q
@@ -223,7 +199,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install agentcad + test dependencies (default profile)
+      - name: Install agentcad + test dependencies
         run: pip install -e .[mcp,dev]
 
       - name: Collect tests
@@ -257,9 +233,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install agentcad + browser test dependencies
-        # tests/test_viewer_browser.py builds its fixtures through a CadQuery
-        # project, so this job uses the full profile.
-        run: pip install -e .[mcp,dev,cadquery]
+        run: pip install -e .[mcp,dev]
 
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium

@@ -59,7 +59,6 @@ def main() -> int:
             script.write_text(SCRIPT.format(size=20))
             init, _ = _invoke_json(runner, [
                 "init", "--name", "daemon-progress-verification",
-                "--runtime", "build123d",
             ])
             baseline, _ = _invoke_json(runner, [
                 "run", "model.py", "--output", "baseline",

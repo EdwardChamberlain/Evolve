@@ -1,6 +1,5 @@
 """Experimental working geometry, accepted delivery and pinned reviews differ."""
 
-# collect-on-default-profile
 
 import json
 import asyncio

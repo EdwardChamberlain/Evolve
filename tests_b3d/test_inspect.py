@@ -19,7 +19,7 @@ show_object(plate - hole)
 
 
 def _run(runner, isolated_dir, script):
-    runner.invoke(cli, ["init", "--name", "p", "--runtime", "build123d"])
+    runner.invoke(cli, ["init", "--name", "p"])
     (isolated_dir / "s.py").write_text(script)
     runner.invoke(cli, ["run", "s.py", "--output", "v", "--no-preview"])
     return isolated_dir / "v1_v" / "output.step"

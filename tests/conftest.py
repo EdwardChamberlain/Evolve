@@ -18,7 +18,7 @@ def real_world_step():
     """Path to the Pump Manifold v3 fixture — a real Fusion-exported AP214
     STEP. Use for tests that need real-world topology characteristics
     (118 faces, asymmetric face_orientations, AP214 schema) rather than
-    cadquery-generated synthetic geometry."""
+    script-generated synthetic geometry."""
     p = _FIXTURES_DIR / "pump_manifold.step"
     if not p.exists():
         pytest.skip(f"real-world fixture missing: {p}")

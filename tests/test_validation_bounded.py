@@ -141,7 +141,7 @@ def test_real_worker_is_killed_at_the_budget(monkeypatch):
 
 
 def _run(runner, isolated_dir, label):
-    assert runner.invoke(cli, ["init", "--runtime", "build123d"]).exit_code == 0
+    assert runner.invoke(cli, ["init"]).exit_code == 0
     (isolated_dir / "part.py").write_text("show_object(Box(10, 20, 5))")
     return runner.invoke(cli, ["run", "part.py", "--label", label,
                                "--no-preview", "--no-view", "--no-diff", "--no-daemon"])
@@ -183,9 +183,9 @@ def test_run_uses_the_worker_for_large_files_and_reports_it(runner, isolated_dir
 def test_import_uses_the_bounded_validator(runner, isolated_dir, monkeypatch):
     import shutil
     _use_worker(monkeypatch)
-    assert runner.invoke(cli, ["init", "--runtime", "build123d"]).exit_code == 0
+    assert runner.invoke(cli, ["init"]).exit_code == 0
     shutil.copyfile(FIXTURES / "closed_box.step", isolated_dir / "box.step")
-    result = runner.invoke(cli, ["import", "box.step", "--label", "box", "--no-daemon"])
+    result = runner.invoke(cli, ["import", "box.step", "--label", "box", "--no-daemon", "--full-response"])
     assert result.exit_code == 0, result.output
     data = json.loads(result.stdout)
     assert data["validation"]["worker"] == "subprocess"

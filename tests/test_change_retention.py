@@ -1,9 +1,7 @@
 """Retained attempts through real command paths, not a second build engine."""
 
-# collect-on-default-profile
 
 import hashlib
-import importlib.util
 import json
 import subprocess
 import sys
@@ -21,15 +19,10 @@ plate = Box(60, 30, 6) - Pos(-20, 0, 0) * Cylinder(3, 12) - Pos(20, 0, 0) * Cyli
 bracket = fillet(plate.edges().filter_by(Axis.Z), radius=1)
 show_object(bracket, name="bracket")
 """
-CQ_BRACKET = """import cadquery as cq
-bracket = cq.Workplane("XY").box(60, 30, 6).faces(">Z").workplane().pushPoints([(-20, 0), (20, 0)]).hole(6)
-bracket = bracket.edges("|Z").fillet(1)
-show_object(bracket, name="bracket")
-"""
 
 
-def init(runner, runtime="build123d", build_dir=None):
-    args = ["init", "--name", "retention", "--runtime", runtime]
+def init(runner, build_dir=None):
+    args = ["init", "--name", "retention"]
     if build_dir:
         args += ["--build-dir", str(build_dir)]
     result = runner.invoke(cli, args)
@@ -241,30 +234,16 @@ def test_blocked_checks_follow_candidate_without_replacing_accepted_delivery(
         assert accepted_after_checks["accepted"]["revision_id"] == revision
 
 
-@pytest.mark.parametrize(
-    "runtime,source",
-    [
-        ("build123d", BRACKET),
-        pytest.param(
-            "cadquery",
-            CQ_BRACKET,
-            marks=pytest.mark.skipif(
-                importlib.util.find_spec("cadquery") is None,
-                reason="CadQuery compatibility extra is not installed",
-            ),
-        ),
-    ],
-)
 def test_success_returns_retained_inputs_without_changing_normal_current(
-    runner, isolated_dir, runtime, source
+    runner, isolated_dir
 ):
-    init(runner, runtime)
-    (isolated_dir / "script.py").write_text(source)
+    init(runner)
+    (isolated_dir / "script.py").write_text(BRACKET)
     result, payload = run(runner)
     assert result.exit_code == 0, result.output
     ref = payload["change"]
     assert ref["status"] == "completed"
-    assert Path(ref["source"]).read_text() == source
+    assert Path(ref["source"]).read_text() == BRACKET
     assert Path(ref["geometry"]).read_bytes() == Path(payload["outputs"]["step"]).read_bytes()
     saved = ChangeStore(isolated_dir).read(ref["revision_id"])
     assert saved["receipt"]["validation_state"] == "valid"

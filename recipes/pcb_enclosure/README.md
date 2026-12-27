@@ -29,7 +29,7 @@ Use Python 3.10–3.12 with `agentcad` installed. Copy this entire directory int
 your project and run the commands **from the copied directory**:
 
 ```console
-agentcad init --name pcb-enclosure --runtime build123d
+agentcad init --name pcb-enclosure
 agentcad run example.py --label pcb_v1 --render iso
 ```
 

@@ -15,16 +15,14 @@ from OCP.GProp import GProp_GProps
 from OCP.TopAbs import TopAbs_SOLID
 from OCP.TopExp import TopExp_Explorer
 
+from agentcad.metrics import compute_metrics
 from agentcad.solid_compare import (
     approximate_compare_solid_volumes,
     compare_solid_volumes,
 )
 from agentcad.step_io import load_cad_shape
 from agentcad.render import render_comparison_source_views, render_diff_overlay
-# The fixture generator builds its geometry with CadQuery; skip cleanly on
-# the default (build123d-only) profile instead of failing at collection.
-pytest.importorskip("cadquery")
-from scripts.generate_comparison_fixtures import shared_location_pair  # noqa: E402
+from scripts.generate_comparison_fixtures import shared_location_pair
 
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "comparison"
@@ -227,7 +225,12 @@ def test_checked_in_fixtures_stay_small_enough_for_the_public_repo():
         assert path.stat().st_size < 1_000_000, path.name
 
 
-def test_checked_in_steps_match_the_deterministic_generator(tmp_path):
+def _measurements(path):
+    metrics = compute_metrics(load_cad_shape(path))
+    return {**metrics["dimensions"], "volume": metrics["volume"], "area": metrics["surface_area"]}
+
+
+def test_checked_in_steps_match_the_generator(tmp_path):
     script = Path(__file__).parents[1] / "scripts" / "generate_comparison_fixtures.py"
     completed = subprocess.run(
         [sys.executable, str(script), "--output-dir", str(tmp_path)],
@@ -241,10 +244,11 @@ def test_checked_in_steps_match_the_deterministic_generator(tmp_path):
     checked_in = sorted(path.name for path in FIXTURE_DIR.glob("*.step"))
     generated = sorted(path.name for path in tmp_path.glob("*.step"))
     assert generated == checked_in
+    # Compare geometry, not bytes: STEP text depends on the kernel build.
     for filename in checked_in:
-        assert (tmp_path / filename).read_bytes() == (
-            FIXTURE_DIR / filename
-        ).read_bytes()
+        assert _measurements(tmp_path / filename) == pytest.approx(
+            _measurements(FIXTURE_DIR / filename), abs=1e-3
+        ), filename
 
 
 def test_baseline_harness_records_real_cli_phases_for_one_case():

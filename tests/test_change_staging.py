@@ -1,8 +1,6 @@
 """Stage, inspect and explicitly accept the exact saved CAD revision."""
 
-# collect-on-default-profile
 
-import importlib.util
 import json
 import asyncio
 import shlex
@@ -17,10 +15,6 @@ QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 BRACKET = """plate = Box(60, 30, 6) - Pos(-20, 0, 0) * Cylinder(3, 12) - Pos(20, 0, 0) * Cylinder(3, 12)
 show_object(fillet(plate.edges().filter_by(Axis.Z), radius=1), name="bracket")
 """
-CQ_BRACKET = """import cadquery as cq
-part = cq.Workplane('XY').box(60,30,6).faces('>Z').workplane().pushPoints([(-20,0),(20,0)]).hole(6)
-show_object(part.edges('|Z').fillet(1), name='bracket')
-"""
 
 
 def invoke(runner, args, exit_code=0):
@@ -29,39 +23,25 @@ def invoke(runner, args, exit_code=0):
     return json.loads(result.stdout)
 
 
-def init(runner, runtime="build123d"):
-    return invoke(runner, ["init", "--name", "stage-review", "--runtime", runtime])
+def init(runner):
+    return invoke(runner, ["init", "--name", "stage-review"])
 
 
 def promote(runner, revision, key, *, exit_code=0):
     return invoke(runner, ["promote", "--experimental-changes", revision, "--idempotency-key", key], exit_code)
 
 
-@pytest.mark.parametrize(
-    "runtime,source",
-    [
-        ("build123d", BRACKET),
-        pytest.param(
-            "cadquery",
-            CQ_BRACKET,
-            marks=pytest.mark.skipif(
-                importlib.util.find_spec("cadquery") is None,
-                reason="optional CadQuery extra",
-            ),
-        ),
-    ],
-)
 def test_stage_and_promote_saved_bytes_without_executing_mutated_source(
-    runner, isolated_dir, runtime, source
+    runner, isolated_dir
 ):
-    init(runner, runtime)
+    init(runner)
     script = isolated_dir / "part.py"
-    script.write_text(source)
+    script.write_text(BRACKET)
     baseline = invoke(runner, ["run", "--experimental-changes", "part.py", "--label", "accepted", *QUIET])
     manifest_before = (isolated_dir / "agentcad.json").read_bytes()
     accepted_bytes = Path(baseline["outputs"]["step"]).read_bytes()
     script.write_text(
-        source.replace("60, 30, 6", "80, 30, 6").replace("60,30,6", "80,30,6")
+        BRACKET.replace("60, 30, 6", "80, 30, 6")
     )
     staged = invoke(runner, ["run", "--experimental-changes", "part.py", "--label", "longer", "--stage", *QUIET])
     revision = staged["change"]["revision_id"]
@@ -130,36 +110,16 @@ def test_staged_import_is_keyed_separately_from_automatic_import(runner, isolate
 
 
 @pytest.mark.parametrize("deferred", [False, True])
-@pytest.mark.parametrize(
-    "runtime,geometry",
-    [
-        (
-            "build123d",
-            "plate = Box(length, 30, 6) - Pos(-20, 0, 0) * Cylinder(3, 12) - Pos(20, 0, 0) * Cylinder(3, 12)\n"
-            "bracket = fillet(plate.edges().filter_by(Axis.Z), radius=1)\n"
-            "pin = Pos(0, 50, 0) * Cylinder(2, 12)\n",
-        ),
-        pytest.param(
-            "cadquery",
-            "import cadquery as cq\n"
-            "plate = cq.Workplane('XY').box(length, 30, 6).faces('>Z').workplane().pushPoints([(-20, 0), (20, 0)]).hole(6)\n"
-            "bracket = plate.edges('|Z').fillet(1)\n"
-            "pin = cq.Workplane('XY').center(0, 50).circle(2).extrude(12)\n",
-            marks=pytest.mark.skipif(
-                importlib.util.find_spec("cadquery") is None,
-                reason="optional CadQuery extra",
-            ),
-        ),
-    ],
-)
 def test_staged_promotion_preserves_parts_groups_and_parameter_overrides(
-    runner, isolated_dir, runtime, geometry, deferred
+    runner, isolated_dir, deferred
 ):
-    init(runner, runtime)
+    init(runner)
     script = isolated_dir / "assembly.py"
     script.write_text(
         "length = 60\n"
-        + geometry
+        "plate = Box(length, 30, 6) - Pos(-20, 0, 0) * Cylinder(3, 12) - Pos(20, 0, 0) * Cylinder(3, 12)\n"
+        "bracket = fillet(plate.edges().filter_by(Axis.Z), radius=1)\n"
+        "pin = Pos(0, 50, 0) * Cylinder(2, 12)\n"
         + 'show_object(bracket, options={"id": "bracket", "name": "Mounting Bracket", "part_of": "mount", "group_color": "steelblue"})\n'
         + 'show_object(pin, options={"id": "pin", "name": "Pivot Pin", "part_of": "mount"})\n'
     )
