@@ -23,7 +23,7 @@ class TestLoadCadShape:
         assert not shape.IsNull()
 
     def test_loads_brep(self, tmp_path):
-        from OCP.BRepTools import BRepTools
+        from nanocct.BRepTools import BRepTools
         plate = Box(20, 20, 5)
         brep = tmp_path / "thing.brep"
         BRepTools.Write_s(plate.wrapped, str(brep))
@@ -97,7 +97,7 @@ class TestLoadCadShape:
         assert not shape.IsNull()
 
     def test_format_hint_loads_extensionless_brep(self, tmp_path):
-        from OCP.BRepTools import BRepTools
+        from nanocct.BRepTools import BRepTools
         plate = Box(20, 20, 5)
         blob = tmp_path / "brep-blob"
         BRepTools.Write_s(plate.wrapped, str(blob))

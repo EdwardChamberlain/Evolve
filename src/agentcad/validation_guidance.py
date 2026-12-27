@@ -172,8 +172,8 @@ def repair_guidance(report):
 
 def _connection_bounds(shape):
     """Conservative bounds for pruning, never evidence of physical contact."""
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
+    from nanocct.BRepBndLib import BRepBndLib
 
     try:
         bounds = Bnd_Box()
@@ -205,7 +205,7 @@ def part_connections(raw_parts, public_parts, *, tolerance_mm=0.01):
     distances order and prune exact checks; equal exact distances retain the
     first neighbor in input order, as in the exhaustive implementation.
     """
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
 
     warnings = []
     distances = {}
@@ -300,9 +300,9 @@ def part_connections(raw_parts, public_parts, *, tolerance_mm=0.01):
 def validation_markers(shape, report):
     """Polylines in CAD coordinates shared by the PNG and browser highlights."""
     from agentcad.topo_ids import pick_edge_topods, pick_face_topods, _indexed_map, _xyz, vertex_entries
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve
+    from nanocct.TopAbs import TopAbs_EDGE
+    from nanocct.TopExp import TopExp_Explorer
 
     markers = []
     closure = report["layers"].get("shell_closure", {})

@@ -64,11 +64,11 @@ def test_capture_writes_canonical_step(runner, b3d_project, construction, solids
     "export_step(parts=result, file_path='manual.step')",
     "export_step(result)",
     "export_step(result, 'missing-directory/manual.step')",
-    "from OCP.STEPControl import STEPControl_Writer\nSTEPControl_Writer().Write()",
+    "from nanocct.STEPControl import STEPControl_Writer\nSTEPControl_Writer().Write()",
     "import build123d.io",
     "from build123d.io import export_step",
     "from build123d.export import export_step",
-    "from build123d import io",
+    "from build123d import io\nio.export_step(result, 'manual.step')",
 ])
 def test_wrong_writer_returns_repair_and_no_step(runner, b3d_project, writer):
     script = b3d_project / "model.py"
@@ -108,7 +108,7 @@ def test_manual_writer_without_capture_gets_output_contract(runner, b3d_project)
     "import build123d as b3d\nb3d.export_step(result, 'manual.step')",
     "from build123d import export_step as save\nsave(result, 'manual.step')",
     "result.exportStep('manual.step')",
-    "from OCP.STEPControl import STEPControl_Writer as Writer\nwriter = Writer()",
+    "from nanocct.STEPControl import STEPControl_Writer as Writer\nwriter = Writer()",
 ])
 @pytest.mark.parametrize("no_daemon", [False, True])
 def test_manual_step_rejected_before_execution(runner, b3d_project, monkeypatch, writer, no_daemon):

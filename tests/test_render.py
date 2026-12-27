@@ -42,9 +42,9 @@ def test_linux_render_window_uses_virtual_x11_drawable(monkeypatch):
         def SetVirtual(self, value):
             calls.append(("virtual", value))
 
-    fake_xw = types.ModuleType("OCP.Xw")
+    fake_xw = types.ModuleType("nanocct.Xw")
     fake_xw.Xw_Window = FakeXwWindow
-    monkeypatch.setitem(sys.modules, "OCP.Xw", fake_xw)
+    monkeypatch.setitem(sys.modules, "nanocct.Xw", fake_xw)
     monkeypatch.setattr(render_module.sys, "platform", "linux")
 
     display_connection = object()

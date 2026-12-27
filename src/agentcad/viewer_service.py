@@ -99,7 +99,7 @@ class Handler(BaseHTTPRequestHandler):
                 from agentcad.commands.feedback import _resolve_feedback_url
 
                 self.reply(200, {"protocol": live.PROTOCOL, "instance": self.server.instance,
-                                 "version": __version__, "cad_loaded": "OCP" in sys.modules,
+                                 "version": __version__, "cad_loaded": "nanocct" in sys.modules,
                                  "feedback_recipient": _resolve_feedback_url()})
             return
         match = re.fullmatch(r"/projects/([a-f0-9]{64})/(.*)", path)

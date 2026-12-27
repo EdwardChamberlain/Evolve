@@ -3,9 +3,9 @@
 from pathlib import Path
 
 import pytest
-from OCP.BRepCheck import BRepCheck_Analyzer
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-from OCP.gp import gp_Pnt
+from nanocct.BRepCheck import BRepCheck_Analyzer
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+from nanocct.gp import gp_Pnt
 
 import agentcad.helpers as helpers
 from agentcad.helpers import safe_cut, safe_fuse, safe_intersection
@@ -117,8 +117,8 @@ def test_safe_fuse_uses_one_non_destructive_multi_tool_operation(monkeypatch):
         def Shape(self):
             return _box()
 
-        def DumpWarnings(self, output):
-            pass
+        def DumpWarnings(self):
+            return ""
 
     monkeypatch.setattr(helpers, "BOPAlgo_BOP", RecordingOperation)
 
@@ -143,8 +143,8 @@ def test_safe_boolean_rejects_invalid_tolerance(value):
 
 
 def test_safe_boolean_rejects_non_solid_input():
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.gp import gp_Dir, gp_Pln
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.gp import gp_Dir, gp_Pln
 
     face = BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(), gp_Dir(0, 0, 1))).Face()
     with pytest.raises(ValueError, match="positive-volume solid geometry"):
@@ -208,7 +208,7 @@ def test_safe_boolean_rejects_invalid_kernel_output(monkeypatch):
             return False
 
         def Shape(self):
-            from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon
+            from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakePolygon
 
             polygon = BRepBuilderAPI_MakePolygon()
             polygon.Add(gp_Pnt(0, 0, 0))
@@ -246,8 +246,8 @@ def test_safe_boolean_surfaces_kernel_error(monkeypatch):
         def HasErrors(self):
             return True
 
-        def DumpErrors(self, output):
-            output.write(b"simulated Boolean failure")
+        def DumpErrors(self):
+            return "simulated Boolean failure"
 
     monkeypatch.setattr(helpers, "BOPAlgo_BOP", ErrorOperation)
 

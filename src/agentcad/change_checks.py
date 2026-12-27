@@ -6,6 +6,7 @@ import math
 import re
 from pathlib import Path
 
+from agentcad.kernel import add_exact_bounds, box_limits
 from agentcad import change_contract as contract
 from agentcad.feature_checks import (
     check_positioned_cylinders,
@@ -180,16 +181,15 @@ def compile_policy(declaration, *, previous=None, core=False, profile="deliverab
 
 def measure_geometry(path: str | Path, probe_boxes=None) -> dict:
     """Measure the written STEP, retaining full precision and indexed face evidence."""
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
 
     from agentcad.feature_checks import extract_cylinders, material_volumes
     from agentcad.step_io import load_cad_shape
 
     shape = load_cad_shape(path)
     bounds = Bnd_Box()
-    BRepBndLib.AddOptimal_s(shape, bounds)
-    values = bounds.Get()
+    add_exact_bounds(shape, bounds)
+    values = box_limits(bounds)
     return {
         "dimensions": {a: values[i + 3] - values[i] for i, a in enumerate("xyz")},
         "cylinders": extract_cylinders(shape),

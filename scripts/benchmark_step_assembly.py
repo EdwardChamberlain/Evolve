@@ -23,18 +23,18 @@ from agentcad.topo_ids import face_entries, edge_entries, pick_face_topods, topo
 
 
 def _generated_fixture(path: Path, *, repeated: bool, count: int | None = None) -> Path:
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPCAFControl import STEPCAFControl_Writer
-    from OCP.STEPControl import STEPControl_AsIs
-    from OCP.TCollection import TCollection_ExtendedString
-    from OCP.TDataStd import TDataStd_Name
-    from OCP.TDocStd import TDocStd_Document
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.TopoDS import TopoDS_Compound
-    from OCP.XCAFDoc import XCAFDoc_DocumentTool
-    from OCP.gp import gp_Pnt, gp_Trsf, gp_Vec
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPCAFControl import STEPCAFControl_Writer
+    from nanocct.STEPControl import STEPControl_AsIs
+    from nanocct.TCollection import TCollection_ExtendedString
+    from nanocct.TDataStd import TDataStd_Name
+    from nanocct.TDocStd import TDocStd_Document
+    from nanocct.TopLoc import TopLoc_Location
+    from nanocct.TopoDS import TopoDS_Compound
+    from nanocct.XCAFDoc import XCAFDoc_DocumentTool
+    from nanocct.gp import gp_Pnt, gp_Trsf, gp_Vec
 
     from agentcad.native_io import silence_native_stdout
 
@@ -134,7 +134,7 @@ def main() -> int:
         "timing_note": "First read is process-local, not a cold filesystem guarantee; warm medians exclude first read.",
         "python": platform.python_version(),
         "platform": platform.platform(),
-        "versions": {p: importlib.metadata.version(p) for p in ("build123d", "cadquery-ocp")},
+        "versions": {p: importlib.metadata.version(p) for p in ("build123d", "nanocct")},
         "peak_process_rss_bytes": peak_rss,
         "measurements": measurements,
     }, indent=2))

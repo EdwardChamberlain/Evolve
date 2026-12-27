@@ -1,7 +1,7 @@
 """Occupied material, contact, and small clearances are distinct diagnostics."""
 import pytest
-from OCP.BRep import BRep_Builder
-from OCP.TopoDS import TopoDS_Compound
+from nanocct.BRep import BRep_Builder
+from nanocct.TopoDS import TopoDS_Compound
 from tests.test_part_connections import box, diagnose
 
 
@@ -45,8 +45,8 @@ def test_floating_flag_does_not_hide_overlapping_material():
 
 
 def test_containment_is_overlap():
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.gp import gp_Pnt
     inner = BRepPrimAPI_MakeBox(gp_Pnt(2,2,2), 1,1,1).Shape()
     _, parts, warnings = diagnose([box(0,size=10), inner])
     assert all(p['connection']['status'] == 'overlapping' for p in parts)
@@ -80,8 +80,8 @@ def test_thin_penetration_above_volume_resolution_is_not_touching():
 
 
 def test_surface_parts_do_not_establish_absence_of_solid_overlap():
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.gp import gp_Pln, gp_Pnt, gp_Dir
     face = BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(0,0,1),gp_Dir(0,0,1)),0,2,0,2).Face()
     _,parts,_ = diagnose([box(0),face])
     assert all(p['connection']['status'] == 'unavailable' for p in parts)

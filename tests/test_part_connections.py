@@ -3,10 +3,10 @@
 import copy
 
 import pytest
-from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
-from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
-from OCP.gp import gp_Pnt
+from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
+from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+from nanocct.gp import gp_Pnt
 
 from agentcad.validation_guidance import part_connections
 
@@ -73,7 +73,7 @@ def test_overlapping_bounds_do_not_establish_contact():
 
 
 def test_separated_repeated_parts_prune_exact_distance_calls(monkeypatch):
-    import OCP.BRepExtrema
+    import nanocct.BRepExtrema
 
     shapes = [box(x) for x in range(0, 300, 10)]
     expected = exhaustive(shapes)
@@ -83,7 +83,7 @@ def test_separated_repeated_parts_prune_exact_distance_calls(monkeypatch):
         calls.append((a, b))
         return BRepExtrema_DistShapeShape(a, b)
 
-    monkeypatch.setattr(OCP.BRepExtrema, "BRepExtrema_DistShapeShape", counted)
+    monkeypatch.setattr(nanocct.BRepExtrema, "BRepExtrema_DistShapeShape", counted)
     _, public, _ = diagnose(shapes)
     for part, (distance, neighbor) in zip(public, expected):
         assert part["connection"]["nearest_part_id"] == neighbor
@@ -93,7 +93,7 @@ def test_separated_repeated_parts_prune_exact_distance_calls(monkeypatch):
 
 
 def test_zero_distance_ties_keep_first_neighbor_in_input_order(monkeypatch):
-    import OCP.BRepExtrema
+    import nanocct.BRepExtrema
 
     calls = []
 
@@ -101,14 +101,14 @@ def test_zero_distance_ties_keep_first_neighbor_in_input_order(monkeypatch):
         calls.append((a, b))
         return BRepExtrema_DistShapeShape(a, b)
 
-    monkeypatch.setattr(OCP.BRepExtrema, "BRepExtrema_DistShapeShape", counted)
+    monkeypatch.setattr(nanocct.BRepExtrema, "BRepExtrema_DistShapeShape", counted)
     _, public, _ = diagnose([box(0)] * 12)
     assert [p["connection"]["nearest_part_id"] for p in public] == ["p1"] + ["p0"] * 11
     assert len(calls) < 20
 
 
 def test_required_distance_failure_remains_unavailable(monkeypatch):
-    import OCP.BRepExtrema
+    import nanocct.BRepExtrema
 
     class FailedDistance:
         def __init__(self, *args):
@@ -117,7 +117,7 @@ def test_required_distance_failure_remains_unavailable(monkeypatch):
         def IsDone(self):
             return False
 
-    monkeypatch.setattr(OCP.BRepExtrema, "BRepExtrema_DistShapeShape", FailedDistance)
+    monkeypatch.setattr(nanocct.BRepExtrema, "BRepExtrema_DistShapeShape", FailedDistance)
     _, public, _ = diagnose([box(0), box(4)])
     assert all(p["connection"]["status"] == "unavailable" for p in public)
 
@@ -135,8 +135,8 @@ def test_missing_bounds_fall_back_to_exact_checks(monkeypatch):
 
 def test_rotated_parts_keep_exact_nearest_results():
     import math
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
-    from OCP.gp import gp_Ax1, gp_Dir, gp_Trsf
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from nanocct.gp import gp_Ax1, gp_Dir, gp_Trsf
 
     rotation = gp_Trsf()
     rotation.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), math.pi / 4)

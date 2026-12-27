@@ -63,7 +63,7 @@ def test_named_assembly_import_issues_normalized_ids_and_targets_one_instance(
     assert after.volume < before.volume
     original_other = min(before.solids(), key=lambda s: s.center().Y)
     edited_other = min(after.solids(), key=lambda s: s.center().Y)
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
     from agentcad.topo_ids import _solid_volume
 
     for left, right in ((original_other, edited_other), (edited_other, original_other)):
@@ -174,8 +174,8 @@ def test_failed_inventory_preserves_usable_baseline_and_legacy_handoff(runner, i
 
 
 def test_brep_intake_marks_assembly_metadata_as_derived(runner, isolated_dir):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.BRepTools import BRepTools
 
     path = isolated_dir / "source.brep"
     BRepTools.Write_s(BRepPrimAPI_MakeBox(10, 20, 30).Shape(), str(path))

@@ -312,7 +312,7 @@ def test_docs_install_section(runner):
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
-    assert "Python 3.10-3.12" in content
+    assert "Python 3.12 or newer" in content
     assert "pip install" in content
 
 

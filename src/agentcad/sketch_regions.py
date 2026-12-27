@@ -108,8 +108,8 @@ def _face_plane(face):
     """Sketch plane of a planar face: a named plane when parallel to one,
     otherwise the face's own surface plane (origin = where it was drawn)."""
     from build123d import Plane, Vector
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Plane
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.GeomAbs import GeomAbs_Plane
 
     adaptor = BRepAdaptor_Surface(face.wrapped)
     if adaptor.GetType() != GeomAbs_Plane:
@@ -133,9 +133,9 @@ def _face_plane(face):
 def _edges_plane(edges):
     """Fit a plane through edges only (no faces given)."""
     from build123d import Compound, Vector
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.BRepLib import BRepLib_FindSurface
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.BRepLib import BRepLib_FindSurface
 
     found = BRepLib_FindSurface(Compound(edges).wrapped, 1e-6, True, True)
     if not found.Found():
@@ -195,8 +195,8 @@ def detect_plane(faces, edges, plane=None):
 def _split_regions(edges, plane, on_split=None):
     """Split one oversized face by every edge; keep pieces off the frame."""
     from build123d import Compound, Face, Plane, Vector
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Splitter
-    from OCP.TopTools import TopTools_ListOfShape
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Splitter
+    from agentcad.kernel import TopTools_ListOfShape
 
     box = Compound(edges).bounding_box()
     size = box.diagonal + 1.0
@@ -246,8 +246,8 @@ def _split_regions(edges, plane, on_split=None):
 def _clean_face(face):
     """Remove dangling/internal edges left inside a split piece and rebuild."""
     from build123d import Edge, Face, Wire
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_EXTERNAL, TopAbs_INTERNAL
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_EXTERNAL, TopAbs_INTERNAL
+    from nanocct.TopExp import TopExp_Explorer
 
     occurrences = []
     explorer = TopExp_Explorer(face.wrapped, TopAbs_EDGE)
@@ -344,7 +344,7 @@ def sketch_regions(*items, plane=None, min_area=None, naming=None, **named):
         A ShapeList of Faces with normals along the plane's z_dir, ordered
         in rows top to bottom, then left to right. ``regions[i]`` is the
         region labeled ``i`` by ``show_regions(regions)``. Extrude any
-        subset: ``extrude([regions[0], regions[2]], amount=5)``.
+        subset: ``extrude(regions.merged(0, 2), amount=5)``.
         Index numbers shift when sketch parameters change, so parametric
         scripts should select by description or position:
         ``regions.where(...)`` names a region by the named curves around it,
@@ -703,9 +703,9 @@ def _as_point(point, plane, extent):
 
 
 def _classify(face, world, tolerance):
-    from OCP.BRepClass import BRepClass_FaceClassifier
-    from OCP.gp import gp_Pnt
-    from OCP.TopAbs import TopAbs_IN, TopAbs_ON
+    from nanocct.BRepClass import BRepClass_FaceClassifier
+    from nanocct.gp import gp_Pnt
+    from nanocct.TopAbs import TopAbs_IN, TopAbs_ON
 
     state = BRepClass_FaceClassifier(
         face.wrapped, gp_Pnt(world.X, world.Y, world.Z), tolerance
@@ -787,9 +787,9 @@ def merge_regions(*faces, plane=None, _names=None):
     only at points, or not at all) and so cannot become one face.
     """
     from build123d import Compound, Face
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
-    from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
-    from OCP.TopTools import TopTools_ListOfShape
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Fuse
+    from nanocct.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
+    from agentcad.kernel import TopTools_ListOfShape
 
     faces = _region_faces(faces)
     if not faces:
@@ -845,8 +845,8 @@ def _local_xy(points, plane):
 
 def edge_points(edge, deflection):
     """Points along ``edge`` with chord error <= ``deflection``."""
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
-    from OCP.GCPnts import GCPnts_QuasiUniformDeflection
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve
+    from nanocct.GCPnts import GCPnts_QuasiUniformDeflection
 
     curve = BRepAdaptor_Curve(edge.wrapped)
     sampler = GCPnts_QuasiUniformDeflection(curve, deflection)

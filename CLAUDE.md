@@ -29,7 +29,7 @@ publish and skill-sync workflows are guarded so they cannot run here. Keep
 
 ## Development
 
-Use Python 3.10-3.12. The OpenCascade binding does not support Python 3.13+.
+Use Python 3.12 or newer, as build123d 0.15 requires.
 
 ```bash
 python3.12 -m venv .venv

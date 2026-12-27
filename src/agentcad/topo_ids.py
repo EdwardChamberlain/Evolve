@@ -25,14 +25,14 @@ from typing import Any
 
 def solid_entries(topo_shape, *, limit: int | None = None) -> list[dict]:
     """One dict per solid in `topo_shape`. IDs are 1-indexed."""
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopoDS import TopoDS
+    from nanocct.TopAbs import TopAbs_SOLID
+    import nanocct.TopoDS as TopoDS
 
     entries = []
     for i, raw in enumerate(_iter_indexed_map(topo_shape, TopAbs_SOLID), start=1):
         if _limit_reached(entries, limit):
             break
-        solid = TopoDS.Solid_s(raw)
+        solid = TopoDS.Solid(raw)
         entries.append({
             "id": i,
             "volume": _round(_solid_volume(solid)),
@@ -43,14 +43,14 @@ def solid_entries(topo_shape, *, limit: int | None = None) -> list[dict]:
 
 def face_entries(topo_shape, *, limit: int | None = None, legacy_normals: bool = False) -> list[dict]:
     """One dict per face in `topo_shape`. IDs are 1-indexed."""
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopoDS import TopoDS
+    from nanocct.TopAbs import TopAbs_FACE
+    import nanocct.TopoDS as TopoDS
 
     entries = []
     for i, raw in enumerate(_iter_indexed_map(topo_shape, TopAbs_FACE), start=1):
         if _limit_reached(entries, limit):
             break
-        face = TopoDS.Face_s(raw)
+        face = TopoDS.Face(raw)
         area, centroid = _face_area_and_centroid(face)
         entries.append({
             "id": i,
@@ -109,19 +109,31 @@ def summary_entries(topo_shape, *, id_limit: int | None = None) -> dict:
         {kind: "other", curve_type: "BSplineCurve", count, ids: [...]},
       ]
     """
-    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
-    from OCP.GeomAbs import (
-        GeomAbs_BSplineCurve, GeomAbs_BSplineSurface,
-        GeomAbs_BezierCurve, GeomAbs_BezierSurface,
-        GeomAbs_Circle, GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Ellipse,
-        GeomAbs_Hyperbola, GeomAbs_Line, GeomAbs_OffsetCurve,
-        GeomAbs_OffsetSurface, GeomAbs_OtherCurve, GeomAbs_OtherSurface,
-        GeomAbs_Parabola, GeomAbs_Plane, GeomAbs_Sphere,
-        GeomAbs_SurfaceOfExtrusion, GeomAbs_SurfaceOfRevolution,
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from nanocct.GeomAbs import (
+        GeomAbs_BSplineCurve,
+        GeomAbs_BSplineSurface,
+        GeomAbs_BezierCurve,
+        GeomAbs_BezierSurface,
+        GeomAbs_Circle,
+        GeomAbs_Cone,
+        GeomAbs_Cylinder,
+        GeomAbs_Ellipse,
+        GeomAbs_Hyperbola,
+        GeomAbs_Line,
+        GeomAbs_OffsetCurve,
+        GeomAbs_OffsetSurface,
+        GeomAbs_OtherCurve,
+        GeomAbs_OtherSurface,
+        GeomAbs_Parabola,
+        GeomAbs_Plane,
+        GeomAbs_Sphere,
+        GeomAbs_SurfaceOfExtrusion,
+        GeomAbs_SurfaceOfRevolution,
         GeomAbs_Torus,
     )
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
-    from OCP.TopoDS import TopoDS
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    import nanocct.TopoDS as TopoDS
 
     surface_type_names = {
         GeomAbs_Plane: "Plane", GeomAbs_Cylinder: "Cylinder",
@@ -143,7 +155,7 @@ def summary_entries(topo_shape, *, id_limit: int | None = None) -> dict:
     # Cluster body accumulates ids + areas (for planar mean/min/max).
     face_buckets: dict[tuple, dict] = {}
     for face_id, raw in enumerate(_iter_indexed_map(topo_shape, TopAbs_FACE), start=1):
-        face = TopoDS.Face_s(raw)
+        face = TopoDS.Face(raw)
         try:
             adaptor = BRepAdaptor_Surface(face)
             kind = adaptor.GetType()
@@ -199,7 +211,7 @@ def summary_entries(topo_shape, *, id_limit: int | None = None) -> dict:
     # --- edges ------------------------------------------------------------
     edge_buckets: dict[tuple, dict] = {}
     for edge_id, raw in enumerate(_iter_indexed_map(topo_shape, TopAbs_EDGE), start=1):
-        edge = TopoDS.Edge_s(raw)
+        edge = TopoDS.Edge(raw)
         try:
             adaptor = BRepAdaptor_Curve(edge)
             kind = adaptor.GetType()
@@ -268,14 +280,14 @@ def summary_entries(topo_shape, *, id_limit: int | None = None) -> dict:
 def edge_entries(topo_shape, *, limit: int | None = None) -> list[dict]:
     """One dict per edge in `topo_shape`. IDs are 1-indexed.
     For closed edges (circles, splines), the two endpoints coincide."""
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopoDS import TopoDS
+    from nanocct.TopAbs import TopAbs_EDGE
+    import nanocct.TopoDS as TopoDS
 
     entries = []
     for i, raw in enumerate(_iter_indexed_map(topo_shape, TopAbs_EDGE), start=1):
         if _limit_reached(entries, limit):
             break
-        edge = TopoDS.Edge_s(raw)
+        edge = TopoDS.Edge(raw)
         length, p_first, p_last = _edge_geometry(edge)
         entries.append({
             "id": i,
@@ -287,21 +299,21 @@ def edge_entries(topo_shape, *, limit: int | None = None) -> list[dict]:
 
 def vertex_entries(topo_shape, *, limit: int | None = None) -> list[dict]:
     """Vertex IDs use the same indexed topology map as validation evidence."""
-    from OCP.BRep import BRep_Tool
-    from OCP.TopAbs import TopAbs_VERTEX
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRep import BRep_Tool
+    from nanocct.TopAbs import TopAbs_VERTEX
+    import nanocct.TopoDS as TopoDS
 
     entries = []
     for i, raw in enumerate(_iter_indexed_map(topo_shape, TopAbs_VERTEX), start=1):
         if _limit_reached(entries, limit):
             break
-        entries.append({"id": i, "location": _xyz(BRep_Tool.Pnt_s(TopoDS.Vertex_s(raw)))})
+        entries.append({"id": i, "location": _xyz(BRep_Tool.Pnt_s(TopoDS.Vertex(raw)))})
     return entries
 
 
 def topology_counts(topo_shape) -> dict:
     """Return total indexed feature counts without materializing entries."""
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SOLID
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SOLID
 
     return {
         "solids": _indexed_map(topo_shape, TopAbs_SOLID).Extent(),
@@ -312,8 +324,8 @@ def topology_counts(topo_shape) -> dict:
 
 def pick_face_topods(topo_shape, face_id: int):
     """Look up a TopoDS_Face by ID. Raises ValueError if out of range."""
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopoDS import TopoDS
+    from nanocct.TopAbs import TopAbs_FACE
+    import nanocct.TopoDS as TopoDS
 
     face_map = _indexed_map(topo_shape, TopAbs_FACE)
     if face_id < 1 or face_id > face_map.Extent():
@@ -322,13 +334,13 @@ def pick_face_topods(topo_shape, face_id: int):
             "IDs are 1-indexed). Run `agentcad inspect <file> --ids` to see "
             "current face IDs."
         )
-    return TopoDS.Face_s(face_map.FindKey(face_id))
+    return TopoDS.Face(face_map.FindKey(face_id))
 
 
 def pick_edge_topods(topo_shape, edge_id: int):
     """Look up a TopoDS_Edge by ID. Raises ValueError if out of range."""
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopoDS import TopoDS
+    from nanocct.TopAbs import TopAbs_EDGE
+    import nanocct.TopoDS as TopoDS
 
     edge_map = _indexed_map(topo_shape, TopAbs_EDGE)
     if edge_id < 1 or edge_id > edge_map.Extent():
@@ -337,7 +349,7 @@ def pick_edge_topods(topo_shape, edge_id: int):
             "IDs are 1-indexed). Run `agentcad inspect <file> --ids` to see "
             "current edge IDs."
         )
-    return TopoDS.Edge_s(edge_map.FindKey(edge_id))
+    return TopoDS.Edge(edge_map.FindKey(edge_id))
 
 
 # --- internals --------------------------------------------------------------
@@ -385,8 +397,8 @@ def _truncate_cluster_ids(
 
 def _indexed_map(topo_shape, topabs_kind):
     """Build OCCT's IndexedMapOfShape — same call inspect and pick share."""
-    from OCP.TopExp import TopExp
-    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from nanocct.TopExp import TopExp
+    from agentcad.kernel import TopTools_IndexedMapOfShape
 
     m = TopTools_IndexedMapOfShape()
     TopExp.MapShapes_s(topo_shape, topabs_kind, m)
@@ -401,8 +413,8 @@ def _iter_indexed_map(topo_shape, topabs_kind):
 
 
 def _solid_volume(solid) -> float:
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
 
     props = GProp_GProps()
     BRepGProp.VolumeProperties_s(solid, props)
@@ -410,8 +422,8 @@ def _solid_volume(solid) -> float:
 
 
 def _face_area_and_centroid(face):
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
 
     props = GProp_GProps()
     BRepGProp.SurfaceProperties_s(face, props)
@@ -422,10 +434,10 @@ def _face_normal(face, *, apply_placement=True):
     """Surface normal at the face's UV midpoint, accounting for orientation.
     Returns a {x, y, z} dict, or None if the surface has no defined normal
     at that parameter (rare — happens for degenerate or singular surfaces)."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.BRepTools import BRepTools
-    from OCP.GeomLProp import GeomLProp_SLProps
-    from OCP.TopAbs import TopAbs_REVERSED
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.BRepTools import BRepTools
+    from nanocct.GeomLProp import GeomLProp_SLProps
+    from nanocct.TopAbs import TopAbs_REVERSED
 
     try:
         umin, umax, vmin, vmax = BRepTools.UVBounds_s(face)
@@ -450,9 +462,9 @@ def _face_normal(face, *, apply_placement=True):
 
 def _edge_geometry(edge):
     """Return (length, first_point, last_point) for an edge."""
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
 
     props = GProp_GProps()
     BRepGProp.LinearProperties_s(edge, props)
@@ -465,11 +477,11 @@ def _edge_geometry(edge):
 
 
 def _bbox(shape) -> dict:
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
-    from OCP.BRepTools import BRepTools
+    from nanocct.Bnd import Bnd_Box
+    from agentcad.kernel import add_exact_bounds, box_limits
+    from nanocct.BRepTools import BRepTools
 
-    # AddOptimal_s, not Add_s — Add_s reads B-spline/NURBS bounds off the
+    # add_exact_bounds, not Add_s — Add_s reads B-spline/NURBS bounds off the
     # control-point poles, which sit outside the trimmed geometry and inflate
     # the box (see metrics.compute_metrics for the full rationale). Keeping
     # per-solid/per-face bboxes here on the same tight basis as the top-level
@@ -477,8 +489,8 @@ def _bbox(shape) -> dict:
     # per-body envelope larger than the whole-part one on NURBS geometry.
     BRepTools.Clean_s(shape)
     box = Bnd_Box()
-    BRepBndLib.AddOptimal_s(shape, box)
-    xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
+    add_exact_bounds(shape, box)
+    xmin, ymin, zmin, xmax, ymax, zmax = box_limits(box)
     return {
         "x": [_round(xmin), _round(xmax)],
         "y": [_round(ymin), _round(ymax)],

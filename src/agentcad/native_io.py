@@ -1,6 +1,6 @@
 """Helpers for safe interaction with C-extension I/O.
 
-OCP wraps OCCT (Open CASCADE), whose ``Message_DefaultMessenger`` writes
+OpenCascade wraps OCCT (Open CASCADE), whose ``Message_DefaultMessenger`` writes
 diagnostics directly to file descriptor 1 — bypassing Python's
 ``sys.stdout`` buffer entirely. That breaks any command whose contract is
 "stdout is parseable JSON" because the C-level writes land *before* our

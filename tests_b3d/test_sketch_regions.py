@@ -165,9 +165,11 @@ def test_extruding_a_chosen_subset_is_valid():
     assert part.volume == pytest.approx(5 * (regions[0].area + regions[2].area))
 
 
-def test_adjacent_regions_extrude_into_one_fused_solid():
+def test_adjacent_regions_need_merging_to_extrude_into_one_solid():
     regions = sketch_regions(Circle(R), Pos(8, 0) * Circle(R))
-    part = extrude([regions[0], regions[1]], amount=5)
+    # build123d 0.15 extrudes a list one face at a time; 0.10 fused them.
+    assert len(extrude([regions[0], regions[1]], amount=5).solids()) == 2
+    part = extrude(regions.merged(0, 1), amount=5)
     assert part.is_valid
     assert len(part.solids()) == 1
     assert part.volume == pytest.approx(5 * (regions[0].area + regions[1].area))

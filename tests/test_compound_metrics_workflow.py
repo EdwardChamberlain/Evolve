@@ -51,10 +51,10 @@ show_object(raise_annulus(base, center=(0,0), inner_diameter=8, outer_diameter=1
     assert measured_data["metrics"]["volume"] == pytest.approx(expected, abs=0.001)
     assert step.read_bytes() == before
     from agentcad.step_io import load_cad_shape
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
+    from nanocct.TopAbs import TopAbs_SOLID
+    from nanocct.TopExp import TopExp_Explorer
     shape = load_cad_shape(step)
     areas = GProp_GProps()
     BRepGProp.SurfaceProperties_s(shape, areas)

@@ -121,14 +121,15 @@ from build123d import Box
 show_object(Box(0, 0, 0))
 """
 INVALID_SOLID = """\
-from OCP.BRep import BRep_Builder
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-from OCP.TopoDS import TopoDS, TopoDS_Shell, TopoDS_Solid
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopAbs import TopAbs_FACE
+from nanocct.BRep import BRep_Builder
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+import nanocct.TopoDS as TopoDS
+from nanocct.TopoDS import TopoDS_Shell, TopoDS_Solid
+from nanocct.TopExp import TopExp_Explorer
+from nanocct.TopAbs import TopAbs_FACE
 
 box = BRepPrimAPI_MakeBox(10, 10, 10).Shape()
-face = TopoDS.Face_s(TopExp_Explorer(box, TopAbs_FACE).Current())
+face = TopoDS.Face(TopExp_Explorer(box, TopAbs_FACE).Current())
 builder = BRep_Builder()
 shell = TopoDS_Shell()
 builder.MakeShell(shell)
@@ -198,10 +199,10 @@ class TestVersionDirectory:
 
         raw_edit = """\
 from build123d import Box
-from OCP.BRep import BRep_Builder
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-from OCP.gp import gp_Pnt
-from OCP.TopoDS import TopoDS_Compound
+from nanocct.BRep import BRep_Builder
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+from nanocct.gp import gp_Pnt
+from nanocct.TopoDS import TopoDS_Compound
 
 base = load_step_shape("v1_source/output.step")
 feature = BRepPrimAPI_MakeBox(gp_Pnt(20, 0, 0), 2, 2, 2).Shape()

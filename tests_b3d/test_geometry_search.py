@@ -160,7 +160,7 @@ def test_rotated_repeated_instances_filter_before_grouping(runner, isolated_dir)
     assert edited.is_valid and edited.volume < before.volume
     unchanged_before = min(before.solids(), key=lambda solid: solid.center().Y)
     unchanged_after = min(edited.solids(), key=lambda solid: solid.center().Y)
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
     from agentcad.topo_ids import _solid_volume
     for left, other in ((unchanged_before, unchanged_after), (unchanged_after, unchanged_before)):
         assert _solid_volume(BRepAlgoAPI_Cut(left.wrapped, other.wrapped).Shape()) == pytest.approx(0, abs=1e-6)

@@ -16,12 +16,16 @@ def saved_render_parts(shape, parts):
     """
     if not isinstance(parts, list) or not parts or not all(isinstance(p, dict) for p in parts):
         return None
-    from OCP.TopAbs import (
-        TopAbs_COMPOUND, TopAbs_COMPSOLID, TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX,
+    from nanocct.TopAbs import (
+        TopAbs_COMPOUND,
+        TopAbs_COMPSOLID,
+        TopAbs_EDGE,
+        TopAbs_FACE,
+        TopAbs_VERTEX,
     )
-    from OCP.TopExp import TopExp
-    from OCP.TopoDS import TopoDS_Iterator
-    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from nanocct.TopExp import TopExp
+    from nanocct.TopoDS import TopoDS_Iterator
+    from agentcad.kernel import TopTools_IndexedMapOfShape
 
     faces = TopTools_IndexedMapOfShape()
     TopExp.MapShapes_s(shape, TopAbs_FACE, faces)
@@ -77,17 +81,17 @@ def saved_render_parts(shape, parts):
 
 
 def _measure(shape, face_count):
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopExp import TopExp
-    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from nanocct.Bnd import Bnd_Box
+    from agentcad.kernel import add_exact_bounds, box_limits
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
+    from nanocct.TopAbs import TopAbs_EDGE
+    from nanocct.TopExp import TopExp
+    from agentcad.kernel import TopTools_IndexedMapOfShape
 
     bounds = Bnd_Box()
-    BRepBndLib.AddOptimal_s(shape, bounds)
-    xmin, ymin, zmin, xmax, ymax, zmax = bounds.Get()
+    add_exact_bounds(shape, bounds)
+    xmin, ymin, zmin, xmax, ymax, zmax = box_limits(bounds)
     volume, area = GProp_GProps(), GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, volume)
     BRepGProp.SurfaceProperties_s(shape, area)

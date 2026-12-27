@@ -4,10 +4,10 @@ import json
 
 import pytest
 from build123d import Axis, Box, Compound, Part, Sphere, Vector, export_step
-from OCP.BRep import BRep_Builder, BRep_Tool
-from OCP.BRepMesh import BRepMesh_IncrementalMesh
-from OCP.TopLoc import TopLoc_Location
-from OCP.TopoDS import TopoDS_Compound, TopoDS_Shape
+from nanocct.BRep import BRep_Builder, BRep_Tool
+from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+from nanocct.TopLoc import TopLoc_Location
+from nanocct.TopoDS import TopoDS_Compound, TopoDS_Shape
 
 from agentcad.api import bbox_point, bbox_size
 from agentcad.cli import cli

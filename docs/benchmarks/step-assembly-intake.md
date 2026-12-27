@@ -4,7 +4,7 @@
 structure in one OCCT transfer. It preserves named definitions separately from
 their placed occurrences, including nested paths, composed placements, source
 length-unit names, and Unicode labels. The implementation uses the default
-OCP stack and adds no dependency.
+OpenCascade stack and adds no dependency.
 
 This is an internal intake primitive used by import. Import issues its
 versioned geometry manifest after reloading the normalized STEP; source-reader

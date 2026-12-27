@@ -126,7 +126,7 @@ Use the production origin and a self-service personal key from
 [cloud access](setup/cloud-access.md). Browser-approved CLI installation
 credentials also work; see [account connect](accounts.md). Local CAD needs no account.
 
-Install the local cloud adapter with Python 3.10–3.12:
+Install the local cloud adapter with Python 3.12 or newer:
 
 ```sh
 python3.12 -m venv .venv

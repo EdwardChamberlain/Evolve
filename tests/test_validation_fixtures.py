@@ -22,10 +22,10 @@ import subprocess
 import sys
 
 import pytest
-from OCP.BRepCheck import BRepCheck_Analyzer, BRepCheck_NoError, BRepCheck_Shell
-from OCP.TopAbs import TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopoDS import TopoDS
+from nanocct.BRepCheck import BRepCheck_Analyzer, BRepCheck_NoError, BRepCheck_Shell
+from nanocct.TopAbs import TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID
+from nanocct.TopExp import TopExp_Explorer
+import nanocct.TopoDS as TopoDS
 
 from agentcad.metrics import compute_metrics
 from agentcad.step_io import load_cad_shape
@@ -49,7 +49,7 @@ def _shell_closure(shape):
     closed = []
     explorer = TopExp_Explorer(shape, TopAbs_SHELL)
     while explorer.More():
-        shell = TopoDS.Shell_s(explorer.Current())
+        shell = TopoDS.Shell(explorer.Current())
         closed.append(BRepCheck_Shell(shell).Closed() == BRepCheck_NoError)
         explorer.Next()
     return closed

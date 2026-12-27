@@ -183,7 +183,7 @@ def execute(
                 )
         if not isinstance(obj, Shape) and not _is_topods_shape(obj):
             raise TypeError(
-                f"show_object() expects a build123d Shape or raw OCP "
+                f"show_object() expects a build123d Shape or raw OpenCascade "
                 f"TopoDS_Shape, got {type(obj).__name__}. For fragile STEP "
                 "edits, use `load_step_shape(path)`, build a raw TopoDS "
                 "feature/compound, and pass that to `show_object()`."
@@ -242,7 +242,7 @@ def execute(
                 children = list(shapes)
             except TypeError as exc:
                 raise TypeError(
-                    "show_assembly() expects a build123d Shape, a raw OCP "
+                    "show_assembly() expects a build123d Shape, a raw OpenCascade "
                     "TopoDS_Shape, or an iterable of them, got "
                     f"{type(shapes).__name__}"
                 ) from exc
@@ -256,7 +256,7 @@ def execute(
         ]
         if bad:
             raise TypeError(
-                "show_assembly() expects build123d Shape objects or raw OCP "
+                "show_assembly() expects build123d Shape objects or raw OpenCascade "
                 f"TopoDS_Shape values; got {', '.join(bad)}"
             )
         children = [_as_build123d(s) for s in children]
@@ -555,14 +555,14 @@ def _shell_faces(shape, ids, thickness: float):
     leave |thickness|mm walls" case). Positive shells outward. `ids` may
     be a single int or a list of ints. Returns a build123d Part.
 
-    Implementation uses OCP's BRepOffsetAPI_MakeThickSolid directly
+    Implementation uses OpenCascade's BRepOffsetAPI_MakeThickSolid directly
     rather than build123d's `offset()` builder because the latter's
-    parameter shape varies across versions; the low-level OCP path is
+    parameter shape varies across versions; the low-level OpenCascade path is
     stable and matches what every other commercial CAD shells to.
     """
     from build123d import Shape
-    from OCP.BRepOffsetAPI import BRepOffsetAPI_MakeThickSolid
-    from OCP.TopTools import TopTools_ListOfShape
+    from nanocct.BRepOffsetAPI import BRepOffsetAPI_MakeThickSolid
+    from agentcad.kernel import TopTools_ListOfShape
 
     topo = shape.wrapped if isinstance(shape, Shape) else shape
     face_objs = [_pick_face(shape, i) for i in _coerce_id_list(ids)]
@@ -699,17 +699,17 @@ def _faces_with_inner_loops(face_objs, face_ids: list[int]) -> list[int]:
     Used by shell_faces to give a topology-aware error message instead of
     a generic 'geometry too thin' that masks the real cause."""
     from build123d import Shape
-    from OCP.BRepTools import BRepTools
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRepTools import BRepTools
+    import nanocct.TopoDS as TopoDS
 
     flagged = []
     for face_obj, fid in zip(face_objs, face_ids):
         topods = face_obj.wrapped if isinstance(face_obj, Shape) else face_obj
-        topods_face = topods if "Face" in type(topods).__name__ else TopoDS.Face_s(topods)
+        topods_face = topods if "Face" in type(topods).__name__ else TopoDS.Face(topods)
         outer = BRepTools.OuterWire_s(topods_face)
         # Iterate face wires; if any wire isn't the outer wire, it's an inner loop.
-        from OCP.TopAbs import TopAbs_WIRE
-        from OCP.TopExp import TopExp_Explorer
+        from nanocct.TopAbs import TopAbs_WIRE
+        from nanocct.TopExp import TopExp_Explorer
         exp = TopExp_Explorer(topods_face, TopAbs_WIRE)
         wire_count = 0
         while exp.More():
@@ -721,9 +721,9 @@ def _faces_with_inner_loops(face_objs, face_ids: list[int]) -> list[int]:
 
 
 def _is_topods_shape(obj) -> bool:
-    """Return True for raw OCP TopoDS_Shape / TopoDS_Compound instances."""
+    """Return True for raw OpenCascade TopoDS_Shape / TopoDS_Compound instances."""
     try:
-        from OCP.TopoDS import TopoDS_Shape
+        from nanocct.TopoDS import TopoDS_Shape
     except ImportError:
         return False
     return isinstance(obj, TopoDS_Shape)
@@ -736,7 +736,7 @@ def _wraps_bare_solid(obj) -> bool:
     around a raw solid returned by a helper or ``load_step_shape``.
     """
     from build123d import Compound
-    from OCP.TopAbs import TopAbs_COMPOUND
+    from nanocct.TopAbs import TopAbs_COMPOUND
 
     if not isinstance(obj, Compound):
         return False
@@ -769,7 +769,7 @@ def _as_build123d(obj):
 
 
 def _topods_shape(obj):
-    """Extract the raw TopoDS shape from either build123d or OCP objects."""
+    """Extract the raw TopoDS shape from either build123d or OpenCascade objects."""
     from build123d import Shape
 
     if isinstance(obj, Shape):
@@ -783,8 +783,8 @@ def _topods_shape(obj):
 
 def _make_topods_compound(shapes):
     """Build a raw OCCT compound without converting through build123d."""
-    from OCP.BRep import BRep_Builder
-    from OCP.TopoDS import TopoDS_Compound
+    from nanocct.BRep import BRep_Builder
+    from nanocct.TopoDS import TopoDS_Compound
 
     compound = TopoDS_Compound()
     builder = BRep_Builder()

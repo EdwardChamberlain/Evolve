@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
-from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+from nanocct.gp import gp_Ax2, gp_Dir, gp_Pnt
 
 from agentcad.feature_checks import (
     MIN_PROBE_EXTENT_MM,
@@ -26,8 +26,8 @@ def _box(xmin=0, ymin=0, zmin=0, xmax=10, ymax=10, zmax=10):
 
 
 def _compound(*shapes):
-    from OCP.BRep import BRep_Builder
-    from OCP.TopoDS import TopoDS_Compound
+    from nanocct.BRep import BRep_Builder
+    from nanocct.TopoDS import TopoDS_Compound
 
     builder = BRep_Builder()
     compound = TopoDS_Compound()
@@ -130,7 +130,7 @@ def test_extract_cylinders_propagates_face_inspection_failures(monkeypatch):
     def fail(face):
         raise RuntimeError("injected surface inspection failure")
 
-    monkeypatch.setattr("OCP.BRepAdaptor.BRepAdaptor_Surface", fail)
+    monkeypatch.setattr("nanocct.BRepAdaptor.BRepAdaptor_Surface", fail)
 
     with pytest.raises(RuntimeError, match="injected surface inspection failure"):
         extract_cylinders(_box())

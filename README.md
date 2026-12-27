@@ -405,7 +405,7 @@ hosted remote MCP endpoint or a general remote mode for local commands.
 
 ## Requirements
 
-- Python 3.10–3.12 (OpenCascade bindings do not support 3.13+)
+- Python 3.12 or newer
 
 ## License
 

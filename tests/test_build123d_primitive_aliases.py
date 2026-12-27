@@ -589,8 +589,8 @@ def test_scalar_rotation_is_preserved_on_primitives_that_accept_it(prims):
 
 
 @pytest.mark.parametrize("class_name,args,call,rotation,reason", [
-    ("Circle", (5,), "Circle(5)", (0, 90, 0), "has no rotation= keyword"),
-    ("Circle", (5,), "Circle(5)", 30, "has no rotation= keyword"),
+    ("Circle", (5,), "Circle(5)", (0, 90, 0),
+     "single in-plane angle in degrees, not (0, 90, 0)"),
     ("Rectangle", (10, 20), "Rectangle(10, 20)", (0, 90, 0),
      "single in-plane angle in degrees, not (0, 90, 0)"),
     ("RegularPolygon", (5, 6), "RegularPolygon(5, 6)", (0, 90, 0),
@@ -853,7 +853,7 @@ def test_numeric_align_repair_preserves_and_executes_native_arguments(prims):
 @pytest.mark.parametrize("builder_name", ["BuildPart", "BuildSketch", "BuildLine"])
 def test_builder_plane_strings_are_normalized(prims, builder_name):
     builder = prims[builder_name]("xy")
-    assert builder.workplanes[0] == Plane.XY
+    assert Plane(builder.output_placements[0]) == Plane.XY
 
 
 def test_wrapped_builders_still_nest(prims):

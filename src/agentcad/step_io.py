@@ -15,7 +15,7 @@ Public API:
     write_step_shape(shape, path) -> None
         Writes a raw TopoDS_Shape through OCCT's STEP writer.
 
-Both talk to OpenCascade through OCP directly. This module sits on
+Both talk to OpenCascade through OpenCascade directly. This module sits on
 every shared command path (render, inspect, measure, diff, export, import).
 
 Failure modes worth knowing about:
@@ -28,7 +28,7 @@ Failure modes worth knowing about:
       files that slip past extension sniffing.
     - OCCT exception: any exception from ``STEPControl_Reader`` or
       ``BRepTools.Read_s`` is wrapped with the input path so error
-      messages name the file at fault instead of bubbling up an OCP
+      messages name the file at fault instead of bubbling up an OpenCascade
       stack frame.
     - Multiple root shapes: a STEP with several top-level entities loads
       as one compound holding all of them (``STEPControl_Reader.OneShape``),
@@ -111,8 +111,8 @@ def _cad_format(path: Path, *, format_hint: str | None) -> str | None:
     return None
 
 def _load_step_topods(path: Path):
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPControl import STEPControl_Reader
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPControl import STEPControl_Reader
 
     try:
         with silence_native_stdout():
@@ -149,8 +149,8 @@ def write_step_shape(shape, path: Union[str, Path]) -> None:
     Raises ``RuntimeError`` naming the failing stage when the transfer or
     write does not complete.
     """
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+    from nanocct.IFSelect import IFSelect_RetDone
+    from nanocct.STEPControl import STEPControl_AsIs, STEPControl_Writer
 
     with silence_native_stdout():
         writer = STEPControl_Writer()
@@ -163,9 +163,9 @@ def write_step_shape(shape, path: Union[str, Path]) -> None:
 
 
 def _load_brep_topods(path: Path):
-    from OCP.BRep import BRep_Builder
-    from OCP.BRepTools import BRepTools
-    from OCP.TopoDS import TopoDS_Shape
+    from nanocct.BRep import BRep_Builder
+    from nanocct.BRepTools import BRepTools
+    from nanocct.TopoDS import TopoDS_Shape
 
     shape = TopoDS_Shape()
     builder = BRep_Builder()
@@ -188,8 +188,8 @@ def _load_brep_topods(path: Path):
 def _is_empty_compound(shape) -> bool:
     """True if the shape has no solids, shells, or faces — typically a
     compound wrapping nothing useful."""
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID
+    from nanocct.TopExp import TopExp_Explorer
 
     for tp in (TopAbs_SOLID, TopAbs_SHELL, TopAbs_FACE):
         if TopExp_Explorer(shape, tp).More():

@@ -25,7 +25,7 @@ description: >
   CAD tool for AI agents. Use when the user asks you to design, model, or build
   a 3D object. agentcad executes build123d Python scripts and produces STEP
   files, PNG renders, mesh exports (STL/GLB/OBJ), and geometric metrics.
-compatibility: Requires Python 3.10-3.12 and agentcad installed (pip install agentcad).
+compatibility: Requires Python 3.12 or newer and agentcad installed (pip install agentcad).
 allowed-tools: Bash(agentcad:*)
 ---
 

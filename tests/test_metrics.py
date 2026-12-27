@@ -6,8 +6,8 @@ from agentcad.metrics import compute_metrics
 
 
 def _compound(*shapes):
-    from OCP.BRep import BRep_Builder
-    from OCP.TopoDS import TopoDS_Compound
+    from nanocct.BRep import BRep_Builder
+    from nanocct.TopoDS import TopoDS_Compound
     result = TopoDS_Compound()
     builder = BRep_Builder()
     builder.MakeCompound(result)
@@ -18,8 +18,8 @@ def _compound(*shapes):
 
 @pytest.mark.parametrize("offset,expected", [(5, 1500), (10, 2000), (20, 2000)])
 def test_compound_measures_occupied_volume(offset, expected):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.gp import gp_Pnt
     shape = _compound(_make_box(), BRepPrimAPI_MakeBox(gp_Pnt(offset - 5, -5, -5), 10, 10, 10).Shape())
     metrics = compute_metrics(shape)
     assert metrics["volume"] == pytest.approx(expected)
@@ -27,8 +27,8 @@ def test_compound_measures_occupied_volume(offset, expected):
 
 
 def test_contained_member_does_not_move_center_of_mass():
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.gp import gp_Pnt
     contained = BRepPrimAPI_MakeBox(gp_Pnt(1, 1, 1), 2, 2, 2).Shape()
     metrics = compute_metrics(_compound(_make_box(), contained))
     assert metrics["volume"] == pytest.approx(1000)
@@ -38,8 +38,8 @@ def test_contained_member_does_not_move_center_of_mass():
 def test_imported_compound_duplicate_counts_once_and_preserves_source(real_world_step):
     from agentcad.helpers import copy_shape
     from agentcad.step_io import load_cad_shape
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_SOLID
+    from nanocct.TopExp import TopExp_Explorer
     source_bytes = real_world_step.read_bytes()
     shape = load_cad_shape(real_world_step)
     expected = compute_metrics(shape)
@@ -74,8 +74,8 @@ def test_failed_occupied_volume_is_explicit_fallback(monkeypatch):
 
 def _make_box(dx=10, dy=10, dz=10):
     """Create a TopoDS_Shape box centered at origin."""
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from nanocct.gp import gp_Pnt
 
     box = BRepPrimAPI_MakeBox(gp_Pnt(-dx / 2, -dy / 2, -dz / 2), dx, dy, dz).Shape()
     return box
@@ -83,7 +83,7 @@ def _make_box(dx=10, dy=10, dz=10):
 
 def _make_cylinder(radius=5, height=20):
     """Create a TopoDS_Shape cylinder along Z axis."""
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakeCylinder
 
     cyl = BRepPrimAPI_MakeCylinder(radius, height).Shape()
     return cyl
@@ -210,8 +210,8 @@ class TestNegativeVolumeWarning:
 
     def test_negative_volume_produces_warning(self):
         """A reversed shell produces negative volume — should get a warning."""
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-        from OCP.TopoDS import TopoDS
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+        import nanocct.TopoDS as TopoDS
         box = BRepPrimAPI_MakeBox(10, 10, 10).Shape()
         # Reverse the shape to flip normals → negative volume
         reversed_shape = box.Reversed()
@@ -222,7 +222,7 @@ class TestNegativeVolumeWarning:
 
     def test_negative_volume_warning_mentions_winding(self):
         """Negative volume warning should mention wire winding order."""
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
         box = BRepPrimAPI_MakeBox(10, 10, 10).Shape()
         reversed_shape = box.Reversed()
         m = compute_metrics(reversed_shape)
@@ -239,15 +239,15 @@ def _make_bspline_circle_prism(radius=180.0, height=134.0):
     computes a tight box. Mirrors CADGenBench sample 203 (issue #28), where
     the raw-pole bbox read 586.7 while the true impeller envelope was ~360.
     """
-    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
-    from OCP.Geom import Geom_Circle
-    from OCP.GeomConvert import GeomConvert
-    from OCP.BRepBuilderAPI import (
+    from nanocct.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
+    from nanocct.Geom import Geom_Circle
+    from nanocct.GeomConvert import GeomConvert
+    from nanocct.BRepBuilderAPI import (
         BRepBuilderAPI_MakeEdge,
         BRepBuilderAPI_MakeFace,
         BRepBuilderAPI_MakeWire,
     )
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from nanocct.BRepPrimAPI import BRepPrimAPI_MakePrism
 
     circ = Geom_Circle(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), radius)
     bspline = GeomConvert.CurveToBSplineCurve_s(circ)

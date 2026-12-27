@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from build123d import Box, Compound, Cylinder, Part, Solid, Wire
 from build123d.topology import Shape as B3dShape
-from OCP.TopoDS import TopoDS_Compound, TopoDS_Shape, TopoDS_Solid
+from nanocct.TopoDS import TopoDS_Compound, TopoDS_Shape, TopoDS_Solid
 
 from agentcad.helpers import (
     bbox_point,
@@ -266,7 +266,7 @@ def test_shell_faces_raw_input_returns_measurable_compound_backed_part():
     that back inside Part(...) (volume 0, iterates shells)."""
     result = b3d_runner.execute(
         """
-from OCP.TopAbs import TopAbs_COMPOUND
+from nanocct.TopAbs import TopAbs_COMPOUND
 for source in (Box(10, 20, 30).wrapped, Box(10, 20, 30)):
     shelled = shell_faces(source, 1, -1)
     assert isinstance(shelled, Part), type(shelled)

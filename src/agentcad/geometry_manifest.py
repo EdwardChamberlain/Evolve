@@ -22,7 +22,7 @@ def _digest(value: dict) -> str:
 
 
 def _kernel_version() -> str:
-    return importlib.metadata.version("cadquery-ocp")
+    return importlib.metadata.version("nanocct")
 
 
 def _inventory(shape, *, legacy_normals=False) -> dict:
@@ -189,7 +189,7 @@ class BaselineGeometry:
     def __init__(self, step_path: str | Path):
         from agentcad.step_assembly import read_step_assembly
         from agentcad.topo_ids import _indexed_map
-        from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_SOLID
+        from nanocct.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_SOLID
 
         self._manifest = read_manifest(step_path)
         document = read_step_assembly(step_path)
@@ -233,15 +233,15 @@ class BaselineGeometry:
 
     def pick_face(self, object_id: str):
         from build123d import Face
-        from OCP.TopoDS import TopoDS
+        import nanocct.TopoDS as TopoDS
 
-        return Face(TopoDS.Face_s(self._pick(object_id, "face")))
+        return Face(TopoDS.Face(self._pick(object_id, "face")))
 
     def pick_edge(self, object_id: str):
         from build123d import Edge
-        from OCP.TopoDS import TopoDS
+        import nanocct.TopoDS as TopoDS
 
-        return Edge(TopoDS.Edge_s(self._pick(object_id, "edge")))
+        return Edge(TopoDS.Edge(self._pick(object_id, "edge")))
 
     def image_shape(self, object_id: str):
         """Raw image target in assembly coordinates, using issued memberships.
@@ -250,9 +250,9 @@ class BaselineGeometry:
         shows only that instance and its descendants. This is a visualization
         helper; shared topology does not promise an exclusive edit selector.
         """
-        from OCP.BRep import BRep_Builder
-        from OCP.TopoDS import TopoDS_Compound
-        from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE
+        from nanocct.BRep import BRep_Builder
+        from nanocct.TopoDS import TopoDS_Compound
+        from nanocct.TopAbs import TopAbs_FACE, TopAbs_EDGE
         from agentcad.topo_ids import _indexed_map
 
         entry = self.record(object_id)
@@ -304,8 +304,8 @@ def load_geometry(step_path: str | Path) -> BaselineGeometry:
 def _flat_part(shape):
     """Keep every leaf shape while removing containers that hide Part.volume."""
     from build123d import Compound, Part
-    from OCP.TopAbs import TopAbs_COMPOUND, TopAbs_COMPSOLID
-    from OCP.TopoDS import TopoDS_Iterator
+    from nanocct.TopAbs import TopAbs_COMPOUND, TopAbs_COMPSOLID
+    from nanocct.TopoDS import TopoDS_Iterator
 
     def leaves(raw):
         if raw.ShapeType() in (TopAbs_COMPOUND, TopAbs_COMPSOLID):

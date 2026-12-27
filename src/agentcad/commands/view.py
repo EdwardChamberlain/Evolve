@@ -1,12 +1,12 @@
 import base64
 import json
 import sys
-import webbrowser
 from pathlib import Path
 
 import click
 from agentcad.project import get_project, project_options, derived_dir
 
+from agentcad.browser import open_browser
 from agentcad.comparison_phases import ComparisonPhaseRecorder
 
 
@@ -4950,7 +4950,7 @@ def _error(message):
 def _open_browser(url):
     """Single seam for opening the viewer in a browser. Tests stub this
     (or the autouse fixture stubs `webbrowser.open` directly)."""
-    return webbrowser.open(url)
+    return open_browser(url)
 
 
 def _resolve_to_glb(file_str):

@@ -269,7 +269,7 @@ def _assemble(profile, layers, *, first_failure, undetermined) -> dict:
 
 
 def _layer_brep_check(shape, *, evidence_limit=_EVIDENCE_LIMIT, **_) -> dict:
-    from OCP.BRepCheck import BRepCheck_Analyzer
+    from nanocct.BRepCheck import BRepCheck_Analyzer
     from agentcad.metrics import extract_validity_errors
     from agentcad.native_io import suppress_native_output
 
@@ -279,8 +279,13 @@ def _layer_brep_check(shape, *, evidence_limit=_EVIDENCE_LIMIT, **_) -> dict:
         errors = [] if ok else extract_validity_errors(analyzer, shape)
         entities = []
         if not ok:
-            from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX, TopAbs_WIRE
-            from OCP.TopExp import TopExp_Explorer
+            from nanocct.TopAbs import (
+                TopAbs_FACE,
+                TopAbs_EDGE,
+                TopAbs_VERTEX,
+                TopAbs_WIRE,
+            )
+            from nanocct.TopExp import TopExp_Explorer
             from agentcad.topo_ids import _indexed_map
 
             def statuses(entity):
@@ -310,11 +315,11 @@ def _layer_brep_check(shape, *, evidence_limit=_EVIDENCE_LIMIT, **_) -> dict:
 
 
 def _layer_shell_closure(shape, *, evidence_limit=_EVIDENCE_LIMIT, **_) -> dict:
-    from OCP.BRepCheck import BRepCheck_NoError, BRepCheck_Shell
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SHELL
-    from OCP.TopExp import TopExp, TopExp_Explorer
-    from OCP.TopoDS import TopoDS
-    from OCP.TopTools import (
+    from nanocct.BRepCheck import BRepCheck_NoError, BRepCheck_Shell
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SHELL
+    from nanocct.TopExp import TopExp, TopExp_Explorer
+    import nanocct.TopoDS as TopoDS
+    from agentcad.kernel import (
         TopTools_IndexedDataMapOfShapeListOfShape,
         TopTools_IndexedMapOfShape,
     )
@@ -331,7 +336,7 @@ def _layer_shell_closure(shape, *, evidence_limit=_EVIDENCE_LIMIT, **_) -> dict:
         shell_index = 0
         while exp.More():
             shell_index += 1
-            shell = TopoDS.Shell_s(exp.Current())
+            shell = TopoDS.Shell(exp.Current())
             TopExp.MapShapes_s(shell, TopAbs_FACE, faces_in_shells)
             if BRepCheck_Shell(shell).Closed() == BRepCheck_NoError:
                 closed += 1
@@ -363,7 +368,7 @@ def _layer_shell_closure(shape, *, evidence_limit=_EVIDENCE_LIMIT, **_) -> dict:
                 if edge_id in seen:
                     continue
                 seen.add(edge_id)
-                record = _edge_record(TopoDS.Edge_s(edge), edge_id)
+                record = _edge_record(TopoDS.Edge(edge), edge_id)
                 record["face_ids"] = sorted({all_faces.FindIndex(face)
                     for face in full_ancestry.FindFromKey(edge)})
                 free_edges.append(record)
@@ -411,9 +416,9 @@ def _layer_mesh_manifold(
 
 
 def _face_count(shape) -> int:
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopExp import TopExp
-    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from nanocct.TopAbs import TopAbs_FACE
+    from nanocct.TopExp import TopExp
+    from agentcad.kernel import TopTools_IndexedMapOfShape
 
     faces = TopTools_IndexedMapOfShape()
     TopExp.MapShapes_s(shape, TopAbs_FACE, faces)
@@ -421,15 +426,15 @@ def _face_count(shape) -> int:
 
 
 def _layer_structure(shape, *, evidence_limit=_EVIDENCE_LIMIT, shape_metrics=None, **_) -> dict:
-    from OCP.TopAbs import (
+    from nanocct.TopAbs import (
         TopAbs_EDGE,
         TopAbs_FACE,
         TopAbs_SHELL,
         TopAbs_SOLID,
         TopAbs_VERTEX,
     )
-    from OCP.TopExp import TopExp
-    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from nanocct.TopExp import TopExp
+    from agentcad.kernel import TopTools_IndexedMapOfShape
     from agentcad.native_io import suppress_native_output
 
     def count(kind, container=shape):
@@ -483,12 +488,12 @@ def _layer_structure(shape, *, evidence_limit=_EVIDENCE_LIMIT, shape_metrics=Non
 
 
 def _layer_advisory(shape, **_) -> dict:
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
+    from nanocct.TopExp import TopExp_Explorer
+    import nanocct.TopoDS as TopoDS
     from agentcad.native_io import suppress_native_output
 
     min_area = math.inf
@@ -496,7 +501,7 @@ def _layer_advisory(shape, **_) -> dict:
     with suppress_native_output():
         exp = TopExp_Explorer(shape, TopAbs_FACE)
         while exp.More():
-            face = TopoDS.Face_s(exp.Current())
+            face = TopoDS.Face(exp.Current())
             props = GProp_GProps()
             BRepGProp.SurfaceProperties_s(face, props)
             min_area = min(min_area, abs(props.Mass()))
@@ -504,11 +509,11 @@ def _layer_advisory(shape, **_) -> dict:
             exp.Next()
         exp = TopExp_Explorer(shape, TopAbs_EDGE)
         while exp.More():
-            max_tol = max(max_tol, BRep_Tool.Tolerance_s(TopoDS.Edge_s(exp.Current())))
+            max_tol = max(max_tol, BRep_Tool.Tolerance_s(TopoDS.Edge(exp.Current())))
             exp.Next()
         exp = TopExp_Explorer(shape, TopAbs_VERTEX)
         while exp.More():
-            max_tol = max(max_tol, BRep_Tool.Tolerance_s(TopoDS.Vertex_s(exp.Current())))
+            max_tol = max(max_tol, BRep_Tool.Tolerance_s(TopoDS.Vertex(exp.Current())))
             exp.Next()
     if min_area is math.inf:
         min_area = 0.0
@@ -546,16 +551,17 @@ def deflection_for_shape(shape) -> float:
     the tight optimal box, and the mesher's success on marginal faces is
     deflection-sensitive, so the parity corpus needs the same number.
     """
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
-    from OCP.BRepTools import BRepTools
+    from nanocct.Bnd import Bnd_Box
+    from agentcad.kernel import box_limits
+    from nanocct.BRepBndLib import BRepBndLib
+    from nanocct.BRepTools import BRepTools
 
     BRepTools.Clean_s(shape)
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box)
     if box.IsVoid():
         return DEFLECTION_MIN_MM
-    xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
+    xmin, ymin, zmin, xmax, ymax, zmax = box_limits(box)
     diagonal = math.dist((xmin, ymin, zmin), (xmax, ymax, zmax))
     return float(min(DEFLECTION_MAX_MM, max(DEFLECTION_MIN_MM, DEFLECTION_RELATIVE * diagonal)))
 
@@ -632,14 +638,14 @@ def _mesh_manifold_once(
     parallel: bool = True,
     _debug: dict | None = None,
 ) -> dict:
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
-    from OCP.BRepTools import BRepTools
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_REVERSED, TopAbs_VERTEX
-    from OCP.TopExp import TopExp, TopExp_Explorer
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.TopoDS import TopoDS
-    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+    from nanocct.BRepTools import BRepTools
+    from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_REVERSED, TopAbs_VERTEX
+    from nanocct.TopExp import TopExp, TopExp_Explorer
+    from nanocct.TopLoc import TopLoc_Location
+    import nanocct.TopoDS as TopoDS
+    from agentcad.kernel import TopTools_IndexedMapOfShape
     from agentcad.native_io import suppress_native_output
 
     with suppress_native_output():
@@ -661,7 +667,7 @@ def _mesh_manifold_once(
         missing_faces: list = []
 
         for fi in range(1, face_map.Extent() + 1):
-            face = TopoDS.Face_s(face_map.FindKey(fi))
+            face = TopoDS.Face(face_map.FindKey(fi))
             loc = TopLoc_Location()
             tri = BRep_Tool.Triangulation_s(face, loc)
             if tri is None or tri.NbTriangles() == 0:
@@ -679,7 +685,7 @@ def _mesh_manifold_once(
                 triangles.append(((fi, a), (fi, b), (fi, c), fi))
             exp = TopExp_Explorer(face, TopAbs_EDGE)
             while exp.More():
-                edge = TopoDS.Edge_s(exp.Current())
+                edge = TopoDS.Edge(exp.Current())
                 poly = BRep_Tool.PolygonOnTriangulation_s(edge, tri, loc)
                 if poly is not None and poly.NbNodes() > 0:
                     nodes = [(fi, poly.Node(i)) for i in range(1, poly.NbNodes() + 1)]
@@ -1109,7 +1115,7 @@ def _mesh_timeout_seconds(explicit: float | None) -> float | None:
 
 def bounded_mesh_manifold(shape, deflection_mm: float, *, timeout_s=None, evidence_limit=_EVIDENCE_LIMIT) -> dict:
     """Run the mesh layer in a subprocess with a wall-clock budget."""
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRepTools import BRepTools
     from agentcad.native_io import silence_native_stdout
 
     budget = _mesh_timeout_seconds(timeout_s)

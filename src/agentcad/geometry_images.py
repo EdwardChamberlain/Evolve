@@ -25,9 +25,9 @@ def _response(result, png, metadata):
 def _anchor(shape):
     """Find an actual target point, even for an annular or concave face."""
     from agentcad.topo_ids import _bbox
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
+    from nanocct.gp import gp_Pnt
 
     bbox = _bbox(shape)
     center = [sum(bbox[axis]) / 2 for axis in ("x", "y", "z")]

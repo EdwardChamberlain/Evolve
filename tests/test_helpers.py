@@ -2,17 +2,19 @@ import math
 
 import pytest
 from build123d import Box, Pos, Shape, Vector
-from OCP.BRep import BRep_Tool
-from OCP.BRepGProp import BRepGProp
-from OCP.BRepBndLib import BRepBndLib
-from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
-from OCP.Bnd import Bnd_Box
-from OCP.GProp import GProp_GProps
-from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID, TopAbs_VERTEX
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopoDS import TopoDS, TopoDS_Shape
-from OCP.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Vec
+from nanocct.BRep import BRep_Tool
+from nanocct.BRepGProp import BRepGProp
+from nanocct.BRepBndLib import BRepBndLib
+from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
+from nanocct.Bnd import Bnd_Box
+from nanocct.GProp import GProp_GProps
+from nanocct.TopAbs import TopAbs_FACE, TopAbs_SOLID, TopAbs_VERTEX
+from nanocct.TopExp import TopExp_Explorer
+import nanocct.TopoDS as TopoDS
+from nanocct.TopoDS import TopoDS_Shape
+from nanocct.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Vec
 
+from agentcad.kernel import box_limits
 from agentcad.api import assemble
 from agentcad.helpers import (
     annular_boss,
@@ -62,7 +64,7 @@ def _bounding_box(shape):
     """Return (xmin, ymin, zmin, xmax, ymax, zmax) via BRepBndLib."""
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box)
-    return box.Get()
+    return box_limits(box)
 
 
 def _volume(shape):
@@ -82,7 +84,7 @@ class TestLoftSections:
             _make_circle_wire(0, 0, 20, 5),
         ]
         result = loft_sections(sections)
-        assert result.ShapeType() == TopoDS.Solid_s(result).ShapeType()
+        assert result.ShapeType() == TopoDS.Solid(result).ShapeType()
 
     def test_loft_sections_has_faces(self):
         sections = [
@@ -114,7 +116,7 @@ class TestLoftSections:
             _make_circle_wire(0, 0, 15, 5),
         ]
         result = loft_sections(sections)
-        assert result.ShapeType() == TopoDS.Solid_s(result).ShapeType()
+        assert result.ShapeType() == TopoDS.Solid(result).ShapeType()
 
     def test_loft_sections_single_section_error(self):
         sections = [_make_circle_wire(0, 0, 0, 10)]
@@ -130,7 +132,7 @@ class TestTaperedSweep:
         spine = [(0, 0, 0), (0, 0, 5), (0, 0, 10), (0, 0, 15), (0, 0, 20)]
         radii = [5, 7, 10, 7, 5]
         result = tapered_sweep(spine, radii)
-        assert result.ShapeType() == TopoDS.Solid_s(result).ShapeType()
+        assert result.ShapeType() == TopoDS.Solid(result).ShapeType()
 
     def test_tapered_sweep_banana_shape(self):
         spine = [(0, 0, 0), (35, 0, 20), (70, 0, 28), (105, 0, 22), (140, 0, 5)]
@@ -205,9 +207,9 @@ class TestTaperedSweep:
 class TestNacaWire:
     def test_naca_wire_produces_wire(self):
         wire = naca_wire(y=0, le_x=0, te_x=100, thickness=12)
-        from OCP.TopoDS import TopoDS
+        import nanocct.TopoDS as TopoDS
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)  # should not raise
+        TopoDS.Wire(wire)  # should not raise
 
     def test_naca_wire_is_closed(self):
         wire = naca_wire(y=0, le_x=0, te_x=100, thickness=12)
@@ -217,7 +219,7 @@ class TestNacaWire:
         wire = naca_wire(y=5.0, le_x=0, te_x=100, thickness=12)
         explorer = TopExp_Explorer(wire, TopAbs_VERTEX)
         while explorer.More():
-            vtx = TopoDS.Vertex_s(explorer.Current())
+            vtx = TopoDS.Vertex(explorer.Current())
             pt = BRep_Tool.Pnt_s(vtx)
             assert abs(pt.Y() - 5.0) < 0.01
             explorer.Next()
@@ -258,7 +260,7 @@ class TestMirrorFuse:
     def test_mirror_fuse_produces_solid(self):
         shape = self._make_half_box()
         result = mirror_fuse(shape, plane="XZ")
-        assert result.ShapeType() == TopoDS.Solid_s(result).ShapeType()
+        assert result.ShapeType() == TopoDS.Solid(result).ShapeType()
 
     def test_mirror_fuse_yz_plane(self):
         shape = self._make_half_box()
@@ -313,8 +315,8 @@ class TestCopyShape:
             copy_shape(TopoDS_Shape())
 
     def test_copy_rebuilds_empty_compound_independently(self):
-        from OCP.BRep import BRep_Builder
-        from OCP.TopoDS import TopoDS_Compound, TopoDS_Iterator
+        from nanocct.BRep import BRep_Builder
+        from nanocct.TopoDS import TopoDS_Compound, TopoDS_Iterator
 
         source = TopoDS_Compound()
         BRep_Builder().MakeCompound(source)
@@ -344,8 +346,8 @@ class TestTranslate:
     def test_translate_preserves_volume(self):
         box = Box(10, 10, 10).wrapped
         moved = translate(box, 50, 100, 200)
-        from OCP.GProp import GProp_GProps
-        from OCP.BRepGProp import BRepGProp
+        from nanocct.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
         props_orig, props_moved = GProp_GProps(), GProp_GProps()
         BRepGProp.VolumeProperties_s(box, props_orig)
         BRepGProp.VolumeProperties_s(moved, props_moved)
@@ -378,8 +380,8 @@ class TestRotate:
         box = Box(10, 20, 5).wrapped
         rotated = rotate(box, "X", 45)
         assert not box.IsPartner(rotated)
-        from OCP.GProp import GProp_GProps
-        from OCP.BRepGProp import BRepGProp
+        from nanocct.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
         props_orig, props_rotated = GProp_GProps(), GProp_GProps()
         BRepGProp.VolumeProperties_s(box, props_orig)
         BRepGProp.VolumeProperties_s(rotated, props_rotated)
@@ -448,15 +450,15 @@ class TestBboxPoint:
         """A B-spline/NURBS body must report its trimmed extents, not the
         control-point poles. Under the old Add_s, the max corner of this
         radius-180 disk floated out past ~198 in X/Y, mis-seating place_at."""
-        from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
-        from OCP.Geom import Geom_Circle
-        from OCP.GeomConvert import GeomConvert
-        from OCP.BRepBuilderAPI import (
+        from nanocct.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
+        from nanocct.Geom import Geom_Circle
+        from nanocct.GeomConvert import GeomConvert
+        from nanocct.BRepBuilderAPI import (
             BRepBuilderAPI_MakeEdge,
             BRepBuilderAPI_MakeFace,
             BRepBuilderAPI_MakeWire,
         )
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakePrism
 
         bspline = GeomConvert.CurveToBSplineCurve_s(
             Geom_Circle(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), 180.0)
@@ -490,8 +492,8 @@ class TestPlaceAt:
         assert abs(bb[5] - 10) < 0.01
 
     def test_preserves_volume(self):
-        from OCP.BRepGProp import BRepGProp
-        from OCP.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
+        from nanocct.GProp import GProp_GProps
         box = Box(10, 10, 10).wrapped
         placed = place_at(box, from_pt=(0, 0, 0), to_pt=(100, 200, 300))
         props_orig, props_placed = GProp_GProps(), GProp_GProps()
@@ -539,8 +541,8 @@ class TestAssemble:
         result = assemble(box1, box2)
         compound = result
         # Should be a compound containing 2 solids
-        from OCP.TopAbs import TopAbs_SOLID
-        from OCP.TopExp import TopExp_Explorer
+        from nanocct.TopAbs import TopAbs_SOLID
+        from nanocct.TopExp import TopExp_Explorer
         explorer = TopExp_Explorer(compound.wrapped, TopAbs_SOLID)
         count = 0
         while explorer.More():
@@ -624,7 +626,7 @@ class TestEllipseWire:
     def test_ellipse_wire_produces_wire(self):
         wire = ellipse_wire(10, 5)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)  # should not raise
+        TopoDS.Wire(wire)  # should not raise
 
     def test_ellipse_wire_at_center_and_normal(self):
         wire = ellipse_wire(10, 5, center=(20, 30, 40), normal=(0, 1, 0))
@@ -663,13 +665,13 @@ class TestSplineWire:
         pts = [(10, 0, 0), (0, 10, 0), (-10, 0, 0), (0, -10, 0)]
         wire = spline_wire(pts, closed=True)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)  # should not raise
+        TopoDS.Wire(wire)  # should not raise
 
     def test_spline_wire_open(self):
         pts = [(0, 0, 0), (5, 10, 0), (10, 0, 0)]
         wire = spline_wire(pts, closed=False)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)
+        TopoDS.Wire(wire)
 
     def test_spline_wire_too_few_points(self):
         with pytest.raises(ValueError):
@@ -702,13 +704,13 @@ class TestPolygonWire:
         pts = [(0, 0, 0), (10, 0, 0), (5, 10, 0)]
         wire = polygon_wire(pts, closed=True)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)
+        TopoDS.Wire(wire)
 
     def test_polygon_wire_open(self):
         pts = [(0, 0, 0), (10, 0, 0), (10, 10, 0)]
         wire = polygon_wire(pts, closed=False)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)
+        TopoDS.Wire(wire)
 
     def test_polygon_wire_too_few_points(self):
         with pytest.raises(ValueError):
@@ -739,12 +741,12 @@ class TestRoundedRectWire:
     def test_rounded_rect_wire_produces_wire(self):
         wire = rounded_rect_wire(20, 10, 2)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)
+        TopoDS.Wire(wire)
 
     def test_rounded_rect_wire_zero_fillet(self):
         wire = rounded_rect_wire(20, 10, 0)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)
+        TopoDS.Wire(wire)
 
     def test_rounded_rect_wire_at_center_and_normal(self):
         wire = rounded_rect_wire(20, 10, 2, center=(50, 50, 0), normal=(0, 0, 1))
@@ -764,7 +766,7 @@ class TestEllipticalSweep:
         x_radii = [5, 7, 5]
         y_radii = [3, 4, 3]
         result = elliptical_sweep(spine, x_radii, y_radii)
-        assert result.ShapeType() == TopoDS.Solid_s(result).ShapeType()
+        assert result.ShapeType() == TopoDS.Solid(result).ShapeType()
 
     def test_elliptical_sweep_matches_tapered_when_equal(self):
         """When x == y at all points, should approximate tapered_sweep volume."""
@@ -772,8 +774,8 @@ class TestEllipticalSweep:
         radii = [5, 7, 10, 7, 5]
         tapered = tapered_sweep(spine, radii)
         elliptical = elliptical_sweep(spine, radii, radii)
-        from OCP.BRepGProp import BRepGProp
-        from OCP.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
+        from nanocct.GProp import GProp_GProps
         props_t, props_e = GProp_GProps(), GProp_GProps()
         BRepGProp.VolumeProperties_s(tapered, props_t)
         BRepGProp.VolumeProperties_s(elliptical, props_e)
@@ -807,7 +809,7 @@ class TestInvoluteGearProfile:
     def test_produces_wire(self):
         wire = involute_gear_profile(module=2, teeth=20)
         assert not wire.IsNull()
-        TopoDS.Wire_s(wire)  # downcast should not raise
+        TopoDS.Wire(wire)  # downcast should not raise
 
     def test_is_closed(self):
         wire = involute_gear_profile(module=2, teeth=20)
@@ -848,8 +850,8 @@ class TestInvoluteGearProfile:
 
     def test_can_extrude_to_solid(self):
         """Usability: wire should be extrudable into a gear solid."""
-        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+        from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakePrism
         wire = involute_gear_profile(module=2, teeth=20)
         face = BRepBuilderAPI_MakeFace(wire).Face()
         solid = BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, 10)).Shape()

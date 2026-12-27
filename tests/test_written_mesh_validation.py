@@ -433,8 +433,8 @@ def test_step_round_trip_detects_a_body_lost_during_export(tmp_path):
     from agentcad.validation import validate_shape
     from agentcad.step_io import write_step_shape
     from agentcad.export_validation import compare_step_reports
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.TopAbs import TopAbs_SOLID
+    from nanocct.TopExp import TopExp_Explorer
     source = load_cad_shape(FIXTURES / 'disjoint_solids.step')
     before = validate_shape(source)
     path = tmp_path / 'lost-body.step'

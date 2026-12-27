@@ -1034,8 +1034,8 @@ def _export_step(topo_shape, output_path: Path) -> None:
         write_step_assembly(topo_shape, output_path)
         return
 
-    from OCP.BRep import BRep_Builder
-    from OCP.TopoDS import TopoDS_Compound
+    from nanocct.BRep import BRep_Builder
+    from nanocct.TopoDS import TopoDS_Compound
 
     from agentcad.step_io import write_step_shape
 

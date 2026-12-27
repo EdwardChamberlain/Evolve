@@ -441,7 +441,7 @@ sharing choice after restarting.
 
 - `show_object(result)` is required — at least one call.
 - The same `show_object(result)` call accepts a build123d `Part`, `Compound`,
-  or raw OCP `TopoDS_Shape`; no manual conversion or STEP writer is needed.
+  or raw `TopoDS_Shape`; no manual conversion or STEP writer is needed.
 - To pick sketch profiles by number, call `show_regions(sketch_regions(...))`
   first (a sketch-only run writes a labeled region map, no STEP), then
   extrude the picked regions. Index numbers shift when the sketch changes,
@@ -550,7 +550,8 @@ sharing choice after restarting.
                          outer_diameter=80, height=7, z=5)
   show_object(result)   # Part holding two solids: base + land, not fused
   ```
-- For OCP internals (`gp_Pnt`, `BRepPrimAPI`, etc.), import manually.
+- For OpenCascade internals (`gp_Pnt`, `BRepPrimAPI`, etc.), import from
+  `nanocct`, e.g. `from nanocct.gp import gp_Pnt`. `OCP` is not installed.
 - CadQuery scripts are not supported. See `agentcad docs porting`.
 
 ## Key commands

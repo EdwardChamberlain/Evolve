@@ -513,9 +513,9 @@ class TestCheckSpecCommand:
     def test_check_spec_reports_reversed_brep_probes_as_unavailable(
         self, runner, isolated_dir
     ):
-        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-        from OCP.BRepTools import BRepTools
-        from OCP.gp import gp_Pnt
+        from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
+        from nanocct.BRepTools import BRepTools
+        from nanocct.gp import gp_Pnt
 
         reversed_box = BRepPrimAPI_MakeBox(
             gp_Pnt(0, 0, 0), gp_Pnt(10, 10, 10)

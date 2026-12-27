@@ -7,7 +7,7 @@ name = "agentcad"
 version = "0.8.5"
 description = "CLI CAD tool for AI agents. Write build123d scripts and get STEP files, renders, and metrics."
 readme = "README.md"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.12"
 license = "Apache-2.0"
 authors = [{name = "James Dillard"}]
 keywords = ["cad", "agent", "build123d", "3d", "geometry", "ai", "mcp"]
@@ -16,39 +16,30 @@ classifiers = [
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Topic :: Scientific/Engineering",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    "tomli>=2; python_version < '3.11'",
     "click>=8.0",
-    # agentcad is written against one OpenCascade binding generation, and
-    # build123d 0.11 moved to the next one.
-    "build123d>=0.10,<0.11",
-    # agentcad imports OCP directly (metrics, render, export, step_io), so
-    # declare the OpenCascade binding it is written against instead of
-    # relying on build123d's transitive pin. Keep this in lockstep with the
-    # build123d cap above.
-    "cadquery-ocp>=7.8,<7.9",
-    # build123d 0.10 pins cadquery-ocp 7.8 but leaves ocp_gordon unbounded.
-    # ocp_gordon 0.3+ (2026-09-07) imports OCP 8.0-only modules and pulls a
-    # second OCP generation onto the path, so every `agentcad run` fails with
-    # "No module named 'OCP.collections'". 0.2.x depends only on the
-    # metadata-only cadquery-ocp-proxy shim and runs fine on cadquery-ocp 7.8;
-    # it is what every dev venv and the full test suite have used since
-    # 0.2.0. Drop this pin only together with the build123d cap above.
-    "ocp_gordon<0.3",
+    "build123d>=0.15,<0.16",
+    # agentcad calls OpenCascade directly (metrics, render, export, step_io), so
+    # declare the binding it is tested with instead of relying on build123d's
+    # range. nanocct patch releases can change signatures: 8.0.2.2 changed 324.
+    # Raise the upper bound only with a full test run on the new release.
+    "nanocct>=8.0.2.2,<8.0.3",
+    # Preview images of solid comparisons.
+    "vtk>=9.4,<10",
 ]
 
 [project.optional-dependencies]
 cloud = ["httpx>=0.27,<1"]
 mcp = ["mcp>=1.30,<2.0", "httpx>=0.27,<1", "jsonschema>=4.20,<5"]
 # pyyaml: tests/test_generate_skill_md.py parses SKILL.md frontmatter.
-dev = ["pytest>=8.0", "pytest-timeout>=2.0", "playwright>=1.40", "pyyaml>=6.0", "trimesh>=4,<6"]
+dev = ["pytest>=8.0", "pytest-timeout>=2.0", "pytest-xdist>=3.5", "playwright>=1.40", "pyyaml>=6.0", "trimesh>=4,<6"]
 
 [project.urls]
-Repository = "https://github.com/jdilla1277/agentcad"
+Repository = "https://github.com/EdwardChamberlain/Evolve"
+Upstream = "https://github.com/jdilla1277/agentcad"
 
 
 [project.scripts]
@@ -62,9 +53,8 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 # Both suites are part of "running the tests": `tests_b3d/` is the primary
-# build123d integration suite, while `tests/` covers everything else.
-# Listing both here means bare
-# `pytest` cannot silently skip the primary runtime. PR #142 shipped a
+# build123d integration suite, while `tests/` covers everything else. Listing
+# both here means bare `pytest` cannot silently skip the primary runtime. PR #142 shipped a
 # build123d-runner regression after only `tests/` ran; this prevents recurrence.
 # Recipe tests live beside the copyable source and run with the same suite.
 testpaths = ["tests", "tests_b3d", "recipes"]

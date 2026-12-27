@@ -2,10 +2,7 @@
 
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
