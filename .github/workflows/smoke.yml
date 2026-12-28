@@ -5,6 +5,13 @@ on:
   push:
     branches: [main]
 
+# A newer push to a pull request makes the run still going for it pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The slow jobs are split across machines with PYTEST_SHARD (see conftest.py):
+# together the shards run every test exactly once.
 jobs:
   collect:
     runs-on: ubuntu-22.04
@@ -49,7 +56,10 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13"]
-    name: Full suite (Python ${{ matrix.python-version }})
+        shard: [1, 2]
+    name: Full suite (Python ${{ matrix.python-version }}, ${{ matrix.shard }} of 2)
+    env:
+      PYTEST_SHARD: ${{ matrix.shard }}/2
     steps:
       - uses: actions/checkout@v4
 
@@ -70,6 +80,7 @@ jobs:
           sudo apt-get install --no-install-recommends -y xvfb xauth libgl1-mesa-dri
 
       - name: Check geometry against the committed reference
+        if: matrix.shard == 1
         run: python scripts/geometry_reference.py check
 
       - name: Run every test except the browser viewer
@@ -80,6 +91,7 @@ jobs:
             pytest -q -n auto --dist loadfile -m "not browser"
 
       - name: Check the installed wheel's default Inspect contract
+        if: matrix.shard == 1
         run: |
           pip wheel --no-deps . --wheel-dir /tmp/inspect-wheels
           pip install --no-deps --target /tmp/inspect-installed /tmp/inspect-wheels/*.whl
@@ -89,7 +101,13 @@ jobs:
 
   windows-platform:
     runs-on: windows-latest
-    name: Windows platform check
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: Windows platform check (${{ matrix.shard }} of 3)
+    env:
+      PYTEST_SHARD: ${{ matrix.shard }}/3
     steps:
       - uses: actions/checkout@v4
 
@@ -105,6 +123,9 @@ jobs:
         run: pip install -e .[mcp,dev]
 
       - name: Collect tests
+        if: matrix.shard == 1
+        env:
+          PYTEST_SHARD: ""
         run: pytest --collect-only -q
 
       - name: Run geometry metric, contact and timing regressions
@@ -124,7 +145,13 @@ jobs:
 
   browser-smoke:
     runs-on: ubuntu-22.04
-    name: Browser viewer smoke
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    name: Browser viewer smoke (${{ matrix.shard }} of 6)
+    env:
+      PYTEST_SHARD: ${{ matrix.shard }}/6
     steps:
       - uses: actions/checkout@v4
 
