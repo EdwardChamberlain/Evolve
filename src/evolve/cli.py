@@ -34,6 +34,7 @@ from evolve.commands.recover import recover
 from evolve.commands.promote import promote
 from evolve.commands.review import review_cmd
 from evolve.commands.run import _OUTPUT_DEPRECATION, candidate_scripts, run
+from evolve.commands.setup import mcp_command, setup_command
 from evolve.commands.skill import skill
 from evolve.commands.view import view
 from evolve.commands.viewer import viewer
@@ -312,6 +313,13 @@ COMMAND REFERENCE: PROJECT AND INTEGRATIONS
   evolve new NAME
     Create a part folder in the parts folder (~/EvolveParts) with its agent
     guide. Never overwrites. Work inside the returned path.
+
+  evolve setup [--yes] [--remove]
+    Connect Claude Code on this computer to Evolve. Shows each change to
+    Claude Code's settings and asks first. --remove undoes them.
+
+  evolve mcp
+    Run the MCP server on stdio. Claude Code starts this itself after setup.
 
   evolve open [--no-browser]
     Show the parts in the browser, with a New part button.
@@ -958,7 +966,7 @@ class _LoggingGroup(click.Group):
         # Find the subcommand name and args
         cmd_name = ctx.invoked_subcommand
         # Run from anywhere, not about the current folder: leave it untouched.
-        if not cmd_name or cmd_name in {"changes", "new", "open", "migrate"}:
+        if not cmd_name or cmd_name in {"changes", "setup", "mcp", "new", "open", "migrate"}:
             return
         if ctx.meta.get("working_viewer_status"):
             return
@@ -1003,6 +1011,8 @@ cli.add_command(daemon)
 cli.add_command(diff)
 cli.add_command(migrate)
 cli.add_command(new_part)
+cli.add_command(setup_command)
+cli.add_command(mcp_command)
 cli.add_command(open_home)
 cli.add_command(docs)
 cli.add_command(export_cmd)

@@ -124,7 +124,7 @@ def _old_server_settings(root: Path) -> list[str]:
     except (OSError, UnicodeDecodeError):
         return []
     return [f"{path} still starts the old agentcad server, which no longer exists. "
-            "Change its module to `evolve.mcp`, and the server name to `evolve`."]
+            "Change it to run `evolve mcp`, or delete the entry and run `evolve setup`."]
 
 
 def _replace_guidance(root: Path) -> list[str]:
