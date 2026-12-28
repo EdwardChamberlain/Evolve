@@ -1593,7 +1593,7 @@ def test_run_no_preview_second_run_viewer_includes_prior(runner, isolated_dir):
     ))
     runner.invoke(cli, ["run", "script.py", "--output", "second", "--no-preview"])
     view = read_payload((isolated_dir / "v2_second" / "viewer.html").read_text(encoding='utf-8'))
-    assert view["default_mode"] == "side-by-side"
+    assert view["default_mode"] == "single-b"
 
 
 def test_run_dry_run_skips_preview(runner, isolated_dir):
@@ -2389,7 +2389,7 @@ def test_run_first_run_viewer_defaults_to_single_a(runner, isolated_dir):
     assert view["default_mode"] == "single-a"
 
 
-def test_run_second_run_viewer_defaults_to_side_by_side(runner, isolated_dir):
+def test_run_second_run_viewer_opens_on_the_current_model(runner, isolated_dir):
     _init_project(runner)
     _write_script(isolated_dir)
     runner.invoke(cli, ["run", "script.py", "--output", "v1"])
@@ -2397,7 +2397,7 @@ def test_run_second_run_viewer_defaults_to_side_by_side(runner, isolated_dir):
     assert result.exit_code == 0, result.output
 
     view = read_payload((isolated_dir / "v2" / "viewer.html").read_text(encoding='utf-8'))
-    assert view["default_mode"] == "side-by-side"
+    assert view["default_mode"] == "single-b"
     assert view["models"]["a"]["label"] == "v1"
     assert view["models"]["b"]["label"] == "v2"
 

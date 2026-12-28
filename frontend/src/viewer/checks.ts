@@ -1,10 +1,8 @@
 /** Spec, validation and change-check results. */
 import type { Evidence } from './payload';
-import type { ReviewRow, ReviewRowOptions } from './check-types';
-import { selectReviewRow } from './check-markers';
-import { byId } from './dom';
+import type { CheckReport, CheckRow, Tone } from './check-types';
 import { fmtNumber } from './format';
-import { REVIEW } from './payload';
+import { REVIEW, hasReview } from './payload';
 
 export function findMeasuredBucket(feature: Evidence) {
   const buckets = (REVIEW.measure && REVIEW.measure.cylindrical_features) || [];
@@ -71,206 +69,173 @@ export function rowSummary(feature: Evidence, bucket: Evidence) {
   return `${expected} · ${actual}${err}${centers}${reason}`;
 }
 
-export function makeReviewRow({ label, status, badge, summary, bucket, missing }: ReviewRowOptions) {
-  const row = document.createElement("button") as ReviewRow;
-  row.type = "button";
-  row.className = `review-row ${status}`;
-  row.innerHTML = `
-    <div class="title"><i class="dot ${status}"></i><span></span></div>
-    <span class="badge ${status}"></span>
-    <div class="sub"></div>
-  `;
-  row.querySelector<HTMLElement>(".title span")!.textContent = label;
-  row.querySelector<HTMLElement>(".badge")!.textContent = badge;
-  row.querySelector<HTMLElement>(".sub")!.textContent = summary;
-  row._reviewStatus = status || "info";
-  row._reviewBucket = bucket || null;
-  row._reviewMissing = missing || null;
-  row.addEventListener("click", () => selectReviewRow(row, { focus: true }));
-  return row;
-}
+const featureRow = (feature: Evidence, bucket: Evidence): CheckRow => ({
+  label: feature.name,
+  status: feature.passed ? 'pass' : 'fail',
+  badge: feature.passed ? 'pass' : 'fail',
+  summary: rowSummary(feature, bucket),
+  bucket,
+});
 
-export function setupReviewPanel() {
-  if (REVIEW.change_receipt) {
-    setupChangeReceiptPanel();
-    return;
-  }
+const tri = (value: unknown, yes: string, no: string, unknown: string) =>
+  value === true ? yes : value === false ? no : unknown;
+
+const passState = (value: unknown) => tri(value, 'pass', 'fail', 'info') as Tone;
+
+function measuredReport(): CheckReport {
   const measure = REVIEW.measure || {};
   const spec = REVIEW.check_spec || null;
-  const dims = (spec && spec.metrics && spec.metrics.dimensions) || (measure.metrics && measure.metrics.dimensions) || {};
-  const valid = (spec && spec.validity) ||
-    (measure.metrics ? { is_valid: measure.metrics.is_valid } : {});
-  const matched = spec ? (spec.matched_features || []) : [];
-  const missing = spec ? (spec.missing_features || []) : [];
-
-  const pill = byId("review-pill");
-  pill.className = "pill " + (spec ? (spec.passed ? "pass" : "fail") : "info");
-  pill.textContent = spec ? (spec.passed ? "pass" : "fail") : "measure";
-  byId("review-subtitle").textContent = spec
-    ? `${matched.length} matched · ${missing.length} missing`
-    : "measurement inventory";
-  byId("review-features").textContent = spec
-    ? `${matched.length} / ${matched.length + missing.length}`
-    : `${(measure.cylindrical_features || []).length}`;
-  byId("review-error").textContent = spec ? fmtNumber(spec.total_abs_count_error) : "—";
-  byId("review-validity").textContent = valid.is_valid === true ? "Valid" : valid.is_valid === false ? "Invalid" : "Undetermined";
-
-  const dimGrid = byId("review-dimensions");
-  for (const axis of ["x", "y", "z"]) {
-    const metric = document.createElement("div");
-    metric.className = "metric";
-    metric.innerHTML = `<span>${axis}</span><strong>${fmtNumber(dims[axis])} mm</strong>`;
-    dimGrid.appendChild(metric);
-  }
-
-  const specRows = byId("review-spec-rows");
-  if (!spec) {
-    byId("review-spec-section").style.display = "none";
-  } else {
-    for (const check of spec.structure_checks || []) {
-      specRows.appendChild(makeReviewRow({
-        label: check.expectation,
-        status: check.passed === true ? 'pass' : check.passed === false ? 'fail' : 'info',
-        badge: check.passed === true ? 'pass' : check.passed === false ? 'fail' : 'undetermined',
-        summary: `expected ${check.expected}, got ${check.actual === null ? 'unknown' : check.actual}`,
-      }));
-    }
-    for (const feature of matched) {
-      const bucket = findMeasuredBucket(feature);
-      specRows.appendChild(makeReviewRow({
-        label: feature.name,
-        status: feature.passed ? "pass" : "fail",
-        badge: feature.passed ? "pass" : "fail",
-        summary: rowSummary(feature, bucket),
+  const dims = spec?.metrics?.dimensions || measure.metrics?.dimensions || {};
+  const valid = spec?.validity || (measure.metrics ? { is_valid: measure.metrics.is_valid } : {});
+  const matched: Evidence[] = spec?.matched_features || [];
+  const missing: Evidence[] = spec?.missing_features || [];
+  const cylinders: Evidence[] = measure.cylindrical_features || [];
+  const report: CheckReport = {
+    title: 'Spec check',
+    verdict: spec ? (spec.passed ? 'pass' : 'fail') : 'measure',
+    tone: spec ? passState(Boolean(spec.passed)) : 'info',
+    subtitle: spec ? `${matched.length} matched · ${missing.length} missing` : 'Measured features',
+    stats: [
+      { id: 'review-features', label: 'Features', value: spec ? `${matched.length} / ${matched.length + missing.length}` : `${cylinders.length}` },
+      { id: 'review-error', label: 'Count error', value: spec ? fmtNumber(spec.total_abs_count_error) : '—' },
+      { id: 'review-validity', label: 'Validity', value: tri(valid.is_valid, 'Valid', 'Invalid', 'Undetermined') },
+    ],
+    requirements: {
+      title: 'Spec checklist',
+      rows: [
+        ...(spec?.structure_checks || []).map((check: Evidence): CheckRow => ({
+          label: check.expectation,
+          status: passState(check.passed),
+          badge: tri(check.passed, 'pass', 'fail', 'undetermined'),
+          summary: `expected ${check.expected}, got ${check.actual === null ? 'unknown' : check.actual}`,
+        })),
+        ...matched.map(feature => featureRow(feature, findMeasuredBucket(feature))),
+        ...missing.map((feature): CheckRow => ({
+          label: feature.name, status: 'fail', badge: 'missing', summary: rowSummary(feature, null), missing: feature,
+        })),
+      ],
+    },
+    findings: {
+      title: 'Cylindrical features',
+      rows: cylinders.map((bucket): CheckRow => ({
+        label: `Ø${fmtNumber(bucket.diameter_mm)} cylinders`,
+        status: 'info',
+        badge: `${bucket.count}`,
+        summary: `axis ${bucket.axis} · ${bucket.representative_centers.length} representative centers`,
         bucket,
-      }));
-    }
-    for (const feature of missing) {
-      specRows.appendChild(makeReviewRow({
-        label: feature.name,
-        status: "fail",
-        badge: "missing",
-        summary: rowSummary(feature, null),
-        missing: feature,
-      }));
-    }
-  }
-
-  const measureRows = byId("review-measure-rows");
-  if (REVIEW.validation) {
-    const report = REVIEW.validation;
-    byId('review-heading').textContent = 'Validation';
-    byId('btn-spec').textContent = 'Validation';
-    const closeBtn = byId('close-spec-btn');
-    if (closeBtn) {
-      closeBtn.setAttribute('aria-label', 'Close Validation');
-      closeBtn.title = 'Close Validation (Esc)';
-    }
-    document.querySelector<HTMLElement>('#review-measure-section h2')!.textContent = 'Findings and next checks';
-    pill.textContent = report.is_valid === true ? 'pass' : report.is_valid === false ? 'fail' : 'undetermined';
-    pill.className = 'pill ' + (report.is_valid === true ? 'pass' : report.is_valid === false ? 'fail' : 'info');
-    byId('review-subtitle').textContent = report.message;
-    const row = makeReviewRow({label: report.first_failure ? 'What we found' : 'Validation',
-      status: report.is_valid === false ? 'fail' : 'info', badge: pill.textContent,
-      summary: report.message + ((REVIEW.validation_markers || []).length
-        ? ' Red markers locate the reported failures. IDs refer to this file only.' : '')});
-    row._validationMarkers = REVIEW.validation_markers || [];
-    measureRows.appendChild(row);
-    if (report.guidance) {
-      measureRows.appendChild(makeReviewRow({label: "What we don't know", status: 'info',
-        badge: 'unknown', summary: report.guidance.unknown}));
-      for (const check of report.guidance.next_checks || []) {
-        measureRows.appendChild(makeReviewRow({label: 'Check next', status: 'info',
-          badge: 'inspect', summary: check}));
-      }
-    }
-    if ((report.repairs || []).length) {
-      const possible = document.createElement('details');
-      possible.id = 'validation-possible-repairs';
-      const heading = document.createElement('summary');
-      heading.textContent = 'Possible repairs (unverified)';
-      possible.appendChild(heading);
-      const disclaimer = document.createElement('p');
-      disclaimer.textContent = 'These are conditional options, not diagnosed causes or verified fixes. '
-        + 'Confirm the conditions before editing; no repair has been applied. Revalidate after any change.';
-      possible.appendChild(disclaimer);
-      for (const repair of report.repairs) {
-        const label = repair.kind.replaceAll('_', ' ');
-        const entry = makeReviewRow({label: label.charAt(0).toUpperCase() + label.slice(1), status: 'info',
-          badge: 'unverified',
-          summary: [repair.evidence && ('Related finding (not proof of cause): ' + repair.evidence.message),
-            'Possible explanation: ' + repair.why,
-            'Only consider if: ' + (repair.precondition || 'Applicability must be established by inspection.'),
-            repair.changes_intent ? 'Changes the design.' : 'Intended to preserve geometry only under these conditions; not verified.',
-            'If confirmed: ' + repair.how].filter(Boolean).join(' ')});
-        possible.appendChild(entry);
-      }
-      measureRows.appendChild(possible);
-    }
-  }
-  for (const bucket of (REVIEW.validation ? [] : measure.cylindrical_features || [])) {
-    measureRows.appendChild(makeReviewRow({
-      label: `Ø${fmtNumber(bucket.diameter_mm)} cylinders`,
-      status: "pass",
-      badge: `${bucket.count}`,
-      summary: `axis ${bucket.axis} · ${bucket.representative_centers.length} representative centers`,
-      bucket,
-    }));
-  }
+      })),
+    },
+    repairs: [],
+    dimensions: ['x', 'y', 'z'].map(axis => ({ axis, value: `${fmtNumber(dims[axis])} mm` })),
+  };
+  if (REVIEW.validation) describeValidation(report, REVIEW.validation);
+  return report;
 }
 
-/** The caption above one of the panel's three headline numbers. */
-function labelOf(selector: string) {
-  return document.querySelector(selector)!.parentElement!.querySelector('span')!;
+function describeValidation(report: CheckReport, validation: Evidence) {
+  const markers = REVIEW.validation_markers || [];
+  report.title = 'Validation';
+  report.verdict = tri(validation.is_valid, 'pass', 'fail', 'undetermined');
+  report.tone = passState(validation.is_valid);
+  report.subtitle = validation.message;
+  report.findings = {
+    title: 'Findings and next checks',
+    rows: [
+      {
+        label: validation.first_failure ? 'What we found' : 'Validation',
+        status: report.tone,
+        badge: report.verdict,
+        summary: validation.message + (markers.length
+          ? ' Red markers locate the reported failures. IDs refer to this file only.' : ''),
+        markers,
+      },
+      ...(validation.guidance ? [{
+        label: "What we don't know", status: 'info' as const, badge: 'unknown', summary: validation.guidance.unknown,
+      }] : []),
+      ...(validation.guidance?.next_checks || []).map((check: string): CheckRow => ({
+        label: 'Check next', status: 'info', badge: 'inspect', summary: check,
+      })),
+    ],
+  };
+  report.repairs = (validation.repairs || []).map((repair: Evidence): CheckRow => {
+    const label = repair.kind.replaceAll('_', ' ');
+    return {
+      label: label.charAt(0).toUpperCase() + label.slice(1),
+      status: 'info',
+      badge: 'unverified',
+      summary: [repair.evidence && ('Related finding (not proof of cause): ' + repair.evidence.message),
+        'Possible explanation: ' + repair.why,
+        'Only consider if: ' + (repair.precondition || 'Applicability must be established by inspection.'),
+        repair.changes_intent ? 'Changes the design.' : 'Intended to preserve geometry only under these conditions; not verified.',
+        'If confirmed: ' + repair.how].filter(Boolean).join(' '),
+    };
+  });
 }
 
-export function setupChangeReceiptPanel() {
+function observedSummary(check: Evidence) {
   const number = (value: unknown) => value === null || value === undefined ? 'unavailable' : String(value);
+  const observed = check.observed || {};
+  const kind = check.settings?.kind || observed.kind;
+  if ((kind === 'keepout' || kind === 'material') && observed.box_mm !== undefined) {
+    return probeSummary(observed, observed);
+  }
+  if (observed.positions_mm !== undefined) return positionedSummary(observed, observed);
+  if (observed.expected_mm !== undefined) {
+    return `Expected ${number(observed.expected_mm)} mm ± ${number(observed.tolerance_mm)} mm; measured ${number(observed.measured_mm)} mm.`;
+  }
+  if (observed.expected_count !== undefined) {
+    const diameters = [...new Set<number>((observed.cylinders || []).map((c: Evidence) => c.diameter_mm))]
+      .sort((a, b) => Math.abs(a - observed.expected_diameter_mm) - Math.abs(b - observed.expected_diameter_mm));
+    return `Expected ${observed.expected_count} cylinders at diameter ${number(observed.expected_diameter_mm)} mm ± ${number(observed.tolerance_mm)} mm; matched ${observed.matched_count}. Measured axis diameters: ${diameters.slice(0, 6).map(number).join(', ') || 'none'} mm${diameters.length > 6 ? ' (more in receipt)' : ''}.`;
+  }
+  if (observed.expected_displacement_mm !== undefined) {
+    return `Expected unchanged axes; maximum center displacement ${number(observed.max_displacement_mm)} mm; diameter change ${number(observed.max_diameter_change_mm)} mm; tolerance ${number(observed.tolerance_mm)} mm.`;
+  }
+  return observed.reason || JSON.stringify(observed);
+}
+
+function changeReport(): CheckReport {
   const receipt = REVIEW.change_receipt;
   const verdict = receipt.validation_state;
-  const tone = verdict === 'valid' ? 'pass' : verdict === 'invalid' ? 'fail' : 'info';
-  byId('review-heading').textContent = 'Change checks';
-  byId('btn-spec').textContent = 'Change checks';
-  const closeBtn = byId('close-spec-btn');
-  if (closeBtn) {
-    closeBtn.setAttribute('aria-label', 'Close Change checks');
-    closeBtn.title = 'Close Change checks (Esc)';
-  }
-  const pill = byId('review-pill');
-  pill.textContent = verdict;
-  pill.className = 'pill ' + tone;
-  byId('review-subtitle').textContent =
-    `Retained snapshot ${receipt.candidate.revision_id}. This view does not change acceptance. Reopen to refresh the receipt.`;
-  byId('review-features').textContent = `${receipt.checks.filter((c: Evidence) => c.state === 'pass').length} / ${receipt.checks.length}`;
-  byId('review-error').textContent = String(receipt.blockers.length);
-  labelOf('#review-features').textContent = 'Checks passed';
-  labelOf('#review-error').textContent = 'Blockers';
-  labelOf('#review-validity').textContent = 'Check state';
-  document.querySelector<HTMLElement>('#review-spec-section h2')!.textContent = 'Requirements';
-  byId('review-dimensions').closest<HTMLElement>('section')!.style.display = 'none';
-  byId('review-validity').textContent = verdict;
-  byId('review-measure-section').style.display = 'none';
-  const rows = byId('review-spec-rows');
-  const required = new Set(REVIEW.check_policy.checks.filter((c: Evidence) => c.require_completion).map((c: Evidence) => c.check_id));
-  for (const check of receipt.checks) {
-    const observed = check.observed || {};
-    const kind = (check.settings && check.settings.kind) || observed.kind;
-    let summary = observed.reason || JSON.stringify(observed);
-    if ((kind === 'keepout' || kind === 'material') && observed.box_mm !== undefined) {
-      summary = probeSummary(observed, observed);
-    } else if (observed.positions_mm !== undefined) {
-      summary = positionedSummary(observed, observed);
-    } else if (observed.expected_mm !== undefined) {
-      summary = `Expected ${number(observed.expected_mm)} mm ± ${number(observed.tolerance_mm)} mm; measured ${number(observed.measured_mm)} mm.`;
-    } else if (observed.expected_count !== undefined) {
-      const diameters = [...new Set<number>((observed.cylinders || []).map((c: Evidence) => c.diameter_mm))]
-        .sort((a, b) => Math.abs(a - observed.expected_diameter_mm) - Math.abs(b - observed.expected_diameter_mm));
-      summary = `Expected ${observed.expected_count} cylinders at diameter ${number(observed.expected_diameter_mm)} mm ± ${number(observed.tolerance_mm)} mm; matched ${observed.matched_count}. Measured axis diameters: ${diameters.slice(0, 6).map(number).join(', ') || 'none'} mm${diameters.length > 6 ? ' (more in receipt)' : ''}.`;
-    } else if (observed.expected_displacement_mm !== undefined) {
-      summary = `Expected unchanged axes; maximum center displacement ${number(observed.max_displacement_mm)} mm; diameter change ${number(observed.max_diameter_change_mm)} mm; tolerance ${number(observed.tolerance_mm)} mm.`;
-    }
-    rows.appendChild(makeReviewRow({label: `${check.check_id} (${required.has(check.check_id) ? 'required' : 'advisory'})`,
-      status: check.state === 'pass' ? 'pass' : check.state === 'fail' ? 'fail' : 'info',
-      badge: check.state, summary}));
-  }
+  const required = new Set(REVIEW.check_policy.checks
+    .filter((check: Evidence) => check.require_completion).map((check: Evidence) => check.check_id));
+  const tone = (value: string) => (value === 'pass' || value === 'fail' ? value : 'info') as Tone;
+  return {
+    title: 'Change checks',
+    verdict,
+    tone: verdict === 'valid' ? 'pass' : verdict === 'invalid' ? 'fail' : 'info',
+    subtitle: `Retained snapshot ${receipt.candidate.revision_id}. This view does not change acceptance. Reopen to refresh the receipt.`,
+    stats: [
+      { id: 'review-features', label: 'Checks passed', value: `${receipt.checks.filter((c: Evidence) => c.state === 'pass').length} / ${receipt.checks.length}` },
+      { id: 'review-error', label: 'Blockers', value: String(receipt.blockers.length) },
+      { id: 'review-validity', label: 'Check state', value: verdict },
+    ],
+    requirements: {
+      title: 'Requirements',
+      rows: receipt.checks.map((check: Evidence): CheckRow => ({
+        label: `${check.check_id} (${required.has(check.check_id) ? 'required' : 'advisory'})`,
+        status: tone(check.state),
+        badge: check.state,
+        summary: observedSummary(check),
+      })),
+    },
+    findings: { title: '', rows: [] },
+    repairs: [],
+    dimensions: [],
+  };
+}
+
+let report: CheckReport | null = null;
+
+/** The evidence this page carries, ready to show. Call only when it has some. */
+export function checkReport() {
+  report ??= REVIEW.change_receipt ? changeReport() : measuredReport();
+  return report;
+}
+
+/** Results that need attention, for the count on the tab. */
+export function failedChecks() {
+  return hasReview
+    ? [...checkReport().requirements.rows, ...checkReport().findings.rows].filter(row => row.status === 'fail').length
+    : 0;
 }

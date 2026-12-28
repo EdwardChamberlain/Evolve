@@ -42,8 +42,9 @@ pytest
 
 ### Frontend and backend
 
-- `frontend/` holds the viewer pages (TypeScript, built by Vite). Rebuild after
-  changing it; `src/agentcad/viewer/dist/` is generated and not committed.
+- `frontend/` holds the viewer pages (React and TypeScript, built by Vite). Panels
+  are React; the 3D drawing is plain modules sharing one `state` object. Colours,
+  type and spacing come from `src/shared/tokens.css`. Rebuild after changing it; `src/agentcad/viewer/dist/` is generated and not committed.
 - `src/agentcad/viewer/` holds the data, snapshots and local service. Python
   contains no page markup, and nothing there runs model code.
 - `src/agentcad/viewer/payload.schema.json` is the contract between them. After

@@ -884,6 +884,12 @@ class _LoggingGroup(click.Group):
         finally:
             _INVOCATION_OUTPUT.reset(token)
             self._log_session(ctx, captured)
+            if ctx.meta.get("viewer_building"):
+                from agentcad.viewer.state import finish_building
+                try:
+                    finish_building(ctx.meta["viewer_building"])
+                except Exception:
+                    pass  # Optional UI state must never replace the command result.
             self._record_live_build(ctx, captured, project_root, sys.exc_info()[1],
                                     complete_result=output.complete_result)
 
@@ -936,7 +942,9 @@ class _LoggingGroup(click.Group):
                 )
                 record_failure(root, result.get("label") or "unlabeled",
                                attempt_status,
-                               started_ns=ctx.meta["viewer_started_ns"])
+                               started_ns=ctx.meta["viewer_started_ns"],
+                               message=str(result.get("error") or result.get("message") or "")
+                               .removeprefix("Script execution failed: "))
             except Exception:
                 pass  # Optional UI state must never replace the command result.
 

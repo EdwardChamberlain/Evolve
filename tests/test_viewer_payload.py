@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import urljoin
 from urllib.request import urlopen
 
 import jsonschema
@@ -118,8 +119,10 @@ def test_revisions_are_listed_newest_first_whatever_their_store():
     assert [row["id"] for row in rows] == ["r_b", "r_a", "v10", "v2", "v1"]
     assert [row["id"] for row in rows if row["latest"]] == ["v10"]
     assert rows[-1] == {
-        "id": "v1", "kind": "build", "label": "v1", "page": "artifacts/1/viewer.html", "latest": False,
+        "id": "v1", "kind": "build", "version": 1, "label": "v1", "page": "artifacts/1/viewer.html",
+        "latest": False, "approved": False, "created": None, "source": None,
     }
+    assert [row["id"] for row in list_revisions(record, {2}) if row.get("approved")] == ["v2"]
     assert list_revisions({}) == []
 
 
@@ -159,3 +162,70 @@ def test_service_serves_page_data_and_files_separately(files, monkeypatch):
             assert caught.value.code == 404
     finally:
         live.stop_service()
+
+
+def test_any_two_builds_can_be_compared(files, tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(tmp_path / "home"))
+    root = tmp_path / "project"
+
+    def build(number, volume, extra=()):
+        folder = root / f"v{number}_part"
+        folder.mkdir(parents=True)
+        (folder / "output.glb").write_bytes(GLB)
+        parts = [{"id": "plate", "metrics": {"volume": volume}}, *({"id": name} for name in extra)]
+        (folder / "meta.json").write_text(json.dumps({
+            "status": "success", "version": number, "label": f"take {number}", "parts": parts,
+            "artifacts": {"viewer": {"status": "success"}},
+        }))
+        previous = root / f"v{number - 1}_part" / "output.glb"
+        with_previous = {"glb_b": folder / "output.glb", "label_b": f"take {number}"} if number > 1 else {}
+        snapshot.write_snapshot(
+            folder / "viewer.html", previous if number > 1 else folder / "output.glb",
+            label_a=f"take {max(1, number - 1)}", parts=parts, **with_previous,
+        )
+        live.publish(root, folder, started_ns=number)
+
+    build(1, 10)
+    build(2, 11)
+    build(3, 12, extra=["rib"])
+
+    def read(url):
+        with urlopen(url, timeout=3) as response:
+            return response.read()
+
+    try:
+        base = live.open_project(root, lambda url: True)["url"] + "artifacts/3/"
+        assert check(json.loads(read(base + "data.json")))["models"]["a"]["label"] == "take 2"
+        chosen = check(json.loads(read(base + "data.json?against=1")))
+        assert [chosen["models"][role]["label"] for role in "ab"] == ["take 1", "take 3"]
+        assert [chosen["context"]["models"][role]["version"] for role in "ab"] == [1, 3]
+        assert [part["id"] for part in chosen["part_changes"]["added"]] == ["rib"]
+        assert [part["id"] for part in chosen["part_changes"]["changed"]] == ["plate"]
+        for role in "ab":
+            assert read(urljoin(base, chosen["models"][role]["url"])) == GLB
+        for wrong, code in (("3", 400), ("9", 404), ("../2", 400)):
+            with pytest.raises(HTTPError) as caught:
+                read(base + "data.json?against=" + wrong)
+            assert caught.value.code == code
+    finally:
+        live.stop_service()
+
+
+def test_a_part_that_only_moved_is_not_called_reshaped():
+    from agentcad.viewer.payload import part_change_summary
+
+    def part(x, volume=8.0, centre=None):
+        return {"id": "cap", "metrics": {
+            "bounding_box": {"x": [x, x + 2.0], "y": [0.0, 2.0], "z": [0.0, 2.0]},
+            "center_of_mass": {"x": x + 1.0 if centre is None else centre, "y": 1.0, "z": 1.0},
+            "volume": volume, "is_valid": True,
+        }}
+
+    def fields(after):
+        return [item["fields"] for item in part_change_summary([part(0.0)], [after], "before")["changed"]]
+
+    assert fields(part(0.0)) == []
+    assert fields(part(5.0)) == [["position"]]
+    assert fields(part(5.0, volume=7.0)) == [["geometry"]]
+    # Same outline and volume, but the material sits elsewhere: a hole moved.
+    assert fields(part(0.0, centre=1.2)) == [["geometry"]]

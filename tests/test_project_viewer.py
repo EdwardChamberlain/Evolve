@@ -329,3 +329,92 @@ def test_new_cli_stops_running_protocol_three_viewer_and_reopens(service, tmp_pa
         if child.poll() is None:
             child.kill()
         child.wait(timeout=5)
+
+
+def post(url, payload, **headers):
+    request = Request(url, json.dumps(payload).encode(), method="POST",
+                      headers={"Content-Type": "application/json", **headers})
+    with urlopen(request, timeout=3) as response:
+        return json.loads(response.read())
+
+
+def test_a_person_approves_and_withdraws_a_version(service, tmp_path, monkeypatch, runner):
+    from agentcad import reviews
+    from agentcad.cli import cli
+
+    root = tmp_path / "model"
+    live.publish(root, version(root, 1), started_ns=1)
+    url = live.open_project(root, lambda url: True)["url"]
+    token = {"X-AgentCAD-Review-Token": live.project_token(root)}
+
+    with pytest.raises(HTTPError) as caught:
+        post(url + "review/approve", {"version": 1, "approved": True})
+    assert caught.value.code == 403
+    for wrong in ({"version": 7, "approved": True}, {"version": 1}, {"approved": True}):
+        with pytest.raises(HTTPError) as caught:
+            post(url + "review/approve", wrong, **token)
+        assert caught.value.code == 400
+    assert reviews.approvals(root) == []
+
+    saved = post(url + "review/approve", {"version": 1, "approved": True}, **token)
+    assert [item["version"] for item in saved["approvals"]] == [1]
+    assert json.loads(read(url + "revisions"))["revisions"][0]["approved"] is True
+    (root / "agentcad.json").write_text(json.dumps({"name": "model", "versions": []}))
+    monkeypatch.chdir(root)
+    listed = json.loads(runner.invoke(cli, ["review", "list"]).stdout)
+    assert [item["version"] for item in listed["approvals"]] == [1]
+
+    assert post(url + "review/approve", {"version": 1, "approved": False}, **token)["approvals"] == []
+    assert json.loads(read(url + "revisions"))["revisions"][0]["approved"] is False
+
+
+def test_a_build_in_progress_is_shown_until_it_ends(service, tmp_path):
+    root = tmp_path / "model"
+    live.record_building(root, "too early")  # No workbench yet, so nothing to tell.
+    live.publish(root, version(root, 1), started_ns=1)
+    url = live.open_project(root, lambda url: True)["url"]
+
+    def building():
+        return json.loads(read(url + "state"))["building"]
+
+    assert building() is None
+    assert live.record_building(root, "ribs")
+    assert building()["label"] == "ribs"
+    live.finish_building(root)
+    assert building() is None
+
+    # The first of two builds to finish must not hide the other.
+    other = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+    live.record_building(root, "still going")
+    record = live.read_json(live.project_record(live.project_token(root)))
+    record["building"]["pid"] = other.pid
+    live.atomic_write_json(live.project_record(live.project_token(root)), record)
+    live.finish_building(root)
+    assert building()["label"] == "still going"
+    other.communicate(b"\n")
+    assert building() is None
+
+    # A build that was killed must not look busy for ever.
+    ended = subprocess.Popen([sys.executable, "-c", ""])
+    ended.wait()
+    live.record_building(root, "killed")
+    record = live.read_json(live.project_record(live.project_token(root)))
+    record["building"]["pid"] = ended.pid
+    live.atomic_write_json(live.project_record(live.project_token(root)), record)
+    assert building() is None
+
+
+def test_step_file_of_a_version_is_served_only_from_its_own_folder(service, tmp_path):
+    root = tmp_path / "model"
+    first, second = version(root, 1), version(root, 2)
+    (first / "output.step").write_text("ISO-10303-21;")
+    (tmp_path / "secret").write_text("private")
+    (second / "output.step").symlink_to(tmp_path / "secret")
+    for number, path in ((1, first), (2, second)):
+        live.publish(root, path, started_ns=number)
+    url = live.open_project(root, lambda url: True)["url"]
+    assert read(url + "artifacts/1/model.step") == b"ISO-10303-21;"
+    for number, code in ((2, 403), (3, 404)):
+        with pytest.raises(HTTPError) as caught:
+            read(url + f"artifacts/{number}/model.step")
+        assert caught.value.code == code

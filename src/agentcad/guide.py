@@ -46,7 +46,8 @@ point, saved camera, and screenshot path. Reply with
 Either the human or agent can resolve or reopen a thread, optionally with a
 message. Agents can start a thread with
 `agentcad review comment --part PART_ID --message "Question for the reviewer"`.
-See `agentcad docs review`. Feedback is discovered on the agent's next turn;
+The list also returns `approvals`: the versions a person has approved in the
+workbench, which agents cannot grant. See `agentcad docs review`. Feedback is discovered on the agent's next turn;
 leaving a comment does not automatically start an agent run.
 
 ## Required workflow
@@ -207,8 +208,8 @@ identifies the tracked deliverable.
      `project_viewer.url` is the live project URL: share it with the human and
      leave its tab open while iterating. Successful builds update that page
      automatically, preserving the camera and compatible review settings.
-     From v2, A=previous and B=current are already loaded with synchronized
-     A/B, side-by-side, overlay, diff-image, and Parts-tab change review.
+     From v2, A=previous and B=current are both loaded: it opens on the current
+     model, with side-by-side and overlay comparison and a Changes tab.
 
    Pass `--no-preview` only for tight parametric sweeps where latency matters.
    Pass `--no-view` only when browser launch would disrupt an unattended or

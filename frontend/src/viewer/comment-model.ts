@@ -15,7 +15,7 @@ import {
   singleModelRole,
 } from './payload';
 import { camera, canvas, controls } from './scene';
-import { commentPartObjectsByModel, modeIs, partObjects, partObjectsByRole, state } from './state';
+import { commentPartObjectsByModel, partObjects, partObjectsByRole, state } from './state';
 import { isMesh } from './three-types';
 
 export type ModelSource = ReturnType<typeof sourceForRole>;
@@ -79,7 +79,8 @@ export function cadToYUp(point: Vec3) {
   return new THREE.Vector3(Number(point[0]), Number(point[2]), -Number(point[1]));
 }
 
-export function partRelativeAtWorldPoint(partId: string | null, point: THREE.Vector3, model: THREE.Object3D | null = null) {
+/** Where a point lies within its part's extent, and how big that part is. */
+export function placeInPart(partId: string | null, point: THREE.Vector3, model: THREE.Object3D | null = null) {
   let meshes = partId ? (partObjects.get(partId) || []) : [];
   if (model) {
     meshes = [];
@@ -87,15 +88,18 @@ export function partRelativeAtWorldPoint(partId: string | null, point: THREE.Vec
       if (isMesh(object) && detectPartId(object, COMMENT_PARTS) === partId) meshes.push(object);
     });
   }
-  if (!meshes.length) return null;
+  if (!meshes.length) return { part_relative: null, part_size: null };
   const box = new THREE.Box3();
   for (const mesh of meshes) box.expandByObject(mesh);
   const size = box.getSize(new THREE.Vector3());
-  return [
-    size.x > 1e-9 ? (point.x - box.min.x) / size.x : 0.5,
-    size.y > 1e-9 ? (point.y - box.min.y) / size.y : 0.5,
-    size.z > 1e-9 ? (point.z - box.min.z) / size.z : 0.5,
-  ];
+  return {
+    part_relative: [
+      size.x > 1e-9 ? (point.x - box.min.x) / size.x : 0.5,
+      size.y > 1e-9 ? (point.y - box.min.y) / size.y : 0.5,
+      size.z > 1e-9 ? (point.z - box.min.z) / size.z : 0.5,
+    ] as Vec3,
+    part_size: size.toArray() as Vec3,
+  };
 }
 
 export function objectIsVisible(object: THREE.Object3D) {
@@ -189,8 +193,7 @@ export function commentPinRoles(comment: Comment): ModelRole[] {
 }
 
 export function commentRoleVisible(role: Scope, comment: Comment) {
-  if (modeIs('agent-view', 'parts')) return false;
-  if (state.currentMode === 'single-a' || state.currentMode === 'spec') return role === 'a';
+  if (state.currentMode === 'single-a') return role === 'a';
   if (state.currentMode === 'single-b') return role === 'b';
   if (state.currentMode === 'side-by-side') return true;
   if (state.currentMode === 'overlay') {
@@ -219,31 +222,40 @@ export function commentPartVisible(comment: Comment, role: ModelRole) {
   return meshes.some(objectIsVisible);
 }
 
-export function pointFromPartRelative(anchor: Anchor, partId: string | null | undefined, role: Scope) {
-  if (!partId || !Array.isArray(anchor.part_relative)) return null;
+/**
+ * Finds a comment's place on another version of its part, or null if that place
+ * is gone. A pin on the wrong feature would send Claude to change the wrong thing.
+ */
+export function pointOnOtherVersion(anchor: Anchor, partId: string | null | undefined, role: Scope) {
+  if (!partId || !Array.isArray(anchor.part_relative) || !Array.isArray(anchor.point_mm)) return null;
   const meshes = commentPartMeshes(partId, role);
   if (!meshes.length) return null;
   const box = new THREE.Box3();
   for (const mesh of meshes) box.expandByObject(mesh);
+  const size = box.getSize(new THREE.Vector3());
   const relative = anchor.part_relative;
-  const candidate = new THREE.Vector3(
-    THREE.MathUtils.lerp(box.min.x, box.max.x, relative[0]),
-    THREE.MathUtils.lerp(box.min.y, box.max.y, relative[1]),
-    THREE.MathUtils.lerp(box.min.z, box.max.z, relative[2]),
-  );
-  if (Array.isArray(anchor.normal)) {
-    const normal = cadToYUp(anchor.normal).normalize();
-    const distance = Math.max(box.getSize(new THREE.Vector3()).length() * 2, 1);
-    const raycaster = new THREE.Raycaster(
-      candidate.clone().add(normal.clone().multiplyScalar(distance)),
-      normal.clone().negate(),
-      0,
-      distance * 3,
-    );
-    const hit = raycaster.intersectObjects(meshes, false)[0];
-    if (hit) return hit.point;
+  // A part that kept its size may have moved, and its comments move with it.
+  // One that changed size has not stretched: what was at X = 100 still is.
+  const keptSize = Array.isArray(anchor.part_size)
+    && anchor.part_size.every((was, axis) => Math.abs(was - size.getComponent(axis)) < Math.max(0.01, was * 1e-3));
+  const start = keptSize
+    ? new THREE.Vector3(...relative).multiply(size).add(box.min)
+    : cadToYUp(anchor.point_mm);
+  if (!Array.isArray(anchor.normal)) {
+    return keptSize || box.clone().expandByScalar(0.01).containsPoint(start) ? start : null;
   }
-  return candidate;
+  const normal = cadToYUp(anchor.normal).normalize();
+  const reach = Math.max(size.length() * 2, 1) + start.distanceTo(box.getCenter(new THREE.Vector3()));
+  const raycaster = new THREE.Raycaster(start.clone().addScaledVector(normal, reach), normal.clone().negate(), 0, reach * 2);
+  const facing = raycaster.intersectObjects(meshes, false)
+    .filter(hit => hit.face && hit.face.normal.clone().transformDirection(hit.object.matrixWorld).dot(normal) > 0.7);
+  // An outer face is followed however far it moved; anything else must still be close by.
+  const axis = [0, 1, 2].reduce((best, i) => Math.abs(normal.getComponent(i)) > Math.abs(normal.getComponent(best)) ? i : best);
+  const outer = normal.getComponent(axis) > 0 ? relative[axis] > 0.999 : relative[axis] < 0.001;
+  const nearest = outer ? facing[0]
+    : facing.filter(hit => hit.point.distanceTo(start) < size.length() * 0.05)
+      .sort((a, b) => a.point.distanceTo(start) - b.point.distanceTo(start))[0];
+  return nearest?.point ?? (keptSize ? start : null);
 }
 
 export function commentWorldPoint(comment: Comment, requestedRole: Scope | null = null) {
@@ -264,12 +276,15 @@ export function commentWorldPoint(comment: Comment, requestedRole: Scope | null 
   }
   if (anchor.kind !== 'surface' || !Array.isArray(anchor.point_mm)) return null;
   const sameModelVersion = sameModelIdentity(sourceForRole(role), comment);
-  if (!sameModelVersion) {
-    const mapped = pointFromPartRelative(anchor, partId, role);
-    if (mapped) return mapped;
-    return null;
-  }
+  if (!sameModelVersion) return pointOnOtherVersion(anchor, partId, role);
   const model = modelForRole(role);
   if (!model) return null;
   return model.localToWorld(cadToYUp(anchor.point_mm));
+}
+
+/** True when Claude has answered and the engineer has not. */
+export function waitsForEngineer(comment: Comment) {
+  if (comment.status === 'draft' || comment.status === 'resolved') return false;
+  const latest = comment.events?.at(-1)?.actor || comment.replies?.at(-1)?.actor || comment.author || 'human';
+  return latest === 'agent' || comment.status === 'addressed';
 }

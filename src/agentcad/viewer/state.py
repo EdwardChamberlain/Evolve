@@ -25,7 +25,7 @@ from agentcad.versioning import atomic_write_json
 from agentcad.viewer import ViewerUnavailable
 from agentcad.viewer.snapshot import built_file
 
-PROTOCOL = 7
+PROTOCOL = 8
 _VIEW_ID_RE = re.compile(r"[a-zA-Z0-9_-]{1,80}\Z")
 
 
@@ -137,9 +137,68 @@ def publish(root: Path, version_dir: Path, *, started_ns: int) -> bool:
     return True
 
 
-def record_failure(root: Path, label: str, status: str, *, started_ns: int):
+def record_building(root: Path, label: str | None):
+    """Tell an open workbench that a build has started. Returns whether it did."""
+    if not (runtime_dir(create=False) / "config.json").exists():
+        return False
+    token = project_token(Path(root))
+    with locked():
+        record = read_json(project_record(token))
+        if not record:
+            return False
+        record["building"] = {"label": label, "pid": os.getpid(), "started_at": time.time()}
+        atomic_write_json(project_record(token), record)
+    return True
+
+
+def finish_building(root: Path):
+    token = project_token(Path(root))
+    with locked():
+        record = read_json(project_record(token))
+        # Another build may have started meanwhile; leave its entry alone.
+        if record and (record.get("building") or {}).get("pid") == os.getpid():
+            del record["building"]
+            atomic_write_json(project_record(token), record)
+
+
+def _process_alive(pid: int) -> bool:
+    if os.name != "nt":
+        from agentcad.daemon import _pid_alive
+        return _pid_alive(pid)
+    # os.kill(pid, 0) sends Ctrl+C on Windows, which would interrupt the build.
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    query_limited_information, still_active = 0x1000, 259
+    handle = kernel32.OpenProcess(query_limited_information, False, pid)
+    if not handle:
+        return False
+    try:
+        code = wintypes.DWORD()
+        return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == still_active
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def building(record: dict) -> dict | None:
+    """The build in progress, unless the process making it has gone."""
+    item = record.get("building")
+    if not item or time.time() - item["started_at"] > 3600:
+        return None
+    if not _process_alive(item["pid"]):
+        return None
+    return {"label": item["label"], "started_at": item["started_at"]}
+
+
+def record_failure(root: Path, label: str, status: str, *, started_ns: int, message: str = ""):
     # Failed runs never create or start a viewer. There must already be a
-    # registered good build; keep full diagnostics in CLI output, not HTTP.
+    # registered good build. The page shows the first line of the error; full
+    # diagnostics stay in the CLI output.
     if not (runtime_dir() / "config.json").exists():
         return
     token = project_token(Path(root))
@@ -147,7 +206,8 @@ def record_failure(root: Path, label: str, status: str, *, started_ns: int):
         record = read_json(project_record(token))
         if record and started_ns >= record.get("attempt", {}).get("started_ns", 0):
             record["attempt"] = {"status": status, "label": label,
-                                 "started_ns": started_ns, "finished_at": time.time()}
+                                 "started_ns": started_ns, "finished_at": time.time(),
+                                 "message": (message.strip().splitlines() or [""])[0][:300]}
             atomic_write_json(project_record(token), record)
 
 

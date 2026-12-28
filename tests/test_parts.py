@@ -284,8 +284,7 @@ def test_parts_view_writes_reproducible_review_viewer(runner, isolated_dir):
         "diff_overlay": "data:image/png;base64,ZGlmZi1vdmVybGF5",
         "diff_volume": None,
     }
-    assert "Part controls" in html
-    assert "Ghost rest" in html
+    assert view["part_review"]["ghost_rest"] is True
 
     meta = json.loads((isolated_dir / "v1_assembly" / "meta.json").read_text())
     assert "review_views" not in meta
@@ -323,7 +322,6 @@ def test_parts_view_label_and_note_are_temporary_handoff_metadata(runner, isolat
     )
 
     html = (isolated_dir / data["review_viewer"]).read_text(encoding="utf-8")
-    assert 'id="part-handoff"' in html
     view = read_payload(html)
     assert view["models"]["a"]["label"] == "assembly · Axle handoff"
     assert view["part_review"]["review_label"] == "Axle handoff"

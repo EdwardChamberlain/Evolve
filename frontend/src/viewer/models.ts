@@ -3,22 +3,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { fitCamera } from './camera';
-import { refreshActiveReviewMarkers } from './check-markers';
-import { renderReviewComments } from './comment-list';
 import { applyViewerConfig } from './config';
 import { publishViewerDebugState } from './debug';
-import { tellProject } from './host';
+import { addEdges } from './edges';
+import { reportActivity, tellProject } from './host';
+import { setMode } from './modes';
 import { applyPartState, focusPart, indexCommentPartMeshes, registerPartMeshes } from './parts';
-import {
-  MODEL_A_URL,
-  MODEL_B_URL,
-  PARTS_MODEL,
-  VIEWER_CONFIG,
-  hasB,
-  liveProject,
-} from './payload';
+import { DEFAULT_MODE, MODEL_A_URL, MODEL_B_URL, PARTS_MODEL, VIEWER_CONFIG, hasB } from './payload';
+import type { ModelRole } from './payload';
 import {
   combinedBox,
+  groundScene,
   sceneA_single,
   sceneA_split,
   sceneB_single,
@@ -27,118 +22,90 @@ import {
   tintA,
   tintB,
 } from './scene';
-import { syncSectionToScenes, updateSectionControlsUI } from './section';
+import { syncSectionToScenes } from './section';
 import { partState, state } from './state';
 import { cadBoundsFromBox, isMesh } from './three-types';
 
-interface AttachOptions {
-  material?: THREE.Material;
-  onMesh?: (model: THREE.Object3D) => void;
-  alignToCenter?: boolean;
-}
-
-export const loader = new GLTFLoader();
-
-export function attach(scene: THREE.Scene, url: string, { material, onMesh, alignToCenter = false }: AttachOptions) {
-  return new Promise((resolve, reject) => {
-    if (!url) { resolve(null); return; }
-    loader.load(url, gltf => {
-      const model = gltf.scene;
-      const localBox = new THREE.Box3().setFromObject(model);
-      if (!localBox.isEmpty()) {
-        model.userData.cadBounds = cadBoundsFromBox(localBox);
-      }
-      if (material) {
-        model.traverse(c => { if (isMesh(c)) c.material = material; });
-      }
-      if (alignToCenter) {
-        const sourceBox = new THREE.Box3().setFromObject(model);
-        const sourceCenter = sourceBox.getCenter(new THREE.Vector3());
-        model.position.sub(sourceCenter);
-        model.updateMatrixWorld(true);
-      }
-      scene.add(model);
-
-      const box = new THREE.Box3().setFromObject(model);
-      combinedBox.union(box);
-
-      // Per-scene grid + axes
-      const size = box.getSize(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z);
-      const grid = new THREE.GridHelper(maxDim * 5, 80, 0xc8c8c8, 0xd8d8d8);
-      grid.material.opacity = 0.5; grid.material.transparent = true;
-      grid.position.y = box.min.y;
-      scene.add(grid);
-      const axes = new THREE.AxesHelper(maxDim * 0.8);
-      axes.position.set(box.min.x - maxDim * 0.3, box.min.y + 0.02, box.min.z - maxDim * 0.3);
-      scene.add(axes);
-
-      // All scene copies get an index once, so pin updates never need to
-      // traverse the assembly or match mesh names on each animation frame.
-      indexCommentPartMeshes(model);
-      if (onMesh) onMesh(model);
-      resolve(model);
-    }, undefined, reject);
+/**
+ * Another copy for another scene. It shares the shape, but has its own
+ * materials: each scene cuts and fades its model separately.
+ */
+function copyOf(source: THREE.Object3D, tint?: THREE.Material) {
+  const model = source.clone(true);
+  model.traverse(object => {
+    if (!isMesh(object)) return;
+    object.material = tint ?? (Array.isArray(object.material)
+      ? object.material.map(material => material.clone())
+      : object.material.clone());
+    object.userData.tinted = Boolean(tint);
+    object.castShadow = !tint;
+    object.receiveShadow = !tint;
   });
+  addEdges(model);
+  indexCommentPartMeshes(model);
+  return model;
 }
 
+function showParts(role: ModelRole, model: THREE.Object3D) {
+  indexCommentPartMeshes(model, role);
+  if (PARTS_MODEL === role) registerPartMeshes(model);
+}
 
-export function loadModels() {
-  // Load all scenes in parallel, then fit camera
-  Promise.all([
-    attach(sceneA_single, MODEL_A_URL, {
-      // Use one frame of reference throughout a live session, including v1.
-      // Otherwise the first A/B update centers geometry underneath an unchanged
-      // camera and visibly moves the model. Standalone snapshots keep their pose.
-      alignToCenter: hasB || liveProject,
-      onMesh: m => {
-        state.reviewModelA = m;
-        indexCommentPartMeshes(m, 'a');
-        if (PARTS_MODEL === 'a') {
-          registerPartMeshes(m);
-          applyPartState();
-        }
-      },
-    }),
-    hasB ? attach(sceneB_single, MODEL_B_URL, {
-      alignToCenter: true,
-      onMesh: m => {
-        state.reviewModelB = m;
-        indexCommentPartMeshes(m, 'b');
-        if (PARTS_MODEL === 'b') { registerPartMeshes(m); applyPartState(); }
-      },
-    }) : null,
-    hasB ? attach(sceneA_split, MODEL_A_URL, {
-      alignToCenter: true,
-      onMesh: m => state.reviewSplitModelA = m,
-    }) : null,
-    hasB ? attach(sceneB_split, MODEL_B_URL, {
-      alignToCenter: true,
-      onMesh: m => state.reviewSplitModelB = m,
-    }) : null,
-    hasB ? attach(sceneOverlay, MODEL_A_URL, {
-      material: tintA,
-      alignToCenter: true,
-      onMesh: m => state.overlayModelA = m,
-    }) : null,
-    hasB ? attach(sceneOverlay, MODEL_B_URL, {
-      material: tintB,
-      alignToCenter: true,
-      onMesh: m => state.overlayModelB = m,
-    }) : null,
-  ].filter(Boolean)).then(() => {
-    fitCamera();
-    applyPartState();
-    refreshActiveReviewMarkers();
-    if (partState.focus) focusPart(partState.focus);
-    if (VIEWER_CONFIG) applyViewerConfig(VIEWER_CONFIG);
-    else updateSectionControlsUI();
-    state.viewerReady = true;
-    syncSectionToScenes();
-    renderReviewComments();
-    publishViewerDebugState();
-    tellProject('agentcad:ready');
-  }).catch(() => {
+async function placeModels() {
+  // Models stay where their CAD coordinates put them, so a part that did not
+  // change does not move between revisions, in an overlay or after a rebuild.
+  const loader = new GLTFLoader();
+  const [a, b] = await Promise.all(
+    [MODEL_A_URL, MODEL_B_URL].map(url => url ? loader.loadAsync(url).then(file => file.scene) : null),
+  );
+  const boxes = [a, b].map(model => model ? new THREE.Box3().setFromObject(model) : new THREE.Box3());
+  for (const [index, model] of [a, b].entries()) {
+    if (!model || boxes[index].isEmpty()) continue;
+    model.userData.cadBounds = cadBoundsFromBox(boxes[index]);
+    combinedBox.union(boxes[index]);
+  }
+  if (a) {
+    state.reviewModelA = copyOf(a);
+    sceneA_single.add(state.reviewModelA);
+    groundScene(sceneA_single, boxes[0]);
+    showParts('a', state.reviewModelA);
+  }
+  if (a && b) {
+    state.reviewModelB = copyOf(b);
+    sceneB_single.add(state.reviewModelB);
+    groundScene(sceneB_single, boxes[1]);
+    showParts('b', state.reviewModelB);
+    state.reviewSplitModelA = copyOf(a);
+    sceneA_split.add(state.reviewSplitModelA);
+    groundScene(sceneA_split, boxes[0]);
+    state.reviewSplitModelB = copyOf(b);
+    sceneB_split.add(state.reviewSplitModelB);
+    groundScene(sceneB_split, boxes[1]);
+    state.overlayModelA = copyOf(a, tintA);
+    state.overlayModelB = copyOf(b, tintB);
+    sceneOverlay.add(state.overlayModelA, state.overlayModelB);
+    groundScene(sceneOverlay, combinedBox);
+  }
+}
+
+export async function loadModels() {
+  try {
+    await placeModels();
+  } catch {
     tellProject('agentcad:load-error');
-  });
+    state.loadFailed = true;
+    publishViewerDebugState();
+    return;
+  }
+  fitCamera();
+  setMode(DEFAULT_MODE);
+  applyPartState();
+  if (partState.focus) focusPart(partState.focus);
+  if (hasB && DEFAULT_MODE === 'side-by-side') state.tool = 'compare';
+  if (VIEWER_CONFIG) applyViewerConfig(VIEWER_CONFIG);
+  state.viewerReady = true;
+  syncSectionToScenes();
+  publishViewerDebugState();
+  tellProject('agentcad:ready');
+  reportActivity();
 }

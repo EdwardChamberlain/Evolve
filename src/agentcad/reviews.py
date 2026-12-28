@@ -155,7 +155,7 @@ def _validate_payload(payload: dict) -> None:
     anchor = payload.get("anchor")
     if not isinstance(anchor, dict) or anchor.get("kind") not in {"surface", "part", "view"}:
         raise ValueError("Comment anchor must be surface, part, or view")
-    for key, size in (("point_mm", 3), ("normal", 3), ("part_relative", 3), ("screen", 2)):
+    for key, size in (("point_mm", 3), ("normal", 3), ("part_relative", 3), ("part_size", 3), ("screen", 2)):
         value = anchor.get(key)
         if value is not None and (not isinstance(value, list) or len(value) != size or any(
             not isinstance(n, (float, int)) or isinstance(n, bool) or not math.isfinite(n)
@@ -460,6 +460,30 @@ def transition_comment(
         return comment
 
 
+def approvals(project_dir: Path) -> list[dict]:
+    """Return the versions a person has approved and not withdrawn, oldest first."""
+    current = {}
+    for decision in _load_unlocked(Path(project_dir)).get("approvals", []):
+        current.pop(decision["version"], None)
+        if decision["action"] == "approve":
+            current[decision["version"]] = {
+                "version": decision["version"], "approved_at": decision["at"],
+            }
+    return list(current.values())
+
+
+def set_approval(project_dir: Path, version: int, approved: bool) -> list[dict]:
+    """Record a person's decision about a version. Only the workbench calls this."""
+    project_dir = Path(project_dir)
+    with _review_lock(project_dir):
+        data = _load_unlocked(project_dir)
+        data.setdefault("approvals", []).append({
+            "version": version, "action": "approve" if approved else "withdraw", "at": _now(),
+        })
+        _save_unlocked(project_dir, data)
+    return approvals(project_dir)
+
+
 def review_summary(project_dir: Path) -> dict:
     comments = list_comments(project_dir)
     counts = {status: 0 for status in _STATUSES}
@@ -474,4 +498,5 @@ def review_summary(project_dir: Path) -> dict:
         "open_review_comments": counts["open"],
         "addressed_review_comments": counts["addressed"],
         "pending_review_batch": batches[-1] if batches else None,
+        "approved_versions": [item["version"] for item in approvals(project_dir)],
     }

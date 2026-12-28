@@ -19,6 +19,9 @@ it('leaves a place for the data of a snapshot', async () => {
 
 it('ships the notices of the libraries it bundles', async () => {
   const notices = await readFile(new URL('THIRD_PARTY_LICENSES.txt', dist), 'utf8');
-  expect(notices).toMatch(/three 0\.160\.0[\s\S]*gif\.js 0\.2\.0/);
-  expect(notices.match(/Permission is hereby granted/g)).toHaveLength(2);
+  for (const name of ['three', 'gif.js', 'react', 'react-dom', 'scheduler', '@fontsource-variable/ibm-plex-sans']) {
+    expect(notices).toContain(`${name} `);
+  }
+  expect(notices.match(/Permission is hereby granted/g)).toHaveLength(6);
+  expect(notices).toContain('SIL OPEN FONT LICENSE');
 });

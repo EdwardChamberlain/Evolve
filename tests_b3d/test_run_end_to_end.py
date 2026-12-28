@@ -356,7 +356,7 @@ class TestPreview:
         _write(isolated_dir, "s.py", "show_object(Box(20, 20, 20))\n")
         _run(runner, "s.py", "--output", "second", "--no-preview")
         view = read_payload((isolated_dir / "v2_second" / "viewer.html").read_text(encoding='utf-8'))
-        assert view["default_mode"] == "side-by-side"
+        assert view["default_mode"] == "single-b"
 
 
 # ---------- params ----------
@@ -1577,7 +1577,7 @@ class TestViewerHints:
         view = read_payload((isolated_dir / "v1" / "viewer.html").read_text(encoding='utf-8'))
         assert view["default_mode"] == "single-a"
 
-    def test_second_run_viewer_defaults_to_side_by_side(self, runner, isolated_dir):
+    def test_second_run_viewer_opens_on_the_current_model(self, runner, isolated_dir):
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
         _run(runner, "s.py", "--output", "v1")
@@ -1585,7 +1585,7 @@ class TestViewerHints:
         assert r.exit_code == 0, r.output
 
         view = read_payload((isolated_dir / "v2" / "viewer.html").read_text(encoding='utf-8'))
-        assert view["default_mode"] == "side-by-side"
+        assert view["default_mode"] == "single-b"
         assert view["models"]["a"]["label"] == "v1"
         assert view["models"]["b"]["label"] == "v2"
 

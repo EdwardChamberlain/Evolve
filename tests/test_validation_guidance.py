@@ -355,7 +355,7 @@ def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
             frame = active_frame()
             assert frame.locator("#review-heading").inner_text() == "Validation"
             assert frame.locator("#review-validity").inner_text() == "Invalid"
-            rows = frame.locator("#review-measure-rows")
+            rows = frame.locator("#spec-panel")
             assert "What we found" in rows.inner_text()
             assert "What we don't know" in rows.inner_text()
             assert "Check next" in rows.inner_text()
@@ -390,7 +390,7 @@ def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
             assert result.exit_code == 0, result.output
             page.goto((isolated_dir / build["viewer"]).as_uri())
             page.wait_for_function("window.agentcadViewer && window.agentcadViewer.debugState().ready")
-            page.click("#btn-parts")
+            page.click("#tab-parts")
             assert "touches no other part" in page.locator('#parts-list [data-part-id="body"]').inner_text()
             assert "Intentionally floating" in page.locator('#parts-list [data-part-id="decoration"]').inner_text()
             spec = isolated_dir / 'one-body.json'

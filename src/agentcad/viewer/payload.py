@@ -107,6 +107,37 @@ def with_media_links(payload) -> dict:
     return linked
 
 
+def compare(current, previous, current_version, previous_version, metas) -> dict:
+    """Describe one build beside any earlier one, from their published views.
+
+    ``metas`` are the two builds' records (current, previous): they hold the part
+    measurements that a view leaves out.
+    """
+    def own(payload, version):
+        role = "b" if payload["models"]["b"] else "a"
+        name = f"model-{role}.glb"
+        return {"label": payload["models"][role]["label"], "url": f"../{version}/{name}"}
+
+    newer, older = own(current, current_version), own(previous, previous_version)
+    identity = {
+        "a": {"version": previous_version, "label": older["label"]},
+        "b": {"version": current_version, "label": newer["label"]},
+    }
+    now, before = (meta.get("parts") or [] for meta in metas)
+    return {
+        **current,
+        "default_mode": "side-by-side",
+        "models": {"a": older, "b": newer},
+        # The saved comparison pictures show the version built just before.
+        "images": {"preview": current["images"]["preview"] and "preview.png",
+                   "diff_side": None, "diff_overlay": None, "diff_volume": None},
+        "parts_model": "b",
+        "previous_parts": _pick(before, _PART_FIELDS),
+        "part_changes": part_change_summary(before, now, older["label"]) if now or before else None,
+        "context": {**current["context"], "models": identity},
+    }
+
+
 def _rounded(value):
     """Ignore harmless float noise when comparing measurements."""
     if isinstance(value, float):
@@ -116,6 +147,22 @@ def _rounded(value):
     if isinstance(value, list):
         return [_rounded(item) for item in value]
     return value
+
+
+def _only_moved(before, after):
+    """Whether a part's extent and centre of mass shifted together and nothing else changed."""
+    place = ("bounding_box", "center_of_mass")
+    try:
+        if any(_rounded(before.get(key)) != _rounded(after.get(key)) for key in {*before, *after} - {*place}):
+            return False
+        for axis in "xyz":
+            shift = after["center_of_mass"][axis] - before["center_of_mass"][axis]
+            for was, now in zip(before["bounding_box"][axis], after["bounding_box"][axis], strict=True):
+                if abs(now - was - shift) > 1e-3:
+                    return False
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+    return True
 
 
 def part_change_summary(previous_parts, current_parts, previous_label):
@@ -161,7 +208,8 @@ def part_change_summary(previous_parts, current_parts, previous_label):
         if _rounded(before.get("metrics")) != _rounded(
             after.get("metrics")
         ):
-            fields.append("geometry")
+            moved = _only_moved(before.get("metrics"), after.get("metrics"))
+            fields.append("position" if moved else "geometry")
         if before.get("part_of") != after.get("part_of"):
             fields.append("group")
         if before.get("color") != after.get("color"):

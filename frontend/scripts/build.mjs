@@ -73,10 +73,10 @@ for (const page of ['viewer', 'project', 'images']) {
 
 await writeFile(`${outDir}/favicon.svg`, await readFile(new URL('../src/favicon.svg', import.meta.url)));
 
-// The bundled libraries are MIT licensed, which asks that their notice travels
-// with every copy.
+// The bundled libraries are MIT licensed and the typeface is under the Open Font
+// License. Both ask that their notice travels with every copy.
 const notices = [];
-for (const name of ['three', 'gif.js']) {
+for (const name of ['three', 'gif.js', 'react', 'react-dom', 'scheduler', '@fontsource-variable/ibm-plex-sans']) {
   const base = new URL(`../node_modules/${name}/`, import.meta.url);
   const { version } = JSON.parse(await readFile(new URL('package.json', base), 'utf8'));
   // gif.js publishes its notice in the README only.

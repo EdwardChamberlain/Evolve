@@ -143,8 +143,8 @@ and edits:
   iterating; camera and compatible review settings survive updates. Failed
   builds leave the last successful model visible. Versioned `viewer.html`
   snapshots remain available; from v2,
-  previous and current are preloaded for side-by-side, overlay, and
-  Parts-tab change review (`--no-view` opts out)
+  the previous model is preloaded for side-by-side and overlay comparison,
+  with a Changes tab (`--no-view` opts out)
 - **Spatial review comments** — pin human feedback to a surface and named part;
   comments persist locally for the agent's next revision
 - **`agentcad review list --status open`** — read shared review threads; humans
@@ -162,11 +162,11 @@ and edits:
 ## Spatial review comments
 
 Live project viewers opened after a run or with `agentcad viewer open` use the existing service bound to
-`127.0.0.1`. Click **Comments** in the bottom-left viewer controls, then **+ New comment**
-(or press `C`). Click the model, confirm the inferred named part and
-revision scope, then choose **Send comment**. To hold feedback back, choose
-**Save draft** instead; unsent drafts can be edited, deleted, sent individually,
-or submitted together with **Send all drafts**.
+`127.0.0.1`. Choose **Comment** above the model (or press `C`), then click the
+place you mean. Confirm the inferred named part and revision scope, then choose
+**Send to Claude**. To hold feedback back, choose **Save draft** instead; unsent
+drafts can be edited, deleted, sent individually, or sent together with the
+button below the list.
 
 Comments are plain local JSON under the selected build root's `.agentcad/reviews`—there is no database or
 hosted account. On its next turn, an agent can discover and reply to the review:
@@ -195,13 +195,29 @@ restores its pins. Comments become
 available to the agent on its next turn; they do not start a new agent run.
 File viewers and temporary part/diff viewers remain read-only.
 
-To reposition the model, click **Pan** and drag, or hold **Shift** while dragging.
-Click **Pan** again to return to orbiting. **Fit view** centers the visible model
-and adjusts the zoom to fit it on screen.
+Drag to orbit, scroll to zoom, and hold **Shift** while dragging to pan. Click
+**Drag to orbit** below the model to swap orbiting and panning. **Fit** centres
+the visible model, and the view cube looks straight at one side.
 
 `--label` names the version; the JSON response returns the actual file under
 `outputs.step`. The older `--output LABEL` spelling remains a deprecated
 compatibility alias and never denotes a destination path.
+
+### The workbench
+
+The live page lists every version on the left, the model in the middle and an
+inspector on the right.
+
+| Where | What it does |
+|---|---|
+| Revisions | Click a version to look at it, or **Compare** to put it beside the one shown |
+| Above the model | Compare (`V`), Section (`S`), Measure (`M`), Ghost (`G`), Fit (`F`), Comment (`C`) |
+| Inspector | Parts (`1`), Changes (`2`), Checks (`3`), Comments (`4`) |
+| Header | Whose turn it is, Export (STEP, one-file HTML, turning GIF), light or dark theme, Approve |
+
+**Approve** records your decision about a version beside the comments. Claude can
+read it but cannot give it, and you can withdraw it. On half a screen the
+revisions become a drop-down and the inspector moves below the model.
 
 ### Keep one preview open
 

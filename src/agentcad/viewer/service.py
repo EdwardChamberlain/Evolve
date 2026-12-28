@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 from agentcad import __version__
 from agentcad.viewer import state as live
 from agentcad.versioning import atomic_write_json
-from agentcad.viewer.payload import MEDIA, media, with_media_links
+from agentcad.viewer.payload import MEDIA, compare, media, with_media_links
 from agentcad.viewer.revisions import list_revisions
 from agentcad.viewer.snapshot import built_file, read_payload
 from agentcad import reviews
@@ -128,7 +128,8 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "":
                 self.reply(200, built_file("project.html").encode("utf-8"), HTML)
             elif route == "revisions":
-                self.reply(200, {"revisions": list_revisions(record)})
+                approved = {item["version"] for item in reviews.approvals(Path(record["root"]))}
+                self.reply(200, {"revisions": list_revisions(record, approved)})
             elif route == "review/comments":
                 root = self.review_root(token, record)
                 if root is not None:
@@ -161,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.server.clients[token] = {key: seen for key, seen in clients.items() if now - seen < 90}
                         self.server.claims.pop(token, None)
                         self.server.persist_clients()
+                project = {"project": Path(record["root"]).name, "building": live.building(record),
+                           "active_view": active.get("label") if (active := record.get("active") or {}).get("view_id") else None}
                 if view_id is not None:
                     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", view_id):
                         self.reply(400, {"error": "Invalid canonical view id"})
@@ -170,6 +173,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.reply(404, {"error": "Unknown viewer"})
                         return
                     self.reply(200, {
+                        **project,
                         "latest": view_item,
                         "pinned_view": view_item,
                         "viewer_config": view_item.get("viewer_config"),
@@ -193,6 +197,7 @@ class Handler(BaseHTTPRequestHandler):
                         "artifact": f"artifacts/{version_param}/viewer.html",
                     }
                     self.reply(200, {
+                        **project,
                         "latest": version_item,
                         "pinned_version": version_item,
                         "latest_build": record.get("latest"),
@@ -201,6 +206,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 latest_item = record.get("active") or record.get("latest") or record.get("last_view")
                 result = {
+                    **project,
                     "latest": latest_item,
                     "viewer_config": record.get("viewer_config"),
                     "viewer_config_reset_nonce": record.get("viewer_config_reset_nonce"),
@@ -219,6 +225,8 @@ class Handler(BaseHTTPRequestHandler):
             elif record.get("working_snapshots") and re.fullmatch(r"evidence/r_[a-f0-9]{32}\.json", route):
                 from agentcad.viewer.working import evidence
                 self.reply(200, evidence(record["root"], route[9:-5]))
+            elif (match := re.fullmatch(r"artifacts/(\d+)/model\.step", route)):
+                self.reply_step(record, match[1])
             elif (match := VIEW_FILE.fullmatch(route)):
                 self.reply_view_file(record, *match.groups())
             else:
@@ -240,11 +248,43 @@ class Handler(BaseHTTPRequestHandler):
             page = built_file(name).encode("utf-8") if payload else data
             self.reply(200, page, HTML)
         elif payload and name == "data.json":
-            self.reply(200, with_media_links(payload))
+            against = parse_qs(urlsplit(self.path).query).get("against", [None])[0]
+            if against is None:
+                self.reply(200, with_media_links(payload))
+            else:
+                self.reply_comparison(record, view, payload, against)
         elif payload and name in MEDIA and (found := media(payload, name)):
             self.reply(200, *found)
         else:
             self.reply(404, {"error": "Unknown viewer"})
+
+    def reply_step(self, record, version):
+        """Serve the STEP file delivered with a registered build."""
+        source = (record.get("versions") or {}).get(version)
+        root, file = Path(record["root"]), Path(source or "missing").parent / "output.step"
+        if source is None or not file.is_file():
+            self.reply(404, {"error": "This version has no STEP file"})
+        elif file.resolve() != file or file.parent.parent != root:
+            self.reply(403, {"error": "Viewer path changed"})
+        else:
+            self.reply(200, file.read_bytes(), "model/step")
+
+    def reply_comparison(self, record, view, payload, against):
+        """Serve a build's data with another build in place of its predecessor."""
+        kind, _, current = view.partition("/")
+        if kind != "artifacts" or not re.fullmatch(r"\d+", against) or against == current:
+            self.reply(400, {"error": "Compare one build with another"})
+            return
+        data = self.read_snapshot(record, f"artifacts/{against}")
+        if data is None:
+            return
+        previous = read_payload(data.decode("utf-8"))
+        if previous is None:
+            self.reply(404, {"error": "That version was built by an earlier release"})
+            return
+        metas = [live.read_json(Path(record["versions"][number]).parent / "meta.json", {})
+                 for number in (current, against)]
+        self.reply(200, compare(payload, previous, int(current), int(against), metas))
 
     def read_snapshot(self, record, view):
         """Return a registered snapshot's bytes; otherwise reply and return None.
@@ -426,6 +466,13 @@ class Handler(BaseHTTPRequestHandler):
                     root, payload, status="open" if payload.get("send") is True else "draft"
                 )
                 self.reply(201, {"comment": comment})
+                return
+            if route == "approve":
+                version, approved = payload.get("version"), payload.get("approved")
+                record = live.read_json(live.project_record(token)) or {}
+                if str(version) not in (record.get("versions") or {}) or not isinstance(approved, bool):
+                    raise ValueError("Approve or withdraw one published version")
+                self.reply(200, {"approvals": reviews.set_approval(root, int(version), approved)})
                 return
             if route == "submit":
                 self.reply(200, reviews.submit_drafts(root, payload.get("comment_ids")))

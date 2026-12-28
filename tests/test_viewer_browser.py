@@ -8,6 +8,8 @@ from agentcad.cli import cli
 from agentcad.viewer import state as live
 from agentcad.reviews import create_comment, submit_drafts
 
+from .workbench import choose_view, part_action
+
 
 GROUPED_PARTS_SCRIPT = """\
 from build123d import Box, Cylinder, Pos, Axis, fillet
@@ -54,7 +56,7 @@ def _canvas_pixel_summary(page):
           let nonBackground = 0;
           for (let i = 0; i < data.length; i += 4) {
             const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
-            if (a > 0 && (Math.abs(r - 239) > 4 || Math.abs(g - 239) > 4 || Math.abs(b - 239) > 4)) {
+            if (a > 0 && (Math.abs(r - data[0]) > 4 || Math.abs(g - data[1]) > 4 || Math.abs(b - data[2]) > 4)) {
               nonBackground += 1;
             }
           }
@@ -190,11 +192,9 @@ def test_group_review_viewer_isolates_group_with_ghost_rest(runner, isolated_dir
             assert groups["frame"]["selected"] is True
             assert groups["frame"]["isolated"] is True
             assert groups["cover"]["hidden"] is True
-            assert frame.locator("#part-handoff").evaluate(
-                "el => getComputedStyle(el).display === 'block'"
-            )
-            assert frame.locator("#part-handoff-title").inner_text() == "Frame check"
-            assert frame.locator("#part-handoff-note").inner_text() == (
+            assert frame.locator("#agent-handoff-banner").is_visible()
+            assert frame.locator("#agent-handoff-banner-label").inner_text() == "Frame check"
+            assert frame.locator("#agent-handoff-banner-note").inner_text() == (
                 "Inspect the frame before approving."
             )
 
@@ -210,13 +210,13 @@ def test_group_review_viewer_isolates_group_with_ghost_rest(runner, isolated_dir
             assert parts["cover_panel"]["visible"] is False
             assert parts["cover_panel"]["hidden"] is True
 
-            assert frame.locator('#part-controls [data-group-id="frame"]').evaluate(
+            assert frame.locator('#parts-groups [data-group-id="frame"]').evaluate(
                 "el => el.classList.contains('selected')"
             )
-            assert frame.locator('#part-controls [data-part-id="locator_pin"]').evaluate(
+            assert frame.locator('#parts-list [data-part-id="locator_pin"]').evaluate(
                 "el => !el.classList.contains('selected')"
             )
-            assert frame.locator('#part-controls [data-group-id="cover"]').evaluate(
+            assert frame.locator('#parts-groups [data-group-id="cover"]').evaluate(
                 "el => el.classList.contains('hidden')"
             )
 
@@ -225,30 +225,17 @@ def test_group_review_viewer_isolates_group_with_ghost_rest(runner, isolated_dir
             assert pixels["height"] > 0
             assert pixels["non_background_pixels"] > 1000
 
-            frame.click("#btn-parts")
-            expect = frame.locator("#parts-view")
-            assert expect.evaluate("el => getComputedStyle(el).display === 'block'")
-            assert frame.locator("#parts-heading").inner_text() == "Parts 4 · Groups 2"
-            assert frame.locator('#parts-groups [data-group-id="frame"]').inner_text() == (
-                "frame\nframe · 2 parts"
-            )
-            assert frame.locator('#parts-groups [data-group-id="frame"] .swatch').evaluate(
-                "el => el.style.background === 'steelblue'"
-            )
-            assert frame.locator('#parts-list [data-part-id="base_plate"] .part-group-tag').inner_text() == "frame"
-            assert frame.locator('#parts-list [data-part-id="center_rib"] .part-group-tag').inner_text() == "frame"
-            assert frame.locator('#parts-list [data-part-id="locator_pin"] .part-group-tag').count() == 0
-            assert frame.locator('#parts-list [data-part-id="cover_panel"] .part-group-tag').inner_text() == "cover"
+            frame.click("#tab-parts")
+            assert frame.locator("#parts-list li").count() == 4
+            assert frame.locator("#parts-groups li").count() == 2
+            group = frame.locator('#parts-groups [data-group-id="frame"]')
+            assert "2 parts" in group.inner_text()
+            assert group.locator(".swatch").evaluate("el => el.style.background === 'steelblue'")
+            for part, name in (("base_plate", "frame"), ("center_rib", "frame"), ("cover_panel", "cover")):
+                assert name in frame.locator(f'#parts-list [data-part-id="{part}"] .part-text').inner_text()
+            assert "frame" not in frame.locator('#parts-list [data-part-id="locator_pin"]').inner_text()
 
-            assert frame.locator("#btn-agent").is_enabled()
-            frame.click("#btn-agent")
-            assert frame.locator("#agent-view").evaluate(
-                "el => getComputedStyle(el).display === 'block'"
-            )
-            assert frame.locator("#agent-handoff-heading").inner_text() == "Frame check"
-            assert frame.locator("#agent-handoff-note").inner_text() == (
-                "Inspect the frame before approving."
-            )
+            frame.click("#agent-handoff-banner summary")
             assert "frame (2 parts)" in frame.locator("#agent-handoff-details").inner_text()
             assert "cover (1 part)" in frame.locator("#agent-handoff-details").inner_text()
             assert "Base Plate (base_plate)" in frame.locator("#agent-handoff-details").inner_text()
@@ -256,12 +243,8 @@ def test_group_review_viewer_isolates_group_with_ghost_rest(runner, isolated_dir
             assert "Cover Panel (cover_panel)" in frame.locator("#agent-handoff-details").inner_text()
             assert "Ghost rest\nOn" in frame.locator("#agent-handoff-details").inner_text()
             assert "Lifecycle\nTemporary, not saved" in frame.locator("#agent-handoff-details").inner_text()
-            assert frame.locator("#panel-agent-images-empty").evaluate(
-                "el => getComputedStyle(el).display === 'block'"
-            )
-            assert "The agent did not ask for a preview on this run." in frame.locator(
-                "#panel-agent-images-empty"
-            ).inner_text()
+            frame.click("#tab-changes")
+            assert frame.locator("#panel-agent-images-empty").is_visible()
         finally:
             browser.close()
 
@@ -296,22 +279,19 @@ def test_previous_current_modes_preserve_camera_orientation(runner, isolated_dir
                 "() => window.agentcadViewer?.debugState().ready === true",
                 timeout=45_000,
             )
-            page.click("#pause-btn")
+            # The first look at two models side by side steps back to fit both; an
+            # angle the user chose is then kept in every view.
+            page.click('#view-cube [aria-label="Right view"]')
             before = page.evaluate("window.agentcadViewer.debugState().camera")
             for button in ("#btn-single-a", "#btn-single-b", "#btn-overlay", "#btn-side"):
-                page.click(button)
+                choose_view(page, button)
                 after = page.evaluate("window.agentcadViewer.debugState().camera")
                 assert after == before
 
-            # At the narrow width used by the live viewer, the two version
-            # labels have their own row instead of sitting underneath the
-            # mode switcher.
-            page.set_viewport_size({"width": 712, "height": 443})
-            modes = page.locator("#modes").bounding_box()
+            # Each model's name stays on its own half.
+            page.set_viewport_size({"width": 712, "height": 643})
             label_a = page.locator("#label-left").bounding_box()
             label_b = page.locator("#label-right").bounding_box()
-            assert label_a["y"] > modes["y"] + modes["height"]
-            assert label_b["y"] > modes["y"] + modes["height"]
             assert label_a["x"] + label_a["width"] <= 712 / 2
             assert label_b["x"] >= 712 / 2
         finally:
@@ -336,7 +316,6 @@ def test_viewer_pan_and_fit_controls(engine, runner, isolated_dir):
         try:
             page.goto((isolated_dir / "v1_pan" / "viewer.html").as_uri())
             page.wait_for_function("() => window.agentcadViewer?.debugState().ready", timeout=45_000)
-            page.click("#pause-btn")
 
             def state():
                 return page.evaluate("window.agentcadViewer.captureState()")
@@ -389,7 +368,7 @@ def test_viewer_pan_and_fit_controls(engine, runner, isolated_dir):
             assert math.dist(state()["position"], state()["target"]) > wide_distance
 
             # Hidden parts do not pull the fit away from the visible model.
-            page.click('#part-controls [data-part-id="center_rib"] [data-action="isolate"]')
+            part_action(page, '#parts-list [data-part-id="center_rib"]', "isolate")
             page.click("#fit-view-btn")
             isolated = state()
             assert isolated["target"] != pytest.approx(initial["target"])
@@ -420,17 +399,8 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
             try:
                 page.goto(url, wait_until="domcontentloaded")
                 page.wait_for_function("() => window.agentcadViewer?.debugState().ready === true", timeout=45_000)
-                # Comments stay discoverable in the parts table and return to
-                # the 3D model when opened, without covering the model label.
-                page.click("#btn-parts")
-                page.get_by_role("button", name="Comments", exact=True).click()
-                assert page.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
-                assert page.locator("#comment-toggle-btn").get_attribute("aria-expanded") == "true"
-                tools = page.locator("#viewer-tools").bounding_box()
-                label = page.locator("#label-left").bounding_box()
-                assert tools["y"] > label["y"] + label["height"]
                 assert page.locator("#new-comment-btn").is_visible()
-                page.click('#part-controls [data-part-id="base_plate"] .name')
+                part_action(page, '#parts-list [data-part-id="base_plate"]', "name")
                 point = page.evaluate("window.agentcadViewer.selectedPartScreenPoint()")
                 assert point is not None
 
@@ -470,7 +440,8 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 page.click("#save-comment-btn")
                 page.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 2")
                 second_row = page.locator('.comment-row[data-comment-id="C2"]')
-                assert second_row.locator(".draft-note").inner_text() == "Not visible to the agent yet"
+                assert second_row.locator(".status").inner_text() == "Draft"
+                assert "Claude cannot see it" in second_row.locator(".status").get_attribute("title")
                 assert second_row.get_by_role("button", name="Send", exact=True).is_visible()
                 assert second_row.get_by_role("button", name="Edit", exact=True).is_visible()
                 assert second_row.get_by_role("button", name="Delete", exact=True).is_visible()
@@ -482,7 +453,6 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 )
 
                 page.click("#new-comment-btn")
-                assert page.locator("body").evaluate("el => el.classList.contains('placing-comment')")
                 assert page.locator("#comment-placement-hud").is_visible()
                 page.mouse.move(point["x"], point["y"])
                 page.wait_for_function(
@@ -528,7 +498,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     "() => window.agentcadViewer?.reviewDebugState().comments.every(c => c.status === 'open')"
                 )
                 first_row = page.locator(".comment-row").first
-                first_row.get_by_role("button", name="Reply…").click()
+                first_row.get_by_role("button", name="Reply", exact=True).click()
                 first_row = page.locator(".comment-row").first
                 first_row.locator(".comment-reply-text").fill("One more detail from the human.")
                 first_row.get_by_role("button", name="Send reply").click()
@@ -536,15 +506,18 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     "() => window.agentcadViewer?.reviewDebugState().comments[0]?.replies.length === 2"
                 )
                 first_row = page.locator(".comment-row").first
+                first_row.get_by_role("button", name="Reply", exact=True).click()
                 first_row.locator(".comment-reply-text").fill("Closing this thread now.")
-                first_row.get_by_role("button", name="Resolve").click()
+                first_row.get_by_role("button", name="Send and resolve").click()
                 page.wait_for_function(
                     "() => window.agentcadViewer?.reviewDebugState().comments[0]?.status === 'resolved'"
                 )
                 assert page.evaluate(
                     "window.agentcadViewer.reviewDebugState().comments[0].replies.at(-1).action"
                 ) == "resolve"
-                first_row = page.locator(".comment-row").first
+                page.click("#comments-done summary")
+                first_row = page.locator('.comment-row[data-comment-id="C1"]')
+                first_row.get_by_role("button", name="Reopen", exact=True).click()
                 first_row.locator(".comment-reply-text").fill("Actually, this still needs work.")
                 first_row.get_by_role("button", name="Reopen", exact=True).click()
                 page.wait_for_function(
@@ -574,7 +547,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     "() => window.agentcadViewer?.debugState().ready === true",
                     timeout=45_000,
                 )
-                page.click("#btn-side")
+                choose_view(page, "#btn-side")
                 page.wait_for_timeout(100)
                 pin_layout = page.evaluate(
                     """() => Object.fromEntries(
@@ -591,29 +564,17 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 assert pin_layout["C1"]["display"] == "block"
                 assert pin_layout["C2"]["display"] == "block"
                 assert pin_layout["C3"]["display"] == "block"
-                assert pin_layout["C2"]["x"] > 1280 / 2
-                assert pin_layout["C3"]["x"] > 1280 / 2
-                page.click("#btn-agent")
-                assert page.locator("#comment-toggle-btn").is_visible()
-                assert not page.locator("#pan-btn").is_visible()
-                assert not page.locator("#fit-view-btn").is_visible()
-                assert all(
-                    pin["display"] == "none"
-                    for pin in page.evaluate(
-                        """() => [...document.querySelectorAll('.comment-pin')].map(pin => ({
-                          display: pin.style.display,
-                        }))"""
-                    )
-                )
-                page.click("#btn-parts")
-                assert page.locator("#comment-toggle-btn").is_visible()
+                middle = page.locator("#canvas").evaluate("c => c.clientWidth / 2")
+                assert pin_layout["C2"]["x"] > middle
+                assert pin_layout["C3"]["x"] > middle
+                page.click("#tab-parts")
                 locator_badge = page.locator(
                     '#parts-list [data-part-id="locator_pin"] .part-comment-badge'
                 )
                 assert locator_badge.is_visible()
-                assert "C3" in locator_badge.inner_text()
-                page.click("#btn-side")
-                page.click("#comment-toggle-btn")
+                assert locator_badge.inner_text() == "3"
+                choose_view(page, "#btn-side")
+                page.click("#tab-comments")
                 page.click("#new-comment-btn")
                 page.wait_for_timeout(100)
                 # Opening the sidebar resizes both viewports. Sample the pin
@@ -647,7 +608,8 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 assert both_comment["target"]["model"] == "both"
                 assert both_comment["target"]["source_model"] == "a"
                 assert page.locator('.comment-pin[data-comment-id="C4"]').count() == 2
-                assert page.locator('.comment-pin[data-comment-id="C4"]').first.inner_text() == "C4 · Both"
+                assert page.locator('.comment-pin[data-comment-id="C4"]').first.inner_text() == "4"
+                assert "Both" in page.locator('.comment-row[data-comment-id="C4"] .comment-scope-badge').inner_text()
 
                 page.click("#new-comment-btn")
                 page.mouse.click(placement_point["x"], placement_point["y"])
@@ -680,7 +642,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     "() => window.agentcadViewer?.debugState().ready === true",
                     timeout=45_000,
                 )
-                page.click("#btn-side")
+                choose_view(page, "#btn-side")
                 page.wait_for_timeout(100)
                 carried_pins = page.evaluate(
                     """() => [...document.querySelectorAll('.comment-pin')]
@@ -695,11 +657,11 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     matches = [pin for pin in carried_pins if pin["id"] == comment_id]
                     assert len(matches) == 1
                     assert matches[0]["role"] == "b"
-                    assert matches[0]["x"] > 1280 / 2
+                    assert matches[0]["x"] > middle
                 both_pins = [pin for pin in carried_pins if pin["id"] == "C4"]
                 assert {pin["role"] for pin in both_pins} == {"a", "b"}
-                assert any(pin["x"] < 1280 / 2 for pin in both_pins)
-                assert any(pin["x"] > 1280 / 2 for pin in both_pins)
+                assert any(pin["x"] < middle for pin in both_pins)
+                assert any(pin["x"] > middle for pin in both_pins)
 
                 agent_comment = runner.invoke(cli, [
                     "review", "comment",
@@ -715,14 +677,13 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     timeout=8_000,
                 )
                 agent_row = page.locator(f'.comment-row[data-comment-id="{agent_id}"]')
-                assert agent_row.locator(".author").inner_text().lower() == "agent"
-                assert "Open · Human response needed" in agent_row.inner_text()
+                assert agent_row.locator(".status").inner_text() == "From Claude"
                 agent_pin = page.locator(f'.comment-pin[data-comment-id="{agent_id}"]')
                 assert agent_pin.count() == 1
                 assert agent_pin.get_attribute("data-role") == "b"
 
-                page.click("#comment-toggle-btn")
-                agent_row.get_by_role("button", name="Reply…").click()
+                page.click("#tab-comments")
+                agent_row.get_by_role("button", name="Reply", exact=True).click()
                 agent_row.locator(".comment-reply-text").fill("Yes, please add one.")
                 agent_row.get_by_role("button", name="Send reply").click()
                 page.wait_for_function(
@@ -776,8 +737,7 @@ def test_comment_pins_follow_part_visibility(engine, runner, isolated_dir):
                     "() => window.agentcadViewer?.debugState().ready && window.agentcadViewer?.reviewDebugState().comments.length === 4",
                     timeout=45_000,
                 )
-                page.click("#pause-btn")
-                page.click("#comment-toggle-btn")
+                page.click("#tab-comments")
 
                 def check_pins(visible):
                     page.wait_for_function(
@@ -789,27 +749,27 @@ def test_comment_pins_follow_part_visibility(engine, runner, isolated_dir):
                     assert page.locator('.comment-pin[data-comment-id="C4"]').is_visible()
                     assert page.locator(".comment-row").count() == 4
                     for row in page.locator(".comment-row").all():
-                        assert row.is_visible()
                         assert row.locator(".comment-unplaced").count() == 0
 
                 check_pins(True)
-                for selector in (
-                    '#part-controls [data-part-id="cover_panel"] [data-action="hide"]',
-                    '#part-controls [data-group-id="cover"] [data-action="hide"]',
+                assert all(row.is_visible() for row in page.locator(".comment-row").all())
+                for row in (
+                    '#parts-list [data-part-id="cover_panel"]',
+                    '#parts-groups [data-group-id="cover"]',
                 ):
-                    page.click(selector)
+                    part_action(page, row, "hide")
                     check_pins(False)
-                    page.click(selector)
+                    part_action(page, row, "hide")
                     check_pins(True)
 
-                page.click('#part-controls [data-group-id="frame"] [data-action="isolate"]')
+                part_action(page, '#parts-groups [data-group-id="frame"]', "isolate")
                 check_pins(False)
                 # Ghosted geometry is still shown, so its comment pins remain.
                 page.click("#ghost-rest-btn")
                 check_pins(True)
                 page.click("#ghost-rest-btn")
                 check_pins(False)
-                page.click('#part-controls [data-group-id="frame"] [data-action="isolate"]')
+                part_action(page, '#parts-groups [data-group-id="frame"]', "isolate")
                 check_pins(True)
             finally:
                 browser.close()
