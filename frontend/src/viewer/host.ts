@@ -140,6 +140,7 @@ export function reportActivity() {
   const forEngineer = open.filter(waitsForEngineer).length;
   tellProject('agentcad:activity', {
     drafts, forEngineer, forClaude: open.length - drafts - forEngineer, exporting: state.exporting,
+    unseen: state.reviewListening ? 0 : open.filter(comment => comment.status === 'open' && comment.seen === false).length,
     comparedVersion: hasB ? sourceForRole('a').version : null,
   });
 }

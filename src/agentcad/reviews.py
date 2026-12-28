@@ -484,6 +484,103 @@ def set_approval(project_dir: Path, version: int, approved: bool) -> list[dict]:
     return approvals(project_dir)
 
 
+def _sent_at(comment: dict) -> str | None:
+    """When the person last sent something in this thread; drafts are unsent."""
+    if comment.get("status") == "draft":
+        return None
+    times = [
+        event["at"] for event in comment.get("events", [])
+        if event.get("actor") == "human"
+        and event.get("action") in {"created", "submitted", "replied", "reopen"}
+    ]
+    return max(times, default=None)
+
+
+def with_seen(project_dir: Path, comments: list[dict]) -> list[dict]:
+    """Mark whether the agent has received the person's latest message in each thread."""
+    delivered = load_reviews(project_dir).get("delivered_at", "")
+    return [{**comment, "seen": (_sent_at(comment) or "") <= delivered} for comment in comments]
+
+
+def take_feedback(project_dir: Path) -> dict | None:
+    """Hand the agent what the person has sent since the last delivery, once.
+
+    Returns open threads with a new message and new approval decisions, or
+    None when there is nothing new.
+    """
+    project_dir = Path(project_dir)
+    if not review_path(project_dir).exists():
+        return None
+    with _review_lock(project_dir):
+        data = _load_unlocked(project_dir)
+        delivered = data.get("delivered_at", "")
+        comments = [
+            comment for comment in data["comments"]
+            if comment.get("status") == "open" and (_sent_at(comment) or "") > delivered
+        ]
+        decisions = [
+            decision for decision in data.get("approvals", []) if decision["at"] > delivered
+        ]
+        newest = [_sent_at(comment) for comment in comments] + [item["at"] for item in decisions]
+        if not newest:
+            return None
+        data["delivered_at"] = max(newest)
+        _save_unlocked(project_dir, data)
+    return {"comments": comments, "approvals": decisions}
+
+
+# A waiting agent touches this file; a stale one means nobody is listening.
+_LISTENER = Path(".agentcad/review-listener")
+LISTENER_STALE_S = 5.0
+
+
+def is_listening(project_dir: Path) -> bool:
+    try:
+        return time.time() - (Path(project_dir) / _LISTENER).stat().st_mtime < LISTENER_STALE_S
+    except OSError:
+        return False
+
+
+def wait_for_feedback(project_dir: Path, *, timeout_s: float | None = None,
+                      poll_s: float = 0.5) -> tuple[str, dict | None]:
+    """Block until the person sends something.
+
+    Returns ``("feedback", items)``, ``("timeout", None)`` or
+    ``("already_listening", None)`` when another wait is live.
+    """
+    project_dir = Path(project_dir)
+    listener = project_dir / _LISTENER
+    if is_listening(project_dir):
+        return "already_listening", None
+    listener.parent.mkdir(parents=True, exist_ok=True)
+    mine = f"{os.getpid()}-{time.time_ns()}"
+    listener.write_text(mine)
+    deadline = None if timeout_s is None else time.monotonic() + timeout_s
+    checked = None
+    try:
+        while True:
+            try:
+                stat = review_path(project_dir).stat()
+                stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+            except FileNotFoundError:
+                stamp = None
+            if stamp and stamp != checked:
+                checked = stamp
+                items = take_feedback(project_dir)
+                if items:
+                    return "feedback", items
+            if deadline is not None and time.monotonic() >= deadline:
+                return "timeout", None
+            os.utime(listener)
+            time.sleep(poll_s)
+    finally:
+        try:
+            if listener.read_text() == mine:
+                listener.unlink()
+        except OSError:
+            pass
+
+
 def review_summary(project_dir: Path) -> dict:
     comments = list_comments(project_dir)
     counts = {status: 0 for status in _STATUSES}

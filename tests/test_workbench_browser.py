@@ -301,6 +301,11 @@ def test_header_says_whose_turn_it_is_and_records_approval(open_page, runner, pr
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     frame.fill("#comment-text", "Round this off.")
     frame.click("#send-comment-btn")
+    # Nothing is waiting for it, so the workbench must not claim Claude has it.
+    page.wait_for_function("document.querySelector('#turn').textContent === 'Claude hasn’t seen this'")
+    assert "isn't listening" in frame.locator("#comment-status").inner_text()
+    woken = runner.invoke(cli, ["review", "wait", "--timeout", "5"])
+    assert json.loads(woken.stdout)["comments"][0]["text"] == "Round this off."
     page.wait_for_function("document.querySelector('#turn').textContent === 'Waiting for Claude'")
     answered = runner.invoke(cli, ["review", "reply", "C1", "--message", "Done.", "--version", "current"])
     assert answered.exit_code == 0, answered.output

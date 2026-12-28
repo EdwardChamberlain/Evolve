@@ -84,6 +84,8 @@ interface Activity {
   drafts: number;
   forEngineer: number;
   forClaude: number;
+  /** Sent comments Claude has not received and is not waiting for. */
+  unseen: number;
   exporting: string | null;
   comparedVersion: number | null;
 }
@@ -397,6 +399,7 @@ function describeTurn(approved: boolean): Turn {
   if (latestState?.building) return { text: 'Claude is building', tone: 'claude' };
   const attempt = latestState?.attempt?.status;
   if (attempt === 'failed') return { text: 'Build failed', tone: 'failed' };
+  if (activity?.unseen) return { text: 'Claude hasn’t seen this', tone: 'you' };
   if (!current || activity?.forClaude) return { text: 'Waiting for Claude', tone: 'claude' };
   if (activity?.drafts || activity?.forEngineer || !approved) return { text: 'Waiting for you', tone: 'you' };
   return { text: 'Approved', tone: 'done' };

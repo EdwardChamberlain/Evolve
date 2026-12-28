@@ -1,10 +1,12 @@
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 
 import pytest
 
+from agentcad import reviews
 from agentcad.cli import cli
 from agentcad.viewer import state as live
 from agentcad.viewer.snapshot import read_payload, write_snapshot
@@ -421,3 +423,47 @@ def test_reviews_follow_build_directory_from_nested_source(runner, isolated_dir,
     result = runner.invoke(cli, ["review", "--build-dir", str(other), "list"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["count"] == 0
+
+
+def _human_comment(root, text, status="open"):
+    return reviews.create_comment(
+        root, {"text": text, "anchor": {"kind": "view"}}, status=status,
+    )
+
+
+def test_wait_delivers_each_message_once(tmp_path):
+    _human_comment(tmp_path, "unsent", status="draft")
+    _human_comment(tmp_path, "make it wider")
+    reason, items = reviews.wait_for_feedback(tmp_path, timeout_s=0)
+    assert reason == "feedback"
+    assert [comment["text"] for comment in items["comments"]] == ["make it wider"]
+    assert reviews.wait_for_feedback(tmp_path, timeout_s=0) == ("timeout", None)
+
+    reviews.reply_to_comment(tmp_path, "C2", "by 10 mm", actor="agent")
+    assert reviews.take_feedback(tmp_path) is None  # the agent's own reply
+    reviews.reply_to_comment(tmp_path, "C2", "and taller", actor="human")
+    assert [c["id"] for c in reviews.take_feedback(tmp_path)["comments"]] == ["C2"]
+
+    reviews.submit_drafts(tmp_path, ["C1"])
+    assert [c["id"] for c in reviews.take_feedback(tmp_path)["comments"]] == ["C1"]
+
+    reviews.set_approval(tmp_path, 1, True)
+    assert reviews.take_feedback(tmp_path)["approvals"][0]["version"] == 1
+    assert reviews.take_feedback(tmp_path) is None
+
+
+def test_wait_wakes_on_a_comment_and_reports_listening(tmp_path):
+    result = []
+    waiter = threading.Thread(target=lambda: result.append(
+        reviews.wait_for_feedback(tmp_path, timeout_s=20, poll_s=0.05)))
+    waiter.start()
+    deadline = time.monotonic() + 5
+    while not reviews.is_listening(tmp_path) and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert reviews.is_listening(tmp_path)
+    assert reviews.wait_for_feedback(tmp_path, timeout_s=0) == ("already_listening", None)
+    _human_comment(tmp_path, "add a fillet")
+    waiter.join(timeout=10)
+    assert result[0][0] == "feedback"
+    assert not reviews.is_listening(tmp_path)
+    assert reviews.with_seen(tmp_path, reviews.list_comments(tmp_path))[0]["seen"] is True

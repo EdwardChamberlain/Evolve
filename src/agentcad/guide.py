@@ -47,10 +47,15 @@ Either the human or agent can resolve or reopen a thread, optionally with a
 message. Agents can start a thread with
 `agentcad review comment --part PART_ID --message "Question for the reviewer"`.
 The list also returns `approvals`: the versions a person has approved in the
-workbench, which agents cannot grant. See `agentcad docs review`. Feedback is discovered on the agent's next turn;
-leaving a comment does not automatically start an agent run.
+workbench, which agents cannot grant. See `agentcad docs review`. A comment reaches
+an idle agent only while `agentcad review wait` is running in the background;
+otherwise it is found on the agent's next turn.
 
 ## Required workflow
+
+A task that hands a model to the user ends with two things: give them
+`project_viewer.url`, and start `agentcad review wait` as a background command
+(step 5). Without the wait their comments never reach you.
 
 Use this workflow for every CAD task, whether generating a new model or editing
 an existing one:
@@ -282,6 +287,15 @@ enough.
    files manually. Use `agentcad view old.step new.step` for an explicit
    non-adjacent comparison, and `agentcad review list` (or MCP `review_list` /
    `review_reply` / `review_resolve`) to work through saved human feedback.
+
+**Wait for the review.** When you hand a model to the user and have nothing else
+   to do, start `agentcad review wait` as a background command (in Claude Code,
+   the Bash tool with `run_in_background: true`), then end your turn. Do not run
+   it in the foreground or poll it. It exits when the user sends a comment,
+   reply, reopen or approval in the workbench, which wakes you with what they
+   sent. Act on it, reply to each comment, then start the wait again. If it
+   reports `already_listening`, or your harness cannot run background commands,
+   do not retry: ask the user to tell you when they have commented.
 
 **Read the validation report if invalid.** A `status: invalid_geometry` run
    already carries `validation`: the failing layer, free edges by ID with

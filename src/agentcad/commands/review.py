@@ -17,7 +17,9 @@ from agentcad.reviews import (
     list_comments,
     reply_to_comment,
     submit_drafts,
+    take_feedback,
     transition_comment,
+    wait_for_feedback,
 )
 
 _REVISION_RE = re.compile(r"r_[a-f0-9]{32}\Z")
@@ -66,6 +68,9 @@ def list_review_comments(status):
     comments = list_comments(get_project().build_root, status=status)
     if status is None:
         comments = [comment for comment in comments if comment.get("status") != "draft"]
+    if status in (None, "open"):
+        # Read here, so a later `review wait` need not deliver them again.
+        take_feedback(get_project().build_root)
     click.echo(json.dumps({
         "command": "review",
         "action": "list",
@@ -74,6 +79,32 @@ def list_review_comments(status):
         "count": len(comments),
         "comments": comments,
         "approvals": approvals(get_project().build_root),
+    }))
+
+
+_WAIT_MESSAGES = {
+    "feedback": "The engineer sent this from the workbench. Deal with it, reply to each comment, "
+                "then start `agentcad review wait` in the background again.",
+    "timeout": "Nothing arrived. Start `agentcad review wait` again if the engineer is still reviewing.",
+    "already_listening": "A wait is already running for this project. Do nothing; do not start another.",
+}
+
+
+@review_cmd.command("wait")
+@click.option("--timeout", "timeout_s", type=click.FloatRange(min=0), default=None,
+              help="Give up after this many seconds (default: wait until something arrives).")
+def wait_for_review(timeout_s):
+    """Wait until the engineer sends a comment, reply, reopen or approval.
+
+    Run this as a background command after showing a build: it exits when
+    there is something to act on, which wakes the agent. Anything sent while
+    no wait was running is returned at once.
+    """
+    load_manifest(command="review")
+    reason, items = wait_for_feedback(get_project().build_root, timeout_s=timeout_s)
+    click.echo(json.dumps({
+        "command": "review", "action": "wait", "status": "success", "reason": reason,
+        "message": _WAIT_MESSAGES[reason], **(items or {}),
     }))
 
 

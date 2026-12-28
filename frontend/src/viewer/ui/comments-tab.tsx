@@ -116,7 +116,9 @@ function ReplyForm({ comment }: { comment: Comment }) {
 function progress(comment: Comment) {
   if (comment.status === 'draft') return 'Draft';
   if (comment.status === 'resolved') return 'Accepted';
-  if (!waitsForEngineer(comment)) return 'Waiting for Claude';
+  if (!waitsForEngineer(comment)) {
+    return comment.seen === false && !state.reviewListening ? 'Not seen by Claude yet' : 'Waiting for Claude';
+  }
   return comment.author === 'agent' && !comment.replies?.length ? 'From Claude' : 'Answered';
 }
 

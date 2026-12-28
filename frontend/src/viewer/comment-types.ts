@@ -26,6 +26,8 @@ export interface Reply {
 export interface Comment {
   id: string;
   status: 'draft' | 'open' | 'addressed' | 'resolved';
+  /** Whether Claude has received the engineer's latest message in this thread. */
+  seen?: boolean;
   text: string;
   author?: string;
   source_version?: number | string | null;
