@@ -25,6 +25,7 @@ from evolve.commands.init import init
 from evolve.commands.instructions import instructions
 from evolve.commands.inspect_cmd import inspect_cmd
 from evolve.commands.migrate import migrate
+from evolve.commands.parts_library import new_part, open_home
 from evolve.commands.measure import measure
 from evolve.commands.parts import parts_cmd
 from evolve.commands.render import render
@@ -262,6 +263,7 @@ COMMAND REFERENCE: RENDER, EXPORT, AND REVIEW
   evolve review reply COMMENT_ID --message TEXT [--version REF]
   evolve review resolve COMMENT_ID [--message TEXT] [--version REF]
   evolve review reopen COMMENT_ID [--message TEXT]
+  evolve review wait [--part NAME] [--timeout SECONDS]
     Read and participate in spatial review threads. Agents may initiate an open
     thread on a named part; humans and agents may both
     reply, resolve, and reopen; actor, message, timestamp, and revision history
@@ -306,6 +308,16 @@ COMMAND REFERENCE: PROJECT AND INTEGRATIONS
   evolve context
     Return project name, current version, version history, pending review
     feedback, tool version, and interrupted versions needing recovery.
+
+  evolve new NAME
+    Create a part folder in the parts folder (~/EvolveParts) with its agent
+    guide. Never overwrites. Work inside the returned path.
+
+  evolve open [--no-browser]
+    Show the parts in the browser, with a New part button.
+
+  evolve migrate [DIRECTORY]
+    Convert a part folder made by an earlier release; history is kept.
 
   evolve recover VERSION_DIR [--make-current]
     Validate an interrupted directory's output.step and safely restore its
@@ -428,7 +440,7 @@ _BUILD123D_AUTHORING_GUIDE = """BUILD123D AUTHORING
 
   Start here:
 
-    $ evolve init --name myproject
+    $ evolve new my-part        # or, inside your own project: evolve init
     $ evolve docs preamble     # pre-injected build123d names
     $ evolve docs quickstart   # first-script walkthrough
     $ evolve docs examples     # worked build123d examples
@@ -945,7 +957,8 @@ class _LoggingGroup(click.Group):
             return
         # Find the subcommand name and args
         cmd_name = ctx.invoked_subcommand
-        if not cmd_name or cmd_name == "changes":
+        # Run from anywhere, not about the current folder: leave it untouched.
+        if not cmd_name or cmd_name in {"changes", "new", "open", "migrate"}:
             return
         if ctx.meta.get("working_viewer_status"):
             return
@@ -989,6 +1002,8 @@ cli.add_command(changes)
 cli.add_command(daemon)
 cli.add_command(diff)
 cli.add_command(migrate)
+cli.add_command(new_part)
+cli.add_command(open_home)
 cli.add_command(docs)
 cli.add_command(export_cmd)
 cli.add_command(import_cmd)

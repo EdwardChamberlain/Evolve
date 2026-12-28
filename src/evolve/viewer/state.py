@@ -13,6 +13,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ from evolve.versioning import atomic_write_json
 from evolve.viewer import ViewerUnavailable
 from evolve.viewer.snapshot import built_file
 
-PROTOCOL = 8
+PROTOCOL = 9
 _VIEW_ID_RE = re.compile(r"[a-zA-Z0-9_-]{1,80}\Z")
 
 
@@ -105,6 +106,28 @@ def project_token(root: Path) -> str:
 def project_record(token: str):
     # Callers on the HTTP boundary must validate tokens before path creation.
     return runtime_dir() / f"project-{token}.json"
+
+
+def home_token() -> str:
+    """Grants the parts list. Project tokens sign absolute paths, so none can equal it."""
+    return hmac.new(configuration()["secret"].encode(), b"home", hashlib.sha256).hexdigest()
+
+
+def home_url() -> str:
+    config = ensure_service()
+    return f"http://127.0.0.1:{config['port']}/home/{home_token()}/"
+
+
+def register_part(root: Path, version_dirs: list[Path]) -> str:
+    """Give a part a workbench page, showing whatever it has built so far."""
+    root = Path(root).resolve()
+    token = project_token(root)
+    with locked():
+        if read_json(project_record(token)) is None:
+            atomic_write_json(project_record(token), {"root": str(root), "versions": {}})
+    for version_dir in version_dirs:
+        publish(root, version_dir, started_ns=0)
+    return token
 
 
 def publish(root: Path, version_dir: Path, *, started_ns: int) -> bool:
@@ -606,6 +629,20 @@ AFTER_HANDOFF = (
 )
 
 
+def wait_command(root: Path) -> str:
+    """The wait to run for this project. A part is named, so it works from any directory."""
+    from evolve.library import parts_dir
+
+    root = Path(root).resolve()
+    if root.parent == parts_dir():
+        return f"evolve review wait --part {shlex.quote(root.name)}"
+    return "evolve review wait"
+
+
+def after_handoff(root: Path) -> str:
+    return AFTER_HANDOFF.replace("evolve review wait", wait_command(root))
+
+
 def handoff(root: Path, version_dir: Path, *, open_view: bool):
     """Best effort at the CLI boundary; failures must not invalidate a CAD build."""
     import click
@@ -614,7 +651,7 @@ def handoff(root: Path, version_dir: Path, *, open_view: bool):
     started_ns = ctx.meta.get("viewer_started_ns", time.time_ns()) if ctx else time.time_ns()
     try:
         if publish(root, version_dir, started_ns=started_ns) and open_view:
-            return {**open_project(root, open_browser_tab), "after_handoff": AFTER_HANDOFF}
+            return {**open_project(root, open_browser_tab), "after_handoff": after_handoff(root)}
     except Exception as exc:
         return {"status": "unavailable", "opened": False, "reused": False,
                 "message": f"Project viewer unavailable: {exc}"}

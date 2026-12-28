@@ -2,9 +2,18 @@ import json
 import sys
 
 import click
-from evolve.project import get_project
+from evolve.project import ProjectError, get_project
 
 MANIFEST_FILE = "evolve.json"
+
+
+def _has_parts() -> bool:
+    from evolve import library
+
+    try:
+        return any(library.parts_dir().glob(f"*/{MANIFEST_FILE}"))
+    except (ProjectError, OSError):
+        return False
 
 
 def load_manifest(command=None):
@@ -19,6 +28,8 @@ def load_manifest(command=None):
             error["command"] = command
         error["status"] = "error"
         error["message"] = f"{MANIFEST_FILE} not found. Run 'evolve init' first."
+        if _has_parts():
+            error["message"] += " To work on an existing part, run this from its folder (`evolve open` lists them)."
         error["next_actions"] = ["evolve init"]
         if command == "run":
             from evolve.commands.run import _run_contract_payload

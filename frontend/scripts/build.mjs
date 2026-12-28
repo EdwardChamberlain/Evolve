@@ -52,7 +52,7 @@ function inlineFavicon() {
 }
 
 await rm(outDir, { recursive: true, force: true });
-for (const page of ['viewer', 'project', 'images']) {
+for (const page of ['viewer', 'project', 'images', 'home']) {
   await build({
     root,
     configFile: false,

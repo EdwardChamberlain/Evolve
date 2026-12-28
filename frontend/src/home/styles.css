@@ -1,0 +1,31 @@
+body { margin: 0; background: var(--viewport); color: var(--ink); }
+header { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.wordmark { font-size: 17px; }
+.folder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); }
+.muted { color: var(--muted); }
+.button { display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.icon-button { width: 36px; padding: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px; }
+.empty { padding: 48px 0; text-align: center; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-large); background: var(--panel); box-shadow: var(--shadow); }
+.card-open { display: grid; width: 100%; gap: 6px; justify-items: start; padding: 0 0 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.card-open:disabled { cursor: default; }
+.card-open > strong, .card-open > .badge { margin: 0 12px; overflow-wrap: anywhere; }
+.picture { position: relative; display: grid; width: 100%; aspect-ratio: 64 / 50; place-items: center; overflow: hidden; background: var(--panel-sunk); font-size: var(--text-small); }
+/* The picture is a sheet of six views; show the angled one, as the revision list does. */
+.picture img { position: absolute; bottom: -14%; left: -100%; width: 300%; }
+.badge { padding: 2px 8px; border-radius: var(--radius); background: var(--count); font-size: var(--text-small); }
+.badge.you { background: var(--wait); color: var(--on-wait); }
+.badge.good { background: var(--good-soft); color: var(--good); }
+.card > .copy-line, .card > .error { margin: 0 12px 12px; }
+.copy-line { display: flex; align-items: flex-start; gap: 8px; }
+.copy-line code { flex: 1; min-width: 0; padding: 8px; border-radius: var(--radius); background: var(--panel-sunk); font-size: 12px; overflow-wrap: anywhere; }
+.error { color: var(--bad); font-size: var(--text-small); }
+dialog { width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-large); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-high); }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog h2 { margin: 0 0 12px; font-size: 17px; }
+dialog label { display: block; margin-bottom: 4px; }
+dialog input { box-sizing: border-box; width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: inherit; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

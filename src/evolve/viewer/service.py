@@ -10,7 +10,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from evolve import __version__
 from evolve.viewer import state as live
@@ -18,7 +18,7 @@ from evolve.versioning import atomic_write_json
 from evolve.viewer.payload import MEDIA, compare, media, with_media_links
 from evolve.viewer.revisions import list_revisions
 from evolve.viewer.snapshot import built_file, read_payload
-from evolve import reviews
+from evolve import library, reviews
 from evolve.project import ProjectError
 
 
@@ -107,6 +107,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.admin():
                 self.reply(200, {"protocol": live.PROTOCOL, "instance": self.server.instance,
                                  "version": __version__, "cad_loaded": "nanocct" in sys.modules})
+            return
+        if home := re.fullmatch(r"/home/([a-f0-9]{64})/(.*)", path):
+            self.home_get(*home.groups())
             return
         match = re.fullmatch(r"/projects/([a-f0-9]{64})/(.*)", path)
         if not match:
@@ -230,6 +233,59 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError, RuntimeError, ProjectError):
             self.reply(503, {"error": "Viewer artifact unavailable; retry after rebuilding"})
 
+    def home_allowed(self, token):
+        if secrets.compare_digest(token, live.home_token()):
+            return True
+        self.reply(404, {"message": "Unknown page. Run evolve open for the current address."})
+        return False
+
+    def home_get(self, token, route):
+        if not self.home_allowed(token):
+            return
+        try:
+            if route == "":
+                self.reply(200, built_file("home.html").encode("utf-8"), HTML)
+            elif route == "parts":
+                self.reply(200, {"folder": str(library.parts_dir()), "parts": library.list_parts()})
+            elif route.startswith("preview/"):
+                picture = library.preview_path(library.part_path(unquote(route[8:])))
+                if picture is None:
+                    self.reply(404, {"message": "No picture yet"})
+                else:
+                    self.reply(200, picture.read_bytes(), "image/png")
+            else:
+                self.reply(404, {"message": "Unknown page"})
+        except ProjectError as exc:
+            self.reply(400, {"message": str(exc)})
+        except (OSError, ValueError, RuntimeError):
+            self.reply(503, {"message": "Parts unavailable; retry shortly"})
+
+    def home_post(self, token, route):
+        """Create a part, or give one a workbench page. Neither runs model code."""
+        if not self.home_allowed(token):
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 4096:
+                raise ValueError("Request is too large or empty")
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("Request must be an object")
+            if route == "parts":
+                self.reply(201, library.create_part(payload.get("name")))
+            elif route == "open":
+                root = library.part_path(payload.get("name"))
+                project = live.register_part(root, library.versions_built(root))
+                self.reply(200, {"url": f"/projects/{project}/"})
+            else:
+                self.reply(404, {"message": "Unknown operation"})
+        except ProjectError as exc:
+            self.reply(400, {"message": str(exc)})
+        except (ValueError, TypeError) as exc:
+            self.reply(400, {"message": str(exc)})
+        except (OSError, RuntimeError):
+            self.reply(503, {"message": "Parts unavailable; retry shortly"})
+
     def reply_view_file(self, record, view, name):
         """Serve a view's page, its data, or one of its models and pictures."""
         data = self.read_snapshot(record, view)
@@ -325,6 +381,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.allowed():
+            return
+        if home := re.fullmatch(r"/home/([a-f0-9]{64})/(.*)", urlsplit(self.path).path):
+            self.home_post(*home.groups())
             return
         review = re.fullmatch(r"/projects/([a-f0-9]{64})/review/(.*)", urlsplit(self.path).path)
         if review:

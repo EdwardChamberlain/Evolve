@@ -30,6 +30,12 @@ JSON whose `content` is readable text; name a section, as all of them are long.
 evolve init --name <project_name>
 ```
 
+To start a new part that is not tied to the current directory, use
+`evolve new NAME` (MCP `new_part`) instead: it creates a folder in the
+engineer's parts folder and returns its path. Work inside that path.
+`list_parts` (MCP) lists existing parts, and `evolve open` shows them to the
+engineer.
+
 `init` creates the project and installs this guide, so nothing else is
 required before the core workflow. `evolve --help` and `evolve docs` hold
 the full command reference when you need more than this guide.
@@ -49,7 +55,9 @@ message. Agents can start a thread with
 The list also returns `approvals`: the versions a person has approved in the
 workbench, which agents cannot grant. See `evolve docs review`. A comment reaches
 an idle agent only while `evolve review wait` is running in the background;
-otherwise it is found on the agent's next turn.
+otherwise it is found on the agent's next turn. For a part made with `evolve new`,
+use `evolve review wait --part NAME`, which works from any directory; other
+commands run from inside the part's folder.
 
 ## Required workflow
 
