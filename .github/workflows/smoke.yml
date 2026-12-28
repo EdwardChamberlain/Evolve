@@ -221,7 +221,8 @@ jobs:
           cd "$HOME/EvolveParts/bracket"
           echo 'show_object(Box(60, 40, 6), name="bracket")' > bracket.py
           evolve run bracket.py --label first --no-view --no-daemon
-          url=$(evolve open --no-browser | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])')
+          opened=$(evolve open --no-browser) || { echo "$opened"; cat "$HOME/.evolve/viewer/service.log"; exit 1; }
+          url=$(echo "$opened" | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])')
           curl -fsS "$url" | grep 'id="home"'
           curl -fsS "${url}parts" | grep '"version": *1'
           curl -fsS "${url}preview/bracket" -o preview.png && test -s preview.png

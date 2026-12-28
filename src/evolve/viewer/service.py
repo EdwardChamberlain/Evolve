@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import socketserver
 import secrets
 import sys
 import threading
@@ -51,6 +52,12 @@ class Server(ThreadingHTTPServer):
         }
         self.clients = {token: clients for token, clients in self.clients.items() if clients}
         atomic_write_json(live.runtime_dir() / "clients.json", self.clients)
+
+    def server_bind(self):
+        # HTTPServer also looks up this computer's network name, which can take
+        # longer on a Mac than a caller waits for the service. It is never used.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Handler(BaseHTTPRequestHandler):

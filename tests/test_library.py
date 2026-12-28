@@ -1,6 +1,7 @@
 """Parts by name, and the home page that lists them. Neither runs model code."""
 import json
 import re
+import socket
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -11,7 +12,7 @@ from evolve import library, reviews
 from evolve.cli import cli
 from evolve.project import ProjectError
 from evolve.versioning import atomic_write_json
-from evolve.viewer import state
+from evolve.viewer import service, state
 
 _urlopen = build_opener(ProxyHandler({})).open
 
@@ -118,6 +119,16 @@ def test_home_page_lists_creates_and_opens_parts(parts):
 
     built(parts / "gear")
     assert fetch(base + "preview/gear")[1] == b"\x89PNG picture"
+
+
+def test_service_start_does_not_look_up_the_computer_name(parts, monkeypatch):
+    def slow_lookup(*_):
+        raise AssertionError("a name lookup can take longer than callers wait on a Mac")
+
+    monkeypatch.setattr(socket, "getfqdn", slow_lookup)
+
+    with service.Server({"port": 0, "secret": "x"}) as server:
+        assert server.server_port > 0
 
 
 def test_home_page_refuses_strangers(parts):
