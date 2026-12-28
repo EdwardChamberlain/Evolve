@@ -333,7 +333,7 @@ SECTIONS = {
         "  evolve review resolve COMMENT_ID [--message TEXT] [--version REF]\n"
         "  evolve review reopen COMMENT_ID [--message TEXT]\n"
         "  evolve review mark-addressed COMMENT_ID --version REF\n"
-        "  evolve review wait [--timeout SECONDS]\n"
+        "  evolve review wait [--part NAME] [--timeout SECONDS]\n"
         "  evolve review --build-dir PATH list --status open\n"
         "\n"
         "  Before making a new revision, run `evolve context`; when it reports\n"

@@ -55,7 +55,9 @@ message. Agents can start a thread with
 The list also returns `approvals`: the versions a person has approved in the
 workbench, which agents cannot grant. See `evolve docs review`. A comment reaches
 an idle agent only while `evolve review wait` is running in the background;
-otherwise it is found on the agent's next turn.
+otherwise it is found on the agent's next turn. For a part made with `evolve new`,
+use `evolve review wait --part NAME`, which works from any directory; other
+commands run from inside the part's folder.
 
 ## Required workflow
 

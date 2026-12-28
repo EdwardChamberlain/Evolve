@@ -141,6 +141,22 @@ def test_wait_finds_a_part_from_any_directory(runner, parts, isolated_dir):
     assert "no part" in runner.invoke(cli, ["review", "wait", "--part", "missing"]).stdout
 
 
+def test_wait_messages_keep_the_part_name(runner, parts, isolated_dir):
+    library.create_part("plate")
+
+    data = json.loads(runner.invoke(cli, ["review", "wait", "--part", "plate", "--timeout", "0"]).stdout)
+
+    assert "`evolve review wait --part plate` again" in data["message"]
+
+
+def test_outside_a_part_the_error_points_to_the_parts(runner, parts, isolated_dir):
+    assert "evolve open" not in runner.invoke(cli, ["context"]).stdout
+
+    library.create_part("plate")
+
+    assert "evolve open" in runner.invoke(cli, ["context"]).stdout
+
+
 def test_build_reminder_names_the_part(parts):
     library.create_part("shelf bracket")
 

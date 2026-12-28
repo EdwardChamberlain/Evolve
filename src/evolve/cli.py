@@ -263,6 +263,7 @@ COMMAND REFERENCE: RENDER, EXPORT, AND REVIEW
   evolve review reply COMMENT_ID --message TEXT [--version REF]
   evolve review resolve COMMENT_ID [--message TEXT] [--version REF]
   evolve review reopen COMMENT_ID [--message TEXT]
+  evolve review wait [--part NAME] [--timeout SECONDS]
     Read and participate in spatial review threads. Agents may initiate an open
     thread on a named part; humans and agents may both
     reply, resolve, and reopen; actor, message, timestamp, and revision history
@@ -439,7 +440,7 @@ _BUILD123D_AUTHORING_GUIDE = """BUILD123D AUTHORING
 
   Start here:
 
-    $ evolve init --name myproject
+    $ evolve new my-part        # or, inside your own project: evolve init
     $ evolve docs preamble     # pre-injected build123d names
     $ evolve docs quickstart   # first-script walkthrough
     $ evolve docs examples     # worked build123d examples
@@ -956,7 +957,8 @@ class _LoggingGroup(click.Group):
             return
         # Find the subcommand name and args
         cmd_name = ctx.invoked_subcommand
-        if not cmd_name or cmd_name == "changes":
+        # Run from anywhere, not about the current folder: leave it untouched.
+        if not cmd_name or cmd_name in {"changes", "new", "open", "migrate"}:
             return
         if ctx.meta.get("working_viewer_status"):
             return

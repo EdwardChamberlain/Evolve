@@ -8,6 +8,7 @@ import sys
 import click
 
 from evolve.commands.parts import _load_version_meta, _parts_from_meta, _resolve_version
+from evolve.viewer.state import wait_command
 from evolve.manifest import load_manifest
 from evolve.project import get_project, project_options
 from evolve.reviews import (
@@ -84,8 +85,8 @@ def list_review_comments(status):
 
 _WAIT_MESSAGES = {
     "feedback": "The engineer sent this from the workbench. Deal with it, reply to each comment, "
-                "then start `evolve review wait` in the background again.",
-    "timeout": "Nothing arrived. Start `evolve review wait` again if the engineer is still reviewing.",
+                "then start `{wait}` in the background again.",
+    "timeout": "Nothing arrived. Start `{wait}` again if the engineer is still reviewing.",
     "already_listening": "A wait is already running for this project. Do nothing; do not start another.",
 }
 
@@ -114,7 +115,8 @@ def wait_for_review(timeout_s, part):
     reason, items = wait_for_feedback(get_project().build_root, timeout_s=timeout_s)
     click.echo(json.dumps({
         "command": "review", "action": "wait", "status": "success", "reason": reason,
-        "message": _WAIT_MESSAGES[reason], **(items or {}),
+        "message": _WAIT_MESSAGES[reason].format(wait=wait_command(get_project().project_root)),
+        **(items or {}),
     }))
 
 

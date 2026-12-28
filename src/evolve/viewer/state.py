@@ -629,13 +629,18 @@ AFTER_HANDOFF = (
 )
 
 
-def after_handoff(root: Path) -> str:
+def wait_command(root: Path) -> str:
+    """The wait to run for this project. A part is named, so it works from any directory."""
     from evolve.library import parts_dir
 
     root = Path(root).resolve()
     if root.parent == parts_dir():
-        return AFTER_HANDOFF.replace("`evolve review wait`", f"`evolve review wait --part {shlex.quote(root.name)}`")
-    return AFTER_HANDOFF
+        return f"evolve review wait --part {shlex.quote(root.name)}"
+    return "evolve review wait"
+
+
+def after_handoff(root: Path) -> str:
+    return AFTER_HANDOFF.replace("evolve review wait", wait_command(root))
 
 
 def handoff(root: Path, version_dir: Path, *, open_view: bool):
