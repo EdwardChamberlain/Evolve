@@ -214,10 +214,8 @@ def test_view_two_files_step_auto_converts(runner, isolated_dir, monkeypatch):
     assert Path(parsed["volume_glb"]).exists()
     assert Path(parsed["volume_png"]).exists()
     html = (isolated_dir / "diff_a_b.html").read_text()
-    assert html.count("data:image/png;base64,") == 3
-    assert "four matched views" in html
-    assert "visual silhouette overlap, not physical correctness" in html
-    assert "source-frame 3D volume" in html
+    images = read_payload(html)["images"]
+    assert all(images[name] for name in ("diff_side", "diff_overlay", "diff_volume"))
     phases = parsed["comparison_phases"]
     for name in (
         "source_loading",
@@ -353,10 +351,8 @@ def test_view_overlay_mode(runner, isolated_dir, monkeypatch):
     assert parsed["mode"] == "overlay"
 
     html = (isolated_dir / "diff_a_b.html").read_text()
-    # Overlay mode: opacity controls for both models
-    assert 'id="opacity-a"' in html
-    assert 'id="opacity-b"' in html
-    # Both tints represented
+    assert read_payload(html)["default_mode"] == "overlay"
+    # Both models are in the file
     assert html.count("data:application/octet-stream;base64,") == 2
 
 
@@ -408,8 +404,6 @@ def test_render_unified_embeds_review_payload(isolated_dir):
     write_snapshot(out, glb_a=glb, label_a="x", default_mode="spec", review=review)
 
     html = out.read_text()
-    assert 'id="btn-spec"' in html
-    assert 'id="spec-panel"' in html
     view = read_payload(html)
     assert view["review"] == review
     assert view["default_mode"] == "spec"
@@ -642,8 +636,9 @@ def test_diff_visual_with_overlay(runner, isolated_dir, monkeypatch):
     assert "volume_glb" in parsed["visual"]
     assert "volume_png" in parsed["visual"]
     html = (isolated_dir / parsed["visual"]["html"]).read_text()
-    assert 'id="opacity-a"' in html
-    assert html.count("data:image/png;base64,") == 3
+    view = read_payload(html)
+    assert view["default_mode"] == "overlay"
+    assert all(view["images"][name] for name in ("diff_side", "diff_overlay", "diff_volume"))
 
 
 def test_diff_without_visual_unchanged(runner, isolated_dir):

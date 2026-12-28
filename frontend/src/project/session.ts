@@ -537,7 +537,12 @@ window.addEventListener('message', event => {
     refresh();
     maybeApplyViewerConfig();
   } else if (fromPending && data.type === 'agentcad:load-error') {
-    discardPending(' — Preview did not load; keeping last good model');
+    if (against !== null && pending.source.includes('&against=')) {
+      const missing = against;
+      compareWith(null);
+      restoreWarning = ` — v${missing} cannot be compared; showing the usual comparison`;
+      refresh();
+    } else discardPending(' — Preview did not load; keeping last good model');
   }
 });
 
@@ -582,6 +587,7 @@ async function poll({ allowArchived = false } = {}) {
         missingViewerReason = requestedVersion
           ? `Version v${requestedVersion} was not found`
           : (requestedView ? `View ${requestedView} was not found` : 'Requested viewer was not found');
+        refreshRevisions();
         refresh();
         if (prevConnectionState !== connectionState) notifyFrameConnection();
         return;
@@ -634,6 +640,7 @@ async function poll({ allowArchived = false } = {}) {
   if (prevConnectionState !== connectionState) notifyFrameConnection();
   schedulePoll(nextDelay);
 }
+
 export function startSession() {
   loadFeedbackPolicy();
   poll();

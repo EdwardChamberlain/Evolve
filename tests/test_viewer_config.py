@@ -456,3 +456,33 @@ def test_inspect_entity_handoff_from_subdirectory_is_callable_in_mcp_view(
         assert viewed["context"]["selected_ids"] == [face_id]
     finally:
         live.stop_service()
+
+
+def test_configure_refuses_a_mode_the_view_cannot_show(runner, isolated_dir, monkeypatch):
+    """Reporting success for a mode nobody sees would leave the agent sure it was shown."""
+    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    from agentcad.viewer import state as live
+
+    assert runner.invoke(cli, ["init", "--name", "modes", "--no-agent-setup"]).exit_code == 0
+    (isolated_dir / "part.py").write_text('show_object(Box(10, 10, 10), id="cube")\n')
+
+    def build(label):
+        built = runner.invoke(cli, ["run", "part.py", "--label", label, "--no-preview", "--no-view", "--no-daemon"])
+        assert built.exit_code == 0, built.output
+
+    def configure(mode):
+        return runner.invoke(cli, ["viewer", "configure", "--mode", mode, "--no-open"])
+
+    try:
+        build("one")
+        assert configure("single-a").exit_code == 0
+        refused = configure("overlay")
+        assert refused.exit_code != 0
+        message = json.loads(refused.stdout)["message"]
+        assert "'overlay' is not available" in message and "single-a" in message
+        assert live.read_json(live.project_record(live.project_token(isolated_dir)))["viewer_config"]["mode"] == "single-a"
+        build("two")
+        assert configure("overlay").exit_code == 0
+        assert configure("spec").exit_code != 0
+    finally:
+        live.stop_service()

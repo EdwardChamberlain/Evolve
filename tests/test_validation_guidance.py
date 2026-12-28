@@ -390,7 +390,7 @@ def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
             assert result.exit_code == 0, result.output
             page.goto((isolated_dir / build["viewer"]).as_uri())
             page.wait_for_function("window.agentcadViewer && window.agentcadViewer.debugState().ready")
-            page.click("#btn-parts")
+            page.click("#tab-parts")
             assert "touches no other part" in page.locator('#parts-list [data-part-id="body"]').inner_text()
             assert "Intentionally floating" in page.locator('#parts-list [data-part-id="decoration"]').inner_text()
             spec = isolated_dir / 'one-body.json'
