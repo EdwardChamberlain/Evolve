@@ -4,7 +4,7 @@ import json
 
 import click
 
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 from agentcad.project import get_project, project_options
 
 
@@ -138,10 +138,10 @@ def viewer(
     spawning a separate viewer.
     """
     try:
-        from agentcad.canonical_viewer import viewer_capabilities, viewer_handoff_context
+        from agentcad.viewer.canonical import viewer_capabilities, viewer_handoff_context
         from agentcad.experimental_changes import enabled, required, guard_history
-        from agentcad.viewer_config import build_viewer_config
-        from agentcad.working_viewer import enable, prepare, state
+        from agentcad.viewer.config import build_viewer_config
+        from agentcad.viewer.working import enable, prepare, state
 
         layout = get_project()
         root = layout.build_root
@@ -218,12 +218,12 @@ def viewer(
         elif action == "stop":
             result = live.stop_service()
         elif action == "configure":
-            from agentcad.commands.view import _open_browser
+            from agentcad.browser import open_browser as open_browser_tab
 
             result = live.configure_project(
                 root,
                 viewer_config,
-                _open_browser,
+                open_browser_tab,
                 launch_browser=open_browser,
                 clear=reset_config,
             )
@@ -243,18 +243,18 @@ def viewer(
                 selected_ids=(viewer_config.get("handoff") or {}).get("selected_entity_ids") if viewer_config else None,
             )
         else:
-            from agentcad.commands.view import _open_browser
+            from agentcad.browser import open_browser as open_browser_tab
 
             if viewer_config is not None or reset_config:
                 result = live.configure_project(
                     root,
                     viewer_config,
-                    _open_browser,
+                    open_browser_tab,
                     launch_browser=True,
                     clear=reset_config,
                 )
             else:
-                result = live.open_project(root, _open_browser)
+                result = live.open_project(root, open_browser_tab)
             active_meta = _active_viewer_metadata(layout, root)
             result["viewer_capabilities"] = viewer_capabilities(
                 result,

@@ -9,10 +9,10 @@ from urllib.request import ProxyHandler, Request, build_opener
 import pytest
 from build123d import Box, export_step
 
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 from agentcad.cli import cli
 from agentcad.mcp import server
-from agentcad.viewer_config import (
+from agentcad.viewer.config import (
     SCHEMA_VERSION,
     build_viewer_config,
     normalize_viewer_config,

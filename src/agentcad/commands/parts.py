@@ -426,14 +426,15 @@ def view_parts(
         "ghost_rest": ghost_rest,
     }
 
-    from agentcad import project_viewer as live
-    from agentcad.canonical_viewer import (
+    from agentcad.viewer import state as live
+    from agentcad.viewer.canonical import (
         build_viewer_context,
         viewer_capabilities,
         viewer_handoff_context,
     )
-    from agentcad.commands.view import _open_browser, _render_unified
-    from agentcad.viewer_config import build_viewer_config
+    from agentcad.browser import open_browser as open_browser_tab
+    from agentcad.viewer.snapshot import write_snapshot
+    from agentcad.viewer.config import build_viewer_config
 
     try:
         viewer_config = build_viewer_config(
@@ -482,7 +483,7 @@ def view_parts(
     diff_overlay_png = _existing_file(version_dir / "diff_overlay.png")
     diff_volume_png = _existing_file(version_dir / "diff_volume.png")
     view_id = live.make_view_id()
-    _render_unified(
+    write_snapshot(
         html_path,
         glb_a=glb_path,
         label_a=viewer_label,
@@ -522,7 +523,7 @@ def view_parts(
     canonical_url = project_viewer.get("url")
     url = canonical_url or snapshot_url
     if open_browser and not canonical_url:
-        _open_browser(url)
+        open_browser_tab(url)
 
     rel_html = layout.response_path(html_path)
     handoff_label = review_label or "part review"

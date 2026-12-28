@@ -509,7 +509,7 @@ def inspect_cmd(
         except ValueError as exc:
             _emit({"command": "inspect", "status": "error", "message": str(exc)}, exit_code=1)
             return
-        from agentcad.canonical_viewer import resolve_recorded_version_assets, viewer_handoff_context
+        from agentcad.viewer.canonical import resolve_recorded_version_assets, viewer_handoff_context
 
         layout = get_project()
         recorded = resolve_recorded_version_assets(layout, file)
@@ -1130,7 +1130,7 @@ def _inspect_tier0_impl(
     if notes:
         payload["notes"] = notes
 
-    from agentcad.canonical_viewer import resolve_recorded_version_assets, viewer_handoff_context
+    from agentcad.viewer.canonical import resolve_recorded_version_assets, viewer_handoff_context
 
     layout = get_project()
     recorded = resolve_recorded_version_assets(layout, file_path)

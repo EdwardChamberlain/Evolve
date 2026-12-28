@@ -10,7 +10,8 @@ from urllib.request import ProxyHandler, Request, build_opener
 import pytest
 from build123d import Box, export_step
 
-from agentcad import project_viewer as live
+from agentcad.viewer.snapshot import read_payload
+from agentcad.viewer import state as live
 from agentcad.cli import cli
 from agentcad.reviews import create_comment, list_comments
 
@@ -61,7 +62,8 @@ def test_view_auto_initializes_once_and_routes_through_live_http(runner, isolate
             assert resp.status == 200
             html = resp.read().decode("utf-8")
         assert "offline-snapshot-banner" in html
-        assert pinned_url in html
+        with _http_get(direct_url.replace("viewer.html", "data.json")) as resp:
+            assert json.load(resp)["context"]["live_url"] == pinned_url
 
         # Second view reuses the existing initialized project without re-initializing.
         second = runner.invoke(cli, ["view", str(step)])
@@ -93,10 +95,9 @@ def test_view_on_recorded_version_enriches_parts_and_preview(runner, isolated_di
         assert payload["viewer_capabilities"]["comments_enabled"] is True
         assert "parts" in payload["viewer_capabilities"]["available_modes"]
         assert payload["context"]["version"] == 1
-        with _http_get(payload["project_viewer"]["direct_url"]) as resp:
-            html = resp.read().decode("utf-8")
-        assert '"id": "lid"' in html
-        assert '"id": "base"' in html
+        data_url = payload["project_viewer"]["direct_url"].replace("viewer.html", "data.json")
+        with _http_get(data_url) as resp:
+            assert {part["id"] for part in json.load(resp)["parts"]} == {"base", "lid"}
     finally:
         live.stop_service()
 
@@ -423,12 +424,10 @@ def test_view_recorded_version_step_preserves_named_part_glb(runner, isolated_di
         diff_html = Path(diff_payload["snapshot"]).read_text(encoding="utf-8")
         assert '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,' in diff_html
         assert "#0072b2" in diff_html and "#e69f00" in diff_html
-        assert '"summary": "1 added \\u00b7 1 changed"' in diff_html or '"1 added' in diff_html
-        assert '"rails"' in diff_html
-        prev_marker = "const PREVIOUS_PARTS = "
-        prev_line = diff_html.split(prev_marker, 1)[1].split(";\n", 1)[0]
-        prev_parts = json.loads(prev_line)
-        prev_by_id = {p["id"]: p for p in prev_parts}
+        diff_data = read_payload(diff_html)
+        assert diff_data["part_changes"]["summary"].startswith("1 added")
+        assert "rails" in {p["id"] for p in diff_data["parts"]}
+        prev_by_id = {p["id"]: p for p in diff_data["previous_parts"]}
         assert prev_by_id["base"]["color"] == "#336699"
         assert prev_by_id["base"]["part_of"] == "body"
 

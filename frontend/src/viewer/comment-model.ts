@@ -1,0 +1,275 @@
+/** Where a comment belongs: revision, part, and position on the model. */
+import * as THREE from 'three';
+
+import type { ModelRole } from './payload';
+import type { Comment, Scope, Vec3, Anchor } from './comment-types';
+import { overlayRoleVisible } from './overlay';
+import { detectPartId } from './parts';
+import {
+  COMMENT_PARTS,
+  LABEL_A,
+  LABEL_B,
+  PARTS_MODEL,
+  VIEWER_CONTEXT,
+  hasB,
+  singleModelRole,
+} from './payload';
+import { camera, canvas, controls } from './scene';
+import { commentPartObjectsByModel, modeIs, partObjects, partObjectsByRole, state } from './state';
+import { isMesh } from './three-types';
+
+export type ModelSource = ReturnType<typeof sourceForRole>;
+
+/** The model a click or pin refers to, and the part of the screen it is drawn in. */
+export interface ActiveModel {
+  model: THREE.Object3D | null;
+  role: ModelRole | null;
+  reason?: string;
+  viewport?: { left: number; top: number; width: number; height: number };
+}
+
+export function currentModelRole() {
+  if (state.currentMode === 'single-b') return 'b';
+  if (state.currentMode === 'side-by-side' || state.currentMode === 'overlay') return PARTS_MODEL;
+  return 'a';
+}
+
+export function sourceForRole(role: Scope) {
+  const models = VIEWER_CONTEXT.models || {};
+  const entry = (role === 'a' || role === 'b' ? models[role] : undefined) || {};
+  return {
+    version: entry.version ?? VIEWER_CONTEXT.version ?? null,
+    revision_id: entry.revision_id ?? VIEWER_CONTEXT.revision_id ?? null,
+    receipt_sha256: entry.receipt_sha256 ?? VIEWER_CONTEXT.receipt_sha256 ?? null,
+    source: entry.source ?? VIEWER_CONTEXT.source ?? null,
+    label: entry.label ?? VIEWER_CONTEXT.label ?? null,
+  };
+}
+
+export function sameModelIdentity(source: ModelSource, comment: Comment) {
+  if (!source || !comment) return false;
+  if (comment.source_revision) {
+    return Boolean(source.revision_id) && String(source.revision_id) === String(comment.source_revision);
+  }
+  if (comment.source_version !== null && comment.source_version !== undefined) {
+    return source.version !== null && source.version !== undefined
+      && String(source.version) === String(comment.source_version);
+  }
+  if (comment.source_path) {
+    return Boolean(source.source) && String(source.source) === String(comment.source_path);
+  }
+  return false;
+}
+
+export function modelForRole(role: Scope) {
+  return role === 'b' ? state.reviewModelB : state.reviewModelA;
+}
+
+export function placementModelForRole(role: ModelRole) {
+  if (state.currentMode === 'side-by-side') return role === 'b' ? state.reviewSplitModelB : state.reviewSplitModelA;
+  if (state.currentMode === 'overlay') return role === 'b' ? state.overlayModelB : state.overlayModelA;
+  return modelForRole(role);
+}
+
+export function yUpToCad(point: THREE.Vector3) {
+  return [point.x, -point.z, point.y];
+}
+
+export function cadToYUp(point: Vec3) {
+  return new THREE.Vector3(Number(point[0]), Number(point[2]), -Number(point[1]));
+}
+
+export function partRelativeAtWorldPoint(partId: string | null, point: THREE.Vector3, model: THREE.Object3D | null = null) {
+  let meshes = partId ? (partObjects.get(partId) || []) : [];
+  if (model) {
+    meshes = [];
+    model.traverse(object => {
+      if (isMesh(object) && detectPartId(object, COMMENT_PARTS) === partId) meshes.push(object);
+    });
+  }
+  if (!meshes.length) return null;
+  const box = new THREE.Box3();
+  for (const mesh of meshes) box.expandByObject(mesh);
+  const size = box.getSize(new THREE.Vector3());
+  return [
+    size.x > 1e-9 ? (point.x - box.min.x) / size.x : 0.5,
+    size.y > 1e-9 ? (point.y - box.min.y) / size.y : 0.5,
+    size.z > 1e-9 ? (point.z - box.min.z) / size.z : 0.5,
+  ];
+}
+
+export function objectIsVisible(object: THREE.Object3D) {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    if (!current.visible) return false;
+    current = current.parent;
+  }
+  return true;
+}
+
+export function closestVisiblePartId(clientX: number, clientY: number, active: ActiveModel) {
+  if (!active?.model) return null;
+  const rect = canvas.getBoundingClientRect();
+  const viewport = active.viewport || { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  const boxes = new Map();
+  active.model.traverse(mesh => {
+    if (!isMesh(mesh) || !objectIsVisible(mesh)) return;
+    const partId = mesh.userData.partId || detectPartId(mesh, COMMENT_PARTS);
+    if (!partId) return;
+    if (!boxes.has(partId)) boxes.set(partId, new THREE.Box3());
+    boxes.get(partId).expandByObject(mesh);
+  });
+  let closest = null;
+  let closestDistance = Infinity;
+  for (const [partId, box] of boxes) {
+    if (box.isEmpty()) continue;
+    const projected = box.getCenter(new THREE.Vector3()).project(camera);
+    if (projected.z < -1 || projected.z > 1) continue;
+    const x = viewport.left + (projected.x + 1) * viewport.width / 2;
+    const y = viewport.top + (-projected.y + 1) * viewport.height / 2;
+    const distance = Math.hypot(x - clientX, y - clientY);
+    if (distance < closestDistance) {
+      closest = partId;
+      closestDistance = distance;
+    }
+  }
+  return closest;
+}
+
+export function cameraSnapshot() {
+  return {
+    mode: state.currentMode,
+    position: camera.position.toArray(),
+    target: controls.target.toArray(),
+  };
+}
+
+export function commentScopeLabel(scope: Scope) {
+  if (scope === 'previous') return 'Previous';
+  if (scope === 'both') return 'Both';
+  if (!hasB) return singleModelRole;
+  return scope === 'b' ? 'Current' : 'Previous';
+}
+
+export function commentScopeDescription(scope: Scope) {
+  if (scope === 'previous') return 'Previous revision is not displayed in this viewer';
+  if (scope === 'both') return `Both · ${LABEL_A} + ${LABEL_B}`;
+  if (!hasB) return `${singleModelRole} · ${LABEL_A}`;
+  return scope === 'b' ? `Current · ${LABEL_B}` : `Previous · ${LABEL_A}`;
+}
+
+export function sameViewerVersion(comment: Comment) {
+  const roles = Object.keys(VIEWER_CONTEXT.models || {}) as ModelRole[];
+  if (roles.length) {
+    return roles.some(role => sameModelIdentity(sourceForRole(role), comment));
+  }
+  return sameModelIdentity(sourceForRole('a'), comment);
+}
+
+export function commentScope(comment: Comment): Scope {
+  const scope = (comment.target || {}).scope;
+  if (scope === 'current') return hasB ? 'b' : 'a';
+  if (scope === 'previous') return hasB ? 'a' : 'previous';
+  if (scope === 'both') return 'both';
+  const value = (comment.target || {}).model || PARTS_MODEL;
+  return value === 'a' || value === 'b' || value === 'both' ? value : PARTS_MODEL;
+}
+
+export function commentSourceRole(comment: Comment): Scope {
+  const scope = commentScope(comment);
+  return comment.target?.source_model || (scope === 'both' ? PARTS_MODEL : scope);
+}
+
+export function commentPinRoles(comment: Comment): ModelRole[] {
+  const scope = commentScope(comment);
+  if (scope === 'previous') return [];
+  if (!hasB) return ['a'];
+  if (scope === 'both') return ['a', 'b'];
+  return [scope];
+}
+
+export function commentRoleVisible(role: Scope, comment: Comment) {
+  if (modeIs('agent-view', 'parts')) return false;
+  if (state.currentMode === 'single-a' || state.currentMode === 'spec') return role === 'a';
+  if (state.currentMode === 'single-b') return role === 'b';
+  if (state.currentMode === 'side-by-side') return true;
+  if (state.currentMode === 'overlay') {
+    return commentScope(comment) !== 'both' || role === commentSourceRole(comment);
+  }
+  return false;
+}
+
+export function commentPartMeshes(partId: string, role: Scope) {
+  const roleIndex = partObjectsByRole[role === 'a' || role === 'b' ? role : PARTS_MODEL];
+  return roleIndex.get(partId) || [];
+}
+
+export function commentPartVisible(comment: Comment, role: ModelRole) {
+  // Check the model actually drawn in this viewport. Split and overlay views
+  // have their own copies, whose visibility can differ from the single view.
+  if (state.currentMode === 'overlay' && !overlayRoleVisible(role)) return false;
+  const model = state.currentMode === 'side-by-side'
+    ? (role === 'b' ? state.reviewSplitModelB : state.reviewSplitModelA)
+    : state.currentMode === 'overlay' ? (role === 'b' ? state.overlayModelB : state.overlayModelA)
+    : modelForRole(role);
+  if (!model || !objectIsVisible(model)) return false;
+  const partId = comment.target?.part_id;
+  if (!partId) return true;
+  const meshes = commentPartObjectsByModel.get(model)?.get(partId) || [];
+  return meshes.some(objectIsVisible);
+}
+
+export function pointFromPartRelative(anchor: Anchor, partId: string | null | undefined, role: Scope) {
+  if (!partId || !Array.isArray(anchor.part_relative)) return null;
+  const meshes = commentPartMeshes(partId, role);
+  if (!meshes.length) return null;
+  const box = new THREE.Box3();
+  for (const mesh of meshes) box.expandByObject(mesh);
+  const relative = anchor.part_relative;
+  const candidate = new THREE.Vector3(
+    THREE.MathUtils.lerp(box.min.x, box.max.x, relative[0]),
+    THREE.MathUtils.lerp(box.min.y, box.max.y, relative[1]),
+    THREE.MathUtils.lerp(box.min.z, box.max.z, relative[2]),
+  );
+  if (Array.isArray(anchor.normal)) {
+    const normal = cadToYUp(anchor.normal).normalize();
+    const distance = Math.max(box.getSize(new THREE.Vector3()).length() * 2, 1);
+    const raycaster = new THREE.Raycaster(
+      candidate.clone().add(normal.clone().multiplyScalar(distance)),
+      normal.clone().negate(),
+      0,
+      distance * 3,
+    );
+    const hit = raycaster.intersectObjects(meshes, false)[0];
+    if (hit) return hit.point;
+  }
+  return candidate;
+}
+
+export function commentWorldPoint(comment: Comment, requestedRole: Scope | null = null) {
+  const anchor = comment.anchor || {};
+  const partId = (comment.target || {}).part_id;
+  const sameVersion = sameViewerVersion(comment);
+  const scope = commentScope(comment);
+  const role = requestedRole || (scope === 'both' ? commentSourceRole(comment) : scope);
+  if (role === 'previous') return null;
+  if (partId && !commentPartMeshes(partId, role).length) return null;
+  if (!sameVersion && !partId) return null;
+  if (anchor.kind === 'part' && partId) {
+    const meshes = commentPartMeshes(partId, role);
+    if (!meshes.length) return null;
+    const box = new THREE.Box3();
+    for (const mesh of meshes) box.expandByObject(mesh);
+    return box.getCenter(new THREE.Vector3());
+  }
+  if (anchor.kind !== 'surface' || !Array.isArray(anchor.point_mm)) return null;
+  const sameModelVersion = sameModelIdentity(sourceForRole(role), comment);
+  if (!sameModelVersion) {
+    const mapped = pointFromPartRelative(anchor, partId, role);
+    if (mapped) return mapped;
+    return null;
+  }
+  const model = modelForRole(role);
+  if (!model) return null;
+  return model.localToWorld(cadToYUp(anchor.point_mm));
+}

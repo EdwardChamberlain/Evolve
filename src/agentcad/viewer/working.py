@@ -5,7 +5,6 @@ and already published media; polling never executes source or completes checks.
 """
 
 import hashlib
-import json
 from pathlib import Path
 import tempfile
 
@@ -13,7 +12,7 @@ import click
 
 from agentcad.change_history import ChangeHistory
 from agentcad.change_store import Attempt, ChangeStore
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 from agentcad.versioning import atomic_write_json
 
 
@@ -46,7 +45,7 @@ def use_standard(root):
 
 def prepare(root, revision, *, ensure_live_url=False):
     """Publish a complete immutable HTML/GLB pair, never a partial render."""
-    from agentcad.commands.view import _render_unified
+    from agentcad.viewer.snapshot import write_snapshot
     from agentcad.export import export_glb
     from agentcad.step_io import load_cad_shape
     from agentcad.import_requests import _locked
@@ -82,10 +81,10 @@ def prepare(root, revision, *, ensure_live_url=False):
                 source = Attempt(store, revision)._verify(geometry[0])
                 with silence_native_stdout():
                     export_glb(load_cad_shape(source), str(directory / "output.glb"))
-                from agentcad.canonical_viewer import build_viewer_context
+                from agentcad.viewer.canonical import build_viewer_context
 
                 revision_label = saved["request"]["label"]
-                _render_unified(
+                write_snapshot(
                     directory / "viewer.html",
                     directory / "output.glb",
                     label_a=revision,
@@ -359,7 +358,7 @@ def artifact(root, item):
 
 def set_revision_viewer_config(root, revision, viewer_config):
     """Persist or clear a ViewerConfig scoped strictly to one pinned revision."""
-    from agentcad.viewer_config import normalize_viewer_config
+    from agentcad.viewer.config import normalize_viewer_config
 
     token = enable(root)
     normalized = None if viewer_config is None else normalize_viewer_config(viewer_config)
@@ -375,7 +374,7 @@ def set_revision_viewer_config(root, revision, viewer_config):
 
 
 def reference(root, revision, *, open_browser=False, pinned=False, ensure_live=False):
-    from agentcad.commands.view import _open_browser
+    from agentcad.browser import open_browser as open_browser_tab
 
     token = enable(root)
     record = live.read_json(live.project_record(token))
@@ -401,9 +400,9 @@ def reference(root, revision, *, open_browser=False, pinned=False, ensure_live=F
         result["snapshot"] = str(Path(root) / item["html"])
     if open_browser:
         if pinned:
-            result["opened"] = _open_browser(url) is not False
+            result["opened"] = open_browser_tab(url) is not False
         else:
-            result.update(live.open_project(root, _open_browser))
+            result.update(live.open_project(root, open_browser_tab))
     return result
 
 

@@ -4,9 +4,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from importlib.resources import files
 
 from mcp.types import CallToolResult, TextContent
+
+from agentcad.viewer.snapshot import built_file
 
 URI = 'ui://agentcad/images/viewer-v1.html'
 MIME_TYPE = 'text/html;profile=mcp-app'
@@ -18,7 +19,7 @@ MAX_IMAGES = 9
 
 
 def html():
-    return files('agentcad.mcp').joinpath('image_viewer.html').read_text(encoding='utf-8')
+    return built_file('images.html')
 
 
 def supported(mcp):

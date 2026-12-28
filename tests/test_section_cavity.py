@@ -13,7 +13,7 @@ from PIL import Image
 from agentcad.cli import cli
 from agentcad.mcp import server as mcp_server
 from agentcad.section import analyze_cavity_evidence, cut_shape_by_section
-from agentcad.viewer_config import build_viewer_config, parse_section_spec
+from agentcad.viewer.config import build_viewer_config, parse_section_spec
 
 
 def _invoke(runner, *args, code=0):
@@ -89,7 +89,7 @@ def test_parse_section_spec_and_build_viewer_config():
 
     # Comment 2 regressions:
     # - Omitting 'enabled' in ViewerConfig.section defaults enabled=True.
-    from agentcad.viewer_config import normalize_viewer_config
+    from agentcad.viewer.config import normalize_viewer_config
     norm_partial = normalize_viewer_config({"section": {"axis": "x", "offset_mm": 0.0}})
     assert norm_partial["section"] == {"enabled": True, "axis": "x", "offset_mm": 0.0}
 

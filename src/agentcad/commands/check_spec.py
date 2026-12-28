@@ -91,14 +91,14 @@ def check_spec(file, spec_file, no_daemon, complete=False):
             warnings = []
             if complete:
                 try:
-                    from agentcad.working_viewer import prepare
+                    from agentcad.viewer.working import prepare
                     prepare(store.root, file)
                 except (OSError, ValueError, RuntimeError) as exc:
                     warnings.append(f"Checks saved, but candidate view could not update: {exc}")
             if checked.get("current_advanced"):
                 accepted = checked["accepted_version_after"]
                 try:
-                    from agentcad.project_viewer import record_failure
+                    from agentcad.viewer.state import record_failure
                     record_failure(store.root, f"v{accepted['version']} · {accepted['label']}",
                                    "accepted_without_viewer", started_ns=started_ns)
                 except (OSError, TimeoutError) as exc:

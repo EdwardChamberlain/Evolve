@@ -161,7 +161,7 @@ def diff(ref1, ref2, visual, overlay, no_daemon):
     maybe_route_through_daemon(argv, no_daemon=no_daemon)
 
     if visual:
-        from agentcad.canonical_viewer import validate_project_for_view
+        from agentcad.viewer.canonical import validate_project_for_view
 
         validate_project_for_view()
 
@@ -430,8 +430,8 @@ def _add_visual_response(
     solid_comparison=None,
     phase_recorder=None,
 ):
-    from agentcad import project_viewer as live
-    from agentcad.canonical_viewer import (
+    from agentcad.viewer import state as live
+    from agentcad.viewer.canonical import (
         build_viewer_context,
         ensure_project_for_view,
         resolve_recorded_version_assets,
@@ -439,21 +439,21 @@ def _add_visual_response(
         viewer_capabilities,
         viewer_handoff_context,
     )
-    from agentcad.commands.view import (
-        _open_browser,
-        _render_diff,
-        _render_diff_overlay_png,
-        _render_diff_png,
-        _render_solid_comparison_artifacts,
-        _resolve_to_glb_and_shape,
+    from agentcad.browser import open_browser
+    from agentcad.viewer.media import (
+        render_diff_overlay_png,
+        render_diff_png,
+        render_solid_comparison_artifacts,
+        resolve_to_glb_and_shape,
     )
+    from agentcad.viewer.snapshot import write_comparison
 
     validate_project_for_view()
-    glb_a, shape_a, err = _resolve_to_glb_and_shape(str(step_a))
+    glb_a, shape_a, err = resolve_to_glb_and_shape(str(step_a))
     if err:
         click.echo(json.dumps({"command": "diff", "status": "error", "message": err}))
         sys.exit(1)
-    glb_b, shape_b, err = _resolve_to_glb_and_shape(str(step_b))
+    glb_b, shape_b, err = resolve_to_glb_and_shape(str(step_b))
     if err:
         click.echo(json.dumps({"command": "diff", "status": "error", "message": err}))
         sys.exit(1)
@@ -469,11 +469,11 @@ def _add_visual_response(
         phase_recorder = ComparisonPhaseRecorder()
     if shape_a is not None and shape_b is not None:
         with phase_recorder.observe("comparison_rendering"):
-            png_path, source_views = _render_diff_png(
+            png_path, source_views = render_diff_png(
                 shape_a, shape_b, glb_a, glb_b, out_dir
             )
         with phase_recorder.observe("projection_comparison"):
-            overlay_png_path, projection_comparison = _render_diff_overlay_png(
+            overlay_png_path, projection_comparison = render_diff_overlay_png(
                 shape_a,
                 shape_b,
                 glb_a,
@@ -505,7 +505,7 @@ def _add_visual_response(
         if solid_comparison is not None and solid_comparison.available:
             with phase_recorder.observe("difference_artifact_export") as phase:
                 volume_glb_path, volume_png_path = (
-                    _render_solid_comparison_artifacts(
+                    render_solid_comparison_artifacts(
                         solid_comparison,
                         glb_a,
                         glb_b,
@@ -560,7 +560,7 @@ def _add_visual_response(
     )
 
     with phase_recorder.observe("viewer_generation"):
-        html_path, snapshot_url, mode = _render_diff(
+        html_path, snapshot_url, mode = write_comparison(
             glb_a,
             glb_b,
             overlay=overlay,
@@ -587,7 +587,7 @@ def _add_visual_response(
     )
     canonical_url = project_viewer.get("url")
     if not canonical_url:
-        _open_browser(snapshot_url)
+        open_browser(snapshot_url)
 
     visual_resp = {
         "mode": mode,

@@ -14,6 +14,7 @@ import pytest
 
 from tests.inspection_helpers import core_import_args as full_response_args
 
+from agentcad.viewer.snapshot import read_payload
 from agentcad import __version__
 from agentcad.cli import cli
 
@@ -231,7 +232,7 @@ class TestImportCore:
         [
             ("preview", "agentcad.render.render_composite_4view"),
             ("viewer_glb", "agentcad.export.export_glb"),
-            ("viewer", "agentcad.commands.view._render_unified"),
+            ("viewer", "agentcad.viewer.snapshot.write_snapshot"),
         ],
     )
     def test_optional_phase_failure_never_reverses_core_success(
@@ -477,8 +478,8 @@ class TestImportAutoDiff:
         assert not list(version_dir.glob("diff_*"))
         meta = json.loads((version_dir / "meta.json").read_text())
         assert meta["artifacts"]["diff"]["status"] == "skipped"
-        viewer_html = (version_dir / "viewer.html").read_text()
-        assert 'DEFAULT_MODE = "single-a"' in viewer_html
+        view = read_payload((version_dir / "viewer.html").read_text(encoding='utf-8'))
+        assert view["default_mode"] == "single-a"
 
 
 # --- non-Tier-0 inputs ------------------------------------------------------

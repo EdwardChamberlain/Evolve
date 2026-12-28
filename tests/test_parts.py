@@ -1,5 +1,6 @@
 import json
 
+from agentcad.viewer.snapshot import read_payload
 from agentcad.cli import cli
 
 
@@ -273,13 +274,16 @@ def test_parts_view_writes_reproducible_review_viewer(runner, isolated_dir):
         "ghost_rest": True,
     }
 
-    html = (isolated_dir / data["review_viewer"]).read_text()
-    assert "const PART_REVIEW = " in html
-    assert '"mode": "part-review"' in html
-    assert '"isolated": ["axle_shaft"]' in html
-    assert 'const PREVIEW_PNG_URL = "data:image/png;base64,cHJldmlldw=="' in html
-    assert 'const DIFF_SIDE_PNG_URL = "data:image/png;base64,ZGlmZi1zaWRl"' in html
-    assert 'const DIFF_OVERLAY_PNG_URL = "data:image/png;base64,ZGlmZi1vdmVybGF5"' in html
+    html = (isolated_dir / data["review_viewer"]).read_text(encoding="utf-8")
+    view = read_payload(html)
+    assert view["part_review"]["mode"] == "part-review"
+    assert view["part_review"]["isolated"] == ["axle_shaft"]
+    assert view["images"] == {
+        "preview": "data:image/png;base64,cHJldmlldw==",
+        "diff_side": "data:image/png;base64,ZGlmZi1zaWRl",
+        "diff_overlay": "data:image/png;base64,ZGlmZi1vdmVybGF5",
+        "diff_volume": None,
+    }
     assert "Part controls" in html
     assert "Ghost rest" in html
 
@@ -318,12 +322,12 @@ def test_parts_view_label_and_note_are_temporary_handoff_metadata(runner, isolat
         "Part visibility is temporary; submitted review comments are saved."
     )
 
-    html = (isolated_dir / data["review_viewer"]).read_text()
-    assert "assembly · Axle handoff" in html
+    html = (isolated_dir / data["review_viewer"]).read_text(encoding="utf-8")
     assert 'id="part-handoff"' in html
-    assert "setupPartHandoff" in html
-    assert '"review_label": "Axle handoff"' in html
-    assert '"note": "Check the axle clearance before approving."' in html
+    view = read_payload(html)
+    assert view["models"]["a"]["label"] == "assembly · Axle handoff"
+    assert view["part_review"]["review_label"] == "Axle handoff"
+    assert view["part_review"]["note"] == "Check the axle clearance before approving."
 
     meta = json.loads((isolated_dir / "v1_assembly" / "meta.json").read_text())
     assert "review_views" not in meta
@@ -363,10 +367,10 @@ def test_parts_view_can_target_groups(runner, isolated_dir):
     assert data["part_review"]["focus"] == "base_plate"
     assert data["groups"][0]["id"] == "frame"
 
-    html = (isolated_dir / data["review_viewer"]).read_text()
-    assert 'const GROUPS = [{"id": "frame"' in html
-    assert '"isolated_groups": ["frame"]' in html
-    assert "toggleGroupIsolated" in html
+    html = (isolated_dir / data["review_viewer"]).read_text(encoding="utf-8")
+    view = read_payload(html)
+    assert view["groups"][0]["id"] == "frame"
+    assert view["part_review"]["isolated_groups"] == ["frame"]
 
 
 def test_parts_view_rejects_unknown_group_ids(runner, isolated_dir):

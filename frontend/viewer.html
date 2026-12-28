@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/svg+xml" href="%FAVICON%">
+<title>agentcad viewer</title>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="divider"></div>
+<header id="viewer-topbar">
+  <div class="label" id="label-left" style="display:none;">
+    <span class="label-text" id="label-left-text"></span>
+    <button type="button" class="label-copy-btn" id="label-left-copy" title="Copy full label" aria-label="Copy full label" style="display:none;">Copy</button>
+  </div>
+  <div id="modes" role="toolbar" aria-label="Viewer modes">
+    <button data-mode="single-a" id="btn-single-a">Previous</button>
+    <button data-mode="single-b" id="btn-single-b">Current</button>
+    <button data-mode="side-by-side" id="btn-side">Side-by-side</button>
+    <button data-mode="overlay" id="btn-overlay">Overlay</button>
+    <button data-mode="agent-view" id="btn-agent">Agent view</button>
+    <button data-mode="parts" id="btn-parts">Parts</button>
+    <button data-mode="spec" id="btn-spec" class="spec" aria-controls="spec-panel" aria-expanded="false" aria-pressed="false">Spec check</button>
+  </div>
+</header>
+<div class="label" id="label-right" style="display:none;"></div>
+<div id="overlay-controls">
+  <div class="row">
+    <span class="swatch" style="background:#0072b2;"></span>
+    <label><input type="checkbox" id="visible-a" checked> Previous · <span id="ov-label-a"></span></label>
+  </div>
+  <div class="row"><span style="width:12px;"></span>opacity <input type="range" id="opacity-a" min="0" max="100" value="45"></div>
+  <div class="row">
+    <span class="swatch" style="background:#e69f00;"></span>
+    <label><input type="checkbox" id="visible-b" checked> Current · <span id="ov-label-b"></span></label>
+  </div>
+  <div class="row"><span style="width:12px;"></span>opacity <input type="range" id="opacity-b" min="0" max="100" value="75"></div>
+</div>
+<div id="agent-view">
+  <div class="panel" id="panel-agent-handoff" style="display:none;">
+    <h3 id="agent-handoff-heading">Agent handoff</h3>
+    <p class="agent-note" id="agent-handoff-note"></p>
+    <div class="agent-state-grid" id="agent-handoff-details"></div>
+  </div>
+  <div class="panel" id="panel-agent-images-empty" style="display:none;">
+    <div class="empty-state">
+      <strong>No preview images</strong>
+      The agent did not ask for a preview on this run.
+    </div>
+  </div>
+  <div class="panel" id="panel-preview" style="display:none;">
+    <h3>preview.png — balanced top, bottom, upper-iso, and lower-iso views the agent reads by default</h3>
+    <img id="img-preview">
+  </div>
+  <div class="panel" id="panel-diff-side" style="display:none;">
+    <h3>diff_side.png — four matched views of the previous and current revisions</h3>
+    <img id="img-diff-side">
+  </div>
+  <div class="panel" id="panel-diff-overlay" style="display:none;">
+    <h3>diff_overlay.png — visual silhouette overlap, not physical correctness (coincident gray, reference-only blue, candidate-only orange)</h3>
+    <img id="img-diff-overlay">
+  </div>
+  <div class="panel" id="panel-diff-volume" style="display:none;">
+    <h3>diff_volume.png — source-frame 3D volume (exact or labeled approximate; shared gray, reference-only blue, candidate-only orange)</h3>
+    <img id="img-diff-volume">
+  </div>
+</div>
+<div id="parts-view">
+  <div class="panel">
+    <h3 id="parts-heading">Parts</h3>
+    <div class="changes" id="parts-changes" style="display:none;">
+      <h4 id="parts-changes-heading">What changed</h4>
+      <p class="change-summary" id="parts-change-summary"></p>
+      <ul class="change-list" id="parts-change-list"></ul>
+      <p class="change-empty" id="parts-change-empty" style="display:none;"></p>
+    </div>
+    <div id="parts-groups-section" style="display:none;">
+      <h4>Groups</h4>
+      <div class="group-list" id="parts-groups"></div>
+    </div>
+    <div id="parts-compare" class="parts-compare">
+      <div class="parts-col current">
+        <h4 id="parts-list-heading" style="display:none;">Parts</h4>
+        <ol id="parts-list"></ol>
+      </div>
+      <div class="parts-col previous" id="parts-previous-col" style="display:none;">
+        <h4 id="parts-previous-heading">Previous</h4>
+        <ol id="parts-previous-list"></ol>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="part-controls">
+  <div class="head">
+    <h3 id="part-controls-heading">Part controls</h3>
+    <div class="actions">
+      <button id="ghost-rest-btn" title="Make non-selected parts transparent">Ghost rest</button>
+      <button id="reset-parts-btn" title="Show every part and clear isolate state">Reset</button>
+    </div>
+  </div>
+  <div class="handoff" id="part-handoff">
+    <p class="handoff-title" id="part-handoff-title"></p>
+    <p class="handoff-note" id="part-handoff-note"></p>
+  </div>
+  <div class="rows" id="part-control-rows"></div>
+  <div class="foot">Focus or isolate by stable part id. This state can be generated by agents with agentcad parts view.</div>
+</div>
+<aside id="spec-panel">
+  <div class="head">
+    <div class="verdict">
+      <span class="pill info" id="review-pill">review</span>
+      <h1><span id="review-heading">Spec check</span><small id="review-subtitle">measurement review</small></h1>
+      <button id="close-spec-btn" type="button" title="Close Spec check (Esc)" aria-label="Close Spec check">Close ×</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Features</span><strong id="review-features">—</strong></div>
+      <div class="stat"><span>Count error</span><strong id="review-error">—</strong></div>
+      <div class="stat"><span>Validity</span><strong id="review-validity">—</strong></div>
+    </div>
+  </div>
+  <div class="scroll">
+    <section id="review-spec-section">
+      <h2>Spec checklist</h2>
+      <div class="rows" id="review-spec-rows"></div>
+    </section>
+    <section id="review-measure-section">
+      <h2>Cylindrical features</h2>
+      <div class="rows" id="review-measure-rows"></div>
+    </section>
+    <section>
+      <h2>Dimensions</h2>
+      <div class="metric-grid" id="review-dimensions"></div>
+    </section>
+  </div>
+</aside>
+<div id="viewer-tools" role="toolbar" aria-label="Viewer controls">
+  <button id="pan-btn" aria-pressed="false" title="Toggle drag to pan (or hold Shift while dragging)">Pan</button>
+  <button id="fit-view-btn" title="Center and fit the visible model">Fit view</button>
+  <button id="section-btn" aria-pressed="false" aria-expanded="false" aria-controls="section-controls" title="Toggle interactive Section/Cutaway plane (X/Y/Z)">Section</button>
+  <button id="comment-toggle-btn" aria-expanded="false" aria-controls="comments-panel" title="Open comments, then choose + New comment (or press C)">Comments</button>
+</div>
+<div id="viewer-banners">
+  <div id="agent-handoff-banner" role="status" aria-live="polite">
+    <div class="body">
+      <strong id="agent-handoff-banner-label"></strong>
+      <span id="agent-handoff-banner-note"></span>
+      <div class="ids" id="agent-handoff-banner-ids"></div>
+    </div>
+    <button id="agent-handoff-dismiss-btn" type="button" title="Dismiss handoff note" aria-label="Dismiss handoff note">×</button>
+  </div>
+  <div id="offline-snapshot-banner" role="status" aria-live="polite">
+    <strong>Offline snapshot</strong>
+    <span id="offline-snapshot-text">Read-only file preview. Open the live viewer to leave persistent comments.</span>
+    <a id="offline-live-link" target="_blank" rel="noopener" style="display:none;">Open live viewer ↗</a>
+  </div>
+  <div id="section-controls" role="region" aria-label="Section cutaway controls">
+    <div class="sec-head">
+      <strong>Section</strong>
+      <span id="section-kept-label"></span>
+      <button id="section-reset-btn" type="button" title="Reset section plane to center">Reset</button>
+      <button id="section-close-btn" type="button" title="Turn off section cutaway" aria-label="Turn off section cutaway">Off</button>
+    </div>
+    <div class="sec-row">
+      <div class="sec-axes" role="group" aria-label="Section axis">
+        <button type="button" data-section-axis="x" class="active" aria-pressed="true">X</button>
+        <button type="button" data-section-axis="y" aria-pressed="false">Y</button>
+        <button type="button" data-section-axis="z" aria-pressed="false">Z</button>
+      </div>
+      <button id="section-flip-btn" type="button" aria-pressed="false" title="Flip kept half-space">Flip side</button>
+    </div>
+    <div class="sec-row">
+      <input type="range" id="section-offset" min="-50" max="50" step="0.1" value="0" aria-label="Section plane offset in mm">
+      <span id="section-offset-value">0.0 mm</span>
+    </div>
+  </div>
+</div>
+<div id="info">drag to orbit · Shift + drag to pan · scroll to zoom</div>
+<button id="pause-btn" title="Pause / play rotation">&#9646;&#9646;</button>
+<button id="export-gif-btn" title="Export current view as animated GIF">Export GIF</button>
+<div id="export-progress" style="display:none;">Encoding GIF… <span id="export-progress-pct">0%</span></div>
+<div id="comment-placement-hud">
+  <strong>Place comment</strong>
+  <span id="comment-placement-hint">Click the surface you mean</span>
+  <div id="overlay-pin-target" role="group" aria-label="Overlay pin target">
+    <span class="target-label">Pin target:</span>
+    <button type="button" data-overlay-target="a" id="overlay-target-a">Previous</button>
+    <button type="button" data-overlay-target="b" id="overlay-target-b">Current</button>
+  </div>
+  <kbd>Esc</kbd><span>cancel</span>
+</div>
+<div id="comment-target-preview"></div>
+<div id="comment-pins"></div>
+<div id="mode-tooltip" role="tooltip"></div>
+<aside id="comments-panel">
+  <div class="head"><h2>Review comments</h2><button id="close-comments-btn" title="Close">Close</button></div>
+  <div id="comment-tools">
+    <button class="primary" id="new-comment-btn">+ New comment</button>
+    <div id="comment-status"></div>
+  </div>
+  <div id="comments-list"><div id="comments-empty">No comments yet. Choose <strong>New comment</strong>, then click the model where you want to leave feedback.</div></div>
+  <div>
+    <div id="comment-composer">
+      <div id="comment-anchor-summary"></div>
+      <label id="comment-part-field">
+        <span>Refers to part</span>
+        <select id="comment-part-select"></select>
+        <small id="comment-part-hint">Suggested from where you clicked. You can choose any named part.</small>
+      </label>
+      <fieldset id="comment-scope-field">
+        <legend>Applies to</legend>
+        <div id="comment-scope-options">
+          <button type="button" data-comment-scope="a">Previous</button>
+          <button type="button" data-comment-scope="b">Current</button>
+          <button type="button" data-comment-scope="both">Both</button>
+        </div>
+        <small id="comment-scope-hint"></small>
+      </fieldset>
+      <textarea id="comment-text" placeholder="What should change?"></textarea>
+      <div class="actions">
+        <button id="cancel-comment-btn">Cancel</button>
+        <button id="save-comment-btn">Save draft</button>
+        <button class="primary" id="send-comment-btn">Send comment</button>
+      </div>
+    </div>
+    <button class="primary" id="submit-review-btn" style="display:none;">Send all drafts</button>
+  </div>
+</aside>
+<!-- A snapshot carries its data here. Left null, the page asks the live service. -->
+<script type="application/json" id="viewer-payload">null</script>
+<script type="module" src="/src/viewer/main.ts"></script>
+</body>
+</html>

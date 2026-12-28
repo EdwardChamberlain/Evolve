@@ -52,7 +52,7 @@ def test_cache_expiry_preserves_ids_and_expired_snapshot_images_are_not_replaced
 
 @pytest.mark.parametrize('text_budget', [6000, 3000, 2000])
 def test_import_resource_limit_resumes_same_job_without_another_version(runner, isolated_dir, monkeypatch, text_budget):
-    monkeypatch.setattr('agentcad.project_viewer.handoff', lambda *a, **kw: None)
+    monkeypatch.setattr('agentcad.viewer.state.handoff', lambda *a, **kw: None)
     _config(isolated_dir, max_bytes=1)
     imported, response = _invoke(runner, ['import', str(REAL), '--init', '--no-view', '--no-diff',
         '--idempotency-key', 'cache-quota', '--max-images', '1', '--response-text-budget', str(text_budget)])

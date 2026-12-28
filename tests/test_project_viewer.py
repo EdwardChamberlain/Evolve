@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 
 
 def version(root, number, *, ready=True):
@@ -244,7 +244,7 @@ def test_service_crash_releases_ownership_and_keeps_url(service, tmp_path):
     original = live.open_project(root, lambda _: True)["url"]
     live.stop_service()
     # Own this exact child, so a simulated crash cannot touch another daemon.
-    child = subprocess.Popen([sys.executable, "-m", "agentcad.viewer_service"],
+    child = subprocess.Popen([sys.executable, "-m", "agentcad.viewer.service"],
                              env=os.environ.copy(), stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL)
     try:
@@ -283,8 +283,8 @@ def test_new_cli_stops_running_protocol_three_viewer_and_reopens(service, tmp_pa
     # Run the stable health/stop control API in a separate process advertising
     # the pre-upgrade protocol. The client remains on the new protocol.
     child = subprocess.Popen(
-        [sys.executable, "-c", "from agentcad import project_viewer as live; "
-         "live.PROTOCOL = 3; from agentcad.viewer_service import main; main()"],
+        [sys.executable, "-c", "from agentcad.viewer import state as live; "
+         "live.PROTOCOL = 3; from agentcad.viewer.service import main; main()"],
         env=os.environ.copy(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     try:

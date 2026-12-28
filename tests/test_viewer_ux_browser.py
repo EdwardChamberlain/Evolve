@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from build123d import Box, export_step
 
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 from agentcad.cli import cli
 
 
@@ -109,9 +109,9 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
 
             frame.fill("#comment-text", "Overlay current pin")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer.reviewDebugState().comments.length === 1", timeout=10_000)
+            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 1", timeout=10_000)
             # Comparison context preserved after save.
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.agentcadViewer?.debugState().mode") == "overlay"
             assert frame.locator("#opacity-a").input_value() == "45"
             assert frame.locator("#opacity-b").input_value() == "85"
             assert math.dist(frame.evaluate("window.agentcadViewer.debugState().camera").get("position"), cam_before["position"]) < 1e-2
@@ -128,8 +128,8 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
             frame.locator("#comment-composer.open").wait_for(timeout=10_000)
             frame.fill("#comment-text", "Overlay previous pin")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer.reviewDebugState().comments.length === 2", timeout=10_000)
-            c2 = frame.evaluate("window.agentcadViewer.reviewDebugState().comments[1]")
+            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 2", timeout=10_000)
+            c2 = frame.evaluate("window.agentcadViewer?.reviewDebugState().comments[1]")
             assert c2["source_version"] == 1
             assert c2["target"]["source_model"] == "a"
 
@@ -163,8 +163,8 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
             frame.click('[data-comment-scope="both"]')
             frame.fill("#comment-text", "Compare lid height increase")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer.reviewDebugState().comments.length === 3", timeout=10_000)
-            c3 = frame.evaluate("window.agentcadViewer.reviewDebugState().comments[2]")
+            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 3", timeout=10_000)
+            c3 = frame.evaluate("window.agentcadViewer?.reviewDebugState().comments[2]")
             assert c3["target"]["scope"] == "both"
             assert c3["target"]["model"] == "both"
             assert c3["target"]["source_model"] in {"a", "b"}
@@ -454,8 +454,8 @@ def test_overlay_unnamed_previous_and_two_file_spec_close(engine, runner, isolat
             assert frame.evaluate("window.agentcadViewer.reviewDebugState().pending_anchor.part_id") is None
             frame.fill("#comment-text", "Pin on unnamed Previous STEP")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer.reviewDebugState().comments.length === 1", timeout=10_000)
-            c1 = frame.evaluate("window.agentcadViewer.reviewDebugState().comments[0]")
+            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 1", timeout=10_000)
+            c1 = frame.evaluate("window.agentcadViewer?.reviewDebugState().comments[0]")
             assert c1["target"]["part_id"] is None
             assert c1["target"]["source_model"] == "a"
             assert frame.locator(".comment-unplaced").count() == 0

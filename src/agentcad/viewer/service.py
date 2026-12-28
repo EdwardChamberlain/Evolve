@@ -1,4 +1,4 @@
-"""Loopback-only viewer process. Run via project_viewer.ensure_service()."""
+"""Loopback-only viewer process. Run via agentcad.viewer.state.ensure_service()."""
 from __future__ import annotations
 
 import hashlib
@@ -13,11 +13,20 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from agentcad import __version__
-from agentcad import project_viewer as live
-from agentcad.project_viewer_page import FAVICON_SVG, PAGE
+from agentcad.viewer import state as live
 from agentcad.versioning import atomic_write_json
+from agentcad.viewer.payload import MEDIA, media, with_media_links
+from agentcad.viewer.revisions import list_revisions
+from agentcad.viewer.snapshot import built_file, read_payload
 from agentcad import reviews
 from agentcad.project import ProjectError
+
+
+HTML = "text/html; charset=utf-8"
+# One published view: a build, a retained revision, or an opened file.
+VIEW_FILE = re.compile(
+    r"(artifacts/\d+|views/[a-zA-Z0-9_-]{1,80}|revisions/r_[a-f0-9]{32}/[a-f0-9]{64})/([a-z-]+\.[a-z]+)"
+)
 
 
 class Server(ThreadingHTTPServer):
@@ -92,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         if path in ("/favicon.svg", "/favicon.ico"):
-            self.reply(200, FAVICON_SVG.encode("utf-8"), "image/svg+xml")
+            self.reply(200, built_file("favicon.svg").encode("utf-8"), "image/svg+xml")
             return
         if path == "/health":
             if self.admin():
@@ -117,7 +126,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.evict_project_clients(token)
                 self.reply(404, {"error": "Unknown project"})
             elif route == "":
-                self.reply(200, PAGE.encode(), "text/html; charset=utf-8")
+                self.reply(200, built_file("project.html").encode("utf-8"), HTML)
+            elif route == "revisions":
+                self.reply(200, {"revisions": list_revisions(record)})
             elif route == "review/comments":
                 root = self.review_root(token, record)
                 if root is not None:
@@ -197,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
                     "attempt": record.get("attempt"),
                 }
                 if record.get("experimental_changes") or (revision and record.get("working_snapshots")):
-                    from agentcad.working_viewer import state
+                    from agentcad.viewer.working import state
                     if revision is not None and not re.fullmatch(r"r_[a-f0-9]{32}", revision):
                         self.reply(400, {"error": "Use an exact retained revision ID for a pin"})
                         return
@@ -206,50 +217,75 @@ class Handler(BaseHTTPRequestHandler):
                         result["viewer_config"] = (record.get("revision_viewer_configs") or {}).get(revision)
                 self.reply(200, result)
             elif record.get("working_snapshots") and re.fullmatch(r"evidence/r_[a-f0-9]{32}\.json", route):
-                from agentcad.working_viewer import evidence
+                from agentcad.viewer.working import evidence
                 self.reply(200, evidence(record["root"], route[9:-5]))
-            elif route in record.get("revision_artifacts", {}):
-                from agentcad.working_viewer import artifact
-                self.reply(200, artifact(record["root"], record["revision_artifacts"][route]), "text/html; charset=utf-8")
-            elif (view_match := re.fullmatch(r"views/([a-zA-Z0-9_-]{1,80})/viewer\.html", route)):
-                view_item = (record.get("views") or {}).get(view_match[1])
-                if view_item is None:
-                    self.reply(404, {"error": "Unknown viewer"})
-                    return
-                root = Path(record["root"])
-                state_dir = root / ".agentcad"
-                views_dir = state_dir / "views"
-                file = root / view_item["html"]
-                if (
-                    root.resolve() != root
-                    or state_dir.resolve() != state_dir
-                    or views_dir.resolve() != views_dir
-                    or file.resolve() != file
-                    or not file.resolve().is_relative_to(views_dir.resolve())
-                ):
-                    self.reply(403, {"error": "Viewer path changed"})
-                    return
-                data = file.read_bytes()
-                if hashlib.sha256(data).hexdigest() != view_item["sha256"]:
-                    self.reply(503, {"error": "Viewer artifact changed; reopen the view"})
-                    return
-                self.reply(200, data, "text/html; charset=utf-8")
+            elif (match := VIEW_FILE.fullmatch(route)):
+                self.reply_view_file(record, *match.groups())
             else:
-                artifact = re.fullmatch(r"artifacts/(\d+)/viewer.html", route)
-                source = record.get("versions", {}).get(artifact[1]) if artifact else None
-                if source is None:
-                    self.reply(404, {"error": "Unknown viewer"})
-                    return
-                file = Path(source)
-                root = Path(record["root"])
-                # Serve only this exact registered snapshot; never source,
-                # metadata, directory listings, or redirected symlinks.
-                if file.resolve() != file or file.parent.parent != root or root.resolve() != root:
-                    self.reply(403, {"error": "Viewer path changed"})
-                    return
-                self.reply(200, file.read_bytes(), "text/html; charset=utf-8")
+                self.reply(404, {"error": "Unknown viewer"})
         except (OSError, ValueError, RuntimeError, ProjectError):
             self.reply(503, {"error": "Viewer artifact unavailable; retry after rebuilding"})
+
+    def reply_view_file(self, record, view, name):
+        """Serve a view's page, its data, or one of its models and pictures."""
+        data = self.read_snapshot(record, view)
+        if data is None:
+            return
+        if name == "snapshot.html":
+            self.reply(200, data, HTML)
+            return
+        payload = read_payload(data.decode("utf-8"))
+        if name == "viewer.html":
+            # A snapshot from an earlier release carries its own page.
+            page = built_file(name).encode("utf-8") if payload else data
+            self.reply(200, page, HTML)
+        elif payload and name == "data.json":
+            self.reply(200, with_media_links(payload))
+        elif payload and name in MEDIA and (found := media(payload, name)):
+            self.reply(200, *found)
+        else:
+            self.reply(404, {"error": "Unknown viewer"})
+
+    def read_snapshot(self, record, view):
+        """Return a registered snapshot's bytes; otherwise reply and return None.
+
+        Serve only this exact registered file; never source, metadata,
+        directory listings, or redirected symlinks.
+        """
+        kind, _, view_id = view.partition("/")
+        root = Path(record["root"])
+        if kind == "revisions":
+            item = (record.get("revision_artifacts") or {}).get(f"{view}/viewer.html")
+            if item is None:
+                self.reply(404, {"error": "Unknown viewer"})
+                return None
+            from agentcad.viewer.working import artifact
+            return artifact(root, item)
+        if kind == "views":
+            item = (record.get("views") or {}).get(view_id)
+            if item is None:
+                self.reply(404, {"error": "Unknown viewer"})
+                return None
+            views_dir = root / ".agentcad" / "views"
+            file = root / item["html"]
+            if any(path.resolve() != path for path in (root, views_dir.parent, views_dir, file)) \
+                    or not file.is_relative_to(views_dir):
+                self.reply(403, {"error": "Viewer path changed"})
+                return None
+            data = file.read_bytes()
+            if hashlib.sha256(data).hexdigest() != item["sha256"]:
+                self.reply(503, {"error": "Viewer artifact changed; reopen the view"})
+                return None
+            return data
+        source = (record.get("versions") or {}).get(view_id)
+        if source is None:
+            self.reply(404, {"error": "Unknown viewer"})
+            return None
+        file = Path(source)
+        if file.resolve() != file or file.parent.parent != root or root.resolve() != root:
+            self.reply(403, {"error": "Viewer path changed"})
+            return None
+        return file.read_bytes()
 
     def do_POST(self):
         if not self.allowed():

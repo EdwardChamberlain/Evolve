@@ -22,13 +22,11 @@ from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
 
 from agentcad.versioning import atomic_write_json
+from agentcad.viewer import ViewerUnavailable
+from agentcad.viewer.snapshot import built_file
 
-PROTOCOL = 6
+PROTOCOL = 7
 _VIEW_ID_RE = re.compile(r"[a-zA-Z0-9_-]{1,80}\Z")
-
-
-class ViewerUnavailable(RuntimeError):
-    pass
 
 
 def runtime_dir(*, create=True) -> Path:
@@ -183,6 +181,7 @@ def service_status(*, require_protocol=True):
 
 
 def ensure_service():
+    built_file("project.html")  # Say so here, not as an error page in the browser.
     with locked("startup"):
         state = service_status(require_protocol=False)
         if state["running"]:
@@ -239,10 +238,10 @@ def ensure_service():
         configuration()
         env = os.environ.copy()
         env["AGENTCAD_VIEWER_HOME"] = str(runtime_dir())
-        env["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent) + os.pathsep + env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2]) + os.pathsep + env.get("PYTHONPATH", "")
         with (runtime_dir() / "service.log").open("ab") as log:
             process = subprocess.Popen(
-                [sys.executable, "-m", "agentcad.viewer_service"],
+                [sys.executable, "-m", "agentcad.viewer.service"],
                 stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                 cwd=runtime_dir(), env=env, start_new_session=True,
             )
@@ -446,7 +445,7 @@ def handoff_view(
     pinned: bool = False,
 ) -> dict:
     """Best-effort canonical publish + live HTTP handoff for view/diff/parts."""
-    from agentcad.commands.view import _open_browser
+    from agentcad.browser import open_browser as open_browser_tab
 
     try:
         item = publish_view(
@@ -461,7 +460,7 @@ def handoff_view(
         return open_view(
             root,
             item["view_id"],
-            _open_browser,
+            open_browser_tab,
             launch_browser=open_browser,
             pinned=pinned,
         )
@@ -500,7 +499,7 @@ def open_project(root: Path, open_browser):
 
 def set_viewer_config(root: Path, viewer_config: dict | None, *, clear: bool = False) -> dict | None:
     """Persist or clear the active declarative ViewerConfig for a project."""
-    from agentcad.viewer_config import make_config_nonce, normalize_viewer_config
+    from agentcad.viewer.config import make_config_nonce, normalize_viewer_config
 
     root = Path(root).resolve()
     token = project_token(root)
@@ -562,12 +561,12 @@ def configure_project(
 def handoff(root: Path, version_dir: Path, *, open_view: bool):
     """Best effort at the CLI boundary; failures must not invalidate a CAD build."""
     import click
-    from agentcad.commands.view import _open_browser
+    from agentcad.browser import open_browser as open_browser_tab
     ctx = click.get_current_context(silent=True)
     started_ns = ctx.meta.get("viewer_started_ns", time.time_ns()) if ctx else time.time_ns()
     try:
         if publish(root, version_dir, started_ns=started_ns) and open_view:
-            return open_project(root, _open_browser)
+            return open_project(root, open_browser_tab)
     except Exception as exc:
         return {"status": "unavailable", "opened": False, "reused": False,
                 "message": f"Project viewer unavailable: {exc}"}

@@ -35,7 +35,8 @@ dependencies = [
 cloud = ["httpx>=0.27,<1"]
 mcp = ["mcp>=1.30,<2.0", "httpx>=0.27,<1", "jsonschema>=4.20,<5"]
 # pyyaml: tests/test_generate_skill_md.py parses SKILL.md frontmatter.
-dev = ["pytest>=8.0", "pytest-timeout>=2.0", "pytest-xdist>=3.5", "playwright>=1.40", "pyyaml>=6.0", "trimesh>=4,<6"]
+# jsonschema: tests/test_viewer_payload.py checks the viewer's data contract.
+dev = ["pytest>=8.0", "pytest-timeout>=2.0", "pytest-xdist>=3.5", "playwright>=1.40", "pyyaml>=6.0", "jsonschema>=4.20,<5", "trimesh>=4,<6"]
 
 [project.urls]
 Repository = "https://github.com/EdwardChamberlain/Evolve"
@@ -49,7 +50,7 @@ agentcad = "agentcad.cli:cli"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"agentcad.mcp" = ["image_viewer.html"]
+"agentcad.viewer" = ["dist/*", "payload.schema.json"]
 
 [tool.pytest.ini_options]
 # Both suites are part of "running the tests": `tests_b3d/` is the primary

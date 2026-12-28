@@ -8,7 +8,7 @@ import time
 import pytest
 
 from agentcad.cli import cli
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 
 
 SCRIPT = '''

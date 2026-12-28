@@ -10,11 +10,11 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 from agentcad.cli import cli
 from agentcad.commands import feedback as command
 from agentcad.feedback_policy import sharing_policy
-from agentcad.viewer_service import Server
+from agentcad.viewer.service import Server
 from agentcad.versioning import atomic_write_json
 
 

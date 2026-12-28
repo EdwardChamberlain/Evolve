@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 import pytest
 
 from agentcad.cli import cli
-from agentcad import project_viewer as live
+from agentcad.viewer import state as live
 
 FLAG = "--experimental-changes"
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
@@ -173,7 +173,7 @@ def test_viewer_requires_explicit_wip_opt_in_and_status_matches_human(runner, pr
 
 
 def test_late_prepared_snapshot_cannot_replace_newer_working_revision(runner, project):
-    from agentcad.working_viewer import prepare
+    from agentcad.viewer.working import prepare
 
     older = run(runner)["change"]["revision_id"]
     newer = run(runner, "--stage")["change"]["revision_id"]
@@ -263,7 +263,7 @@ def test_render_failure_keeps_accepted_model_and_never_publishes_partial_media(
 
 
 def test_only_registered_untampered_snapshots_are_served(runner, project):
-    from agentcad.working_viewer import prepare
+    from agentcad.viewer.working import prepare
 
     accepted = run(runner)["change"]["revision_id"]
     result = run(runner, "--stage")

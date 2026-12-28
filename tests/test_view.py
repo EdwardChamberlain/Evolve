@@ -4,6 +4,7 @@ from pathlib import Path
 from build123d import Box, Cylinder, Pos, export_step
 import pytest
 
+from agentcad.viewer.snapshot import read_payload
 from agentcad.cli import cli
 from agentcad.export import export_glb
 
@@ -168,22 +169,16 @@ def test_view_disambiguates_repeated_model_filenames(
     assert "candidate/output.glb" in html
 
 
-def test_view_two_files_side_by_side_markers(runner, isolated_dir, monkeypatch):
-    """Side-by-side HTML has the structural markers for dual viewports."""
+def test_view_two_files_describes_both_models(runner, isolated_dir, monkeypatch):
     a = _make_glb_named(isolated_dir, "a")
     b = _make_glb_named(isolated_dir, "b")
     monkeypatch.setattr("webbrowser.open", lambda url: None)
     runner.invoke(cli, ["view", str(a), str(b)])
 
-    html = (isolated_dir / "diff_a_b.html").read_text()
-    # Renderer needs to render both scenes; look for setViewport or two canvases
-    assert "setViewport" in html or html.count("<canvas") >= 2
-    # Both model labels should appear in the UI
-    assert "a.glb" in html
-    assert "b.glb" in html
-    # Two-model scenes normalize unrelated source origins into one comparison frame.
-    assert "alignToCenter: true" in html
-    assert "model.position.sub(sourceCenter)" in html
+    view = read_payload((isolated_dir / "diff_a_b.html").read_text(encoding="utf-8"))
+    assert view["default_mode"] == "side-by-side"
+    assert view["models"]["a"]["label"] == "a.glb"
+    assert view["models"]["b"]["label"] == "b.glb"
 
 
 def test_view_two_files_step_auto_converts(runner, isolated_dir, monkeypatch):
@@ -379,7 +374,7 @@ def test_view_single_file_still_works(runner, isolated_dir, monkeypatch):
 
 
 def test_render_unified_embeds_review_payload(isolated_dir):
-    from agentcad.commands.view import _render_unified
+    from agentcad.viewer.snapshot import write_snapshot
 
     glb = isolated_dir / "fake.glb"
     glb.write_bytes(b"")
@@ -410,52 +405,14 @@ def test_render_unified_embeds_review_payload(isolated_dir):
         },
     }
 
-    _render_unified(out, glb_a=glb, label_a="x", default_mode="spec", review=review)
+    write_snapshot(out, glb_a=glb, label_a="x", default_mode="spec", review=review)
 
     html = out.read_text()
     assert 'id="btn-spec"' in html
     assert 'id="spec-panel"' in html
-    assert 'const REVIEW = {"measure"' in html
-    assert '"cylindrical_features"' in html
-    assert 'DEFAULT_MODE = "spec"' in html
-
-
-def test_review_markers_use_model_surface_raycast(isolated_dir):
-    from agentcad.commands.view import _render_unified
-
-    glb = isolated_dir / "fake.glb"
-    glb.write_bytes(b"")
-    out = isolated_dir / "v.html"
-    review = {
-        "measure": {
-            "validity": {"is_valid": True},
-            "metrics": {
-                "dimensions": {"x": 50.0, "y": 20.0, "z": 5.0},
-                "bounding_box": {
-                    "x": [-25.0, 25.0],
-                    "y": [-10.0, 10.0],
-                    "z": [-2.5, 2.5],
-                },
-            },
-            "cylindrical_features": [
-                {
-                    "diameter_mm": 6.0,
-                    "count": 1,
-                    "axis": "+z",
-                    "representative_centers": [{"x": 0.0, "y": 0.0, "z": 0.0}],
-                }
-            ],
-        },
-        "check_spec": None,
-    }
-
-    _render_unified(out, glb_a=glb, label_a="x", default_mode="spec", review=review)
-
-    html = out.read_text()
-    assert "function surfacePositionFromModel" in html
-    assert "raycaster.intersectObject(reviewModelA, true)" in html
-    assert "fallbackMarkerSurfacePosition" in html
-    assert "reviewModelA = m" in html
+    view = read_payload(html)
+    assert view["review"] == review
+    assert view["default_mode"] == "spec"
 
 
 def test_view_step_with_spec_opens_spec_check_mode(runner, isolated_dir, monkeypatch):
@@ -483,10 +440,10 @@ def test_view_step_with_spec_opens_spec_check_mode(runner, isolated_dir, monkeyp
     assert parsed["review"] is True
 
     html = (isolated_dir / "two_holes_viewer.html").read_text()
-    assert 'DEFAULT_MODE = "spec"' in html
-    assert '"check_spec"' in html
-    assert '"passed": false' in html
-    assert '"count_error": -1' in html
+    view = read_payload(html)
+    assert view["default_mode"] == "spec"
+    assert view["review"]["check_spec"]["passed"] is False
+    assert '"count_error": -1' in json.dumps(view["review"])
 
 
 def test_view_spec_requests_and_agrees_with_position_and_probe_evidence(
@@ -531,9 +488,7 @@ def test_view_spec_requests_and_agrees_with_position_and_probe_evidence(
 
     assert result.exit_code == 0, result.output
     html = (isolated_dir / "two_holes_viewer.html").read_text(encoding="utf-8")
-    marker = "const REVIEW = "
-    start = html.index(marker) + len(marker)
-    review = json.loads(html[start:html.index(";\nconst PART_REVIEW", start)])
+    review = read_payload(html)["review"]
 
     assert review["measure"]["precise_cylinders"]
     volumes = {

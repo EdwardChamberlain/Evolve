@@ -1,0 +1,755 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ViewerPayload",
+  "description": "Everything the viewer page needs to show one build, comparison or revision.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "default_mode": {
+      "$ref": "#/definitions/ViewerMode"
+    },
+    "models": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/definitions/Model"
+        },
+        "b": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Model"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "images": {
+      "$ref": "#/definitions/Images"
+    },
+    "parts_model": {
+      "$ref": "#/definitions/ModelRole"
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Part"
+      }
+    },
+    "previous_parts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Part"
+      }
+    },
+    "part_changes": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/PartChanges"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/PartGroup"
+      }
+    },
+    "review": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ReviewEvidence"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "part_review": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/PartReview"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "context": {
+      "$ref": "#/definitions/ViewerContext"
+    },
+    "config": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ViewerConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "default_mode",
+    "models",
+    "images",
+    "parts_model",
+    "parts",
+    "previous_parts",
+    "part_changes",
+    "groups",
+    "review",
+    "part_review",
+    "context",
+    "config"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "ViewerMode": {
+      "type": "string",
+      "enum": [
+        "single-a",
+        "single-b",
+        "side-by-side",
+        "overlay",
+        "agent-view",
+        "parts",
+        "spec"
+      ],
+      "description": "What the viewer shows. Model a is Previous when there are two models, otherwise Current."
+    },
+    "ModelRole": {
+      "type": "string",
+      "enum": [
+        "a",
+        "b"
+      ]
+    },
+    "Model": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "GLB location: a data URI in a snapshot, a relative URL from the live service."
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "Images": {
+      "type": "object",
+      "description": "Rendered images the agent sees, or null.",
+      "properties": {
+        "preview": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "diff_side": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "diff_overlay": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "diff_volume": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "preview",
+        "diff_side",
+        "diff_overlay",
+        "diff_volume"
+      ],
+      "additionalProperties": false
+    },
+    "PartConnection": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "distance_mm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "nearest_part_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "additionalProperties": true
+    },
+    "Part": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "id_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "part_of": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PartConnection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "PartGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "part_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "PartReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "PartChanges": {
+      "type": "object",
+      "properties": {
+        "against": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PartReference"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PartReference"
+          }
+        },
+        "renamed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "fields"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "against",
+        "summary",
+        "added",
+        "removed",
+        "renamed",
+        "changed"
+      ],
+      "additionalProperties": false
+    },
+    "PartReview": {
+      "type": "object",
+      "description": "Part visibility an agent asked for with `agentcad parts view`.",
+      "properties": {
+        "review_label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selected": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "focus": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "focus_group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isolated": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hidden": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "isolated_groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hidden_groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ghost_rest": {
+          "type": "boolean"
+        },
+        "temporary": {
+          "type": "boolean"
+        },
+        "persisted": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "ReviewEvidence": {
+      "type": "object",
+      "description": "Saved measurement and check evidence. Each value is the JSON of the command that produced it.",
+      "properties": {
+        "measure": {
+          "type": "object"
+        },
+        "check_spec": {
+          "type": "object"
+        },
+        "validation": {
+          "type": "object"
+        },
+        "validation_markers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "change_receipt": {
+          "type": "object"
+        },
+        "check_policy": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ModelIdentity": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "revision_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "receipt_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "ViewerContext": {
+      "type": "object",
+      "description": "Which revision each model is, so comments attach to the right one.",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "version": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "revision_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "receipt_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_root": {
+          "type": "string"
+        },
+        "live_url": {
+          "type": "string"
+        },
+        "models": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "$ref": "#/definitions/ModelIdentity"
+            },
+            "b": {
+              "$ref": "#/definitions/ModelIdentity"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "ViewerConfig": {
+      "type": "object",
+      "description": "View requested by an agent; validated by agentcad.viewer.config.",
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "config_nonce": {
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/definitions/ViewerMode"
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": [
+                "iso",
+                "top",
+                "bottom",
+                "front",
+                "back",
+                "left",
+                "right",
+                "lower_iso"
+              ]
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "target": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "additionalProperties": false
+        },
+        "parts": {
+          "type": "object",
+          "properties": {
+            "selected": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "focus": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "focus_group": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "isolated": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "hidden": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "isolated_groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "hidden_groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "ghost_rest": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "section": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "axis": {
+              "type": "string",
+              "enum": [
+                "x",
+                "y",
+                "z"
+              ]
+            },
+            "offset_mm": {
+              "type": "number"
+            },
+            "flip": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "panels": {
+          "type": "object",
+          "properties": {
+            "spec_open": {
+              "type": "boolean"
+            },
+            "comments_open": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "handoff": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "selected_entity_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

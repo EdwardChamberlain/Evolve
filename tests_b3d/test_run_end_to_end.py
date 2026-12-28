@@ -7,10 +7,10 @@ coarse-grained on purpose.
 from __future__ import annotations
 
 import json
-import re
 import time
 from pathlib import Path
 
+from agentcad.viewer.snapshot import read_payload
 from agentcad.cli import cli
 
 
@@ -355,8 +355,8 @@ class TestPreview:
         _run(runner, "s.py", "--output", "first", "--no-preview")
         _write(isolated_dir, "s.py", "show_object(Box(20, 20, 20))\n")
         _run(runner, "s.py", "--output", "second", "--no-preview")
-        viewer_html = (isolated_dir / "v2_second" / "viewer.html").read_text()
-        assert 'DEFAULT_MODE = "side-by-side"' in viewer_html
+        view = read_payload((isolated_dir / "v2_second" / "viewer.html").read_text(encoding='utf-8'))
+        assert view["default_mode"] == "side-by-side"
 
 
 # ---------- params ----------
@@ -1106,15 +1106,8 @@ class TestNamedParts:
         r = _run(runner, "s.py", "--output", "grouped_viewer")
         assert r.exit_code == 0, r.output
 
-        viewer_html = (isolated_dir / "v1_grouped_viewer" / "viewer.html").read_text()
-        import re
-        parts_match = re.search(r"const PARTS = (\[.*?\]);", viewer_html)
-        groups_match = re.search(r"const GROUPS = (\[.*?\]);", viewer_html)
-        assert parts_match, "PARTS const not found in viewer.html"
-        assert groups_match, "GROUPS const not found in viewer.html"
-
-        parts = json.loads(parts_match.group(1))
-        groups = json.loads(groups_match.group(1))
+        view = read_payload((isolated_dir / "v1_grouped_viewer" / "viewer.html").read_text(encoding='utf-8'))
+        parts, groups = view["parts"], view["groups"]
         assert [p.get("part_of") for p in parts] == ["frame", "frame", None]
         assert groups == [{
             "id": "frame",
@@ -1122,11 +1115,6 @@ class TestNamedParts:
             "color": "steelblue",
             "part_ids": ["base_plate", "center_rib"],
         }]
-        assert 'id="parts-groups-section"' in viewer_html
-        assert "makeStaticGroupRow" in viewer_html
-        assert "part-group-tag" in viewer_html
-        assert "toggleGroupHidden" in viewer_html
-        assert "toggleGroupIsolated" in viewer_html
 
     def test_group_color_conflicts_warn_and_use_first_color(self, runner, isolated_dir):
         _init(runner, isolated_dir)
@@ -1298,11 +1286,8 @@ show_object(pin, options={"id": "pivot_pin", "name": "Pivot Pin", "color": "blue
         r = _run(runner, "s.py", "--output", "v1")
         assert r.exit_code == 0, r.output
 
-        viewer_html = (isolated_dir / "v1" / "viewer.html").read_text()
-        import re
-        match = re.search(r"const PARTS = (\[.*?\]);", viewer_html)
-        assert match, "PARTS const not found in viewer.html"
-        parts = json.loads(match.group(1))
+        view = read_payload((isolated_dir / "v1" / "viewer.html").read_text(encoding='utf-8'))
+        parts = view["parts"]
         assert [p.get("name") for p in parts] == ["deck", "pin", "arm"]
 
 
@@ -1589,9 +1574,8 @@ class TestViewerHints:
         r = _run(runner, "s.py", "--output", "v1")
         assert r.exit_code == 0, r.output
 
-        viewer_html = (isolated_dir / "v1" / "viewer.html").read_text()
-        assert 'DEFAULT_MODE = "single-a"' in viewer_html
-        assert 'DEFAULT_MODE = "side-by-side"' not in viewer_html
+        view = read_payload((isolated_dir / "v1" / "viewer.html").read_text(encoding='utf-8'))
+        assert view["default_mode"] == "single-a"
 
     def test_second_run_viewer_defaults_to_side_by_side(self, runner, isolated_dir):
         _init(runner, isolated_dir)
@@ -1600,10 +1584,10 @@ class TestViewerHints:
         r = _run(runner, "s.py", "--output", "v2")
         assert r.exit_code == 0, r.output
 
-        viewer_html = (isolated_dir / "v2" / "viewer.html").read_text()
-        assert 'DEFAULT_MODE = "side-by-side"' in viewer_html
-        assert 'LABEL_A = "v1"' in viewer_html
-        assert 'LABEL_B = "v2"' in viewer_html
+        view = read_payload((isolated_dir / "v2" / "viewer.html").read_text(encoding='utf-8'))
+        assert view["default_mode"] == "side-by-side"
+        assert view["models"]["a"]["label"] == "v1"
+        assert view["models"]["b"]["label"] == "v2"
 
     def test_opens_generated_viewer_by_default(self, runner, isolated_dir, monkeypatch):
         opened = []
@@ -1651,10 +1635,8 @@ show_object(Box(8, 2, 1).translate((0, 5, 0)), id="arm", name="Arm")
         second_result = _run(runner, "s.py", "--output", "second")
         assert second_result.exit_code == 0, second_result.output
 
-        viewer_html = (isolated_dir / "v2_second" / "viewer.html").read_text()
-        match = re.search(r"const PART_CHANGES = (\{.*?\});", viewer_html)
-        assert match, "PART_CHANGES const not found in viewer.html"
-        changes = json.loads(match.group(1))
+        view = read_payload((isolated_dir / "v2_second" / "viewer.html").read_text(encoding='utf-8'))
+        changes = view["part_changes"]
         assert changes["added"] == [{"id": "arm", "name": "Arm"}]
         assert changes["removed"] == [{"id": "pin", "name": "Pin"}]
         assert changes["renamed"] == [
@@ -1663,7 +1645,7 @@ show_object(Box(8, 2, 1).translate((0, 5, 0)), id="arm", name="Arm")
         assert changes["changed"] == [
             {"id": "deck", "name": "Main Deck", "fields": ["geometry", "color"]}
         ]
-        assert 'PARTS_MODEL = "b"' in viewer_html
+        assert view["parts_model"] == "b"
 
     def test_first_run_emits_hint_in_json(self, runner, isolated_dir):
         _init(runner, isolated_dir)
