@@ -161,15 +161,37 @@ def finish_building(root: Path):
             atomic_write_json(project_record(token), record)
 
 
+def _process_alive(pid: int) -> bool:
+    if os.name != "nt":
+        from agentcad.daemon import _pid_alive
+        return _pid_alive(pid)
+    # os.kill(pid, 0) sends Ctrl+C on Windows, which would interrupt the build.
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    query_limited_information, still_active = 0x1000, 259
+    handle = kernel32.OpenProcess(query_limited_information, False, pid)
+    if not handle:
+        return False
+    try:
+        code = wintypes.DWORD()
+        return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == still_active
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def building(record: dict) -> dict | None:
     """The build in progress, unless the process making it has gone."""
     item = record.get("building")
     if not item or time.time() - item["started_at"] > 3600:
         return None
-    if os.name != "nt":  # On Windows this check would interrupt the build.
-        from agentcad.daemon import _pid_alive
-        if not _pid_alive(item["pid"]):
-            return None
+    if not _process_alive(item["pid"]):
+        return None
     return {"label": item["label"], "started_at": item["started_at"]}
 
 
