@@ -184,6 +184,12 @@ def section(step_file, plane, up, perspective, size, no_daemon):
     except (ValueError, RuntimeError) as exc:
         _fail("section", str(exc))
     meta = cut["metadata"]
+    # A plane beside the part cuts nothing: the picture would be the uncut outside.
+    if not meta["intersects_bbox"]:
+        low, high = meta["original_bbox_mm"][meta["axis"]]
+        _fail("section", f"The plane {meta['axis']}={meta['offset_mm']:g} does not pass through the model, "
+                         f"which spans {low:g} to {high:g} along {meta['axis'].upper()}. "
+                         "Choose an offset strictly between them.")
     directory = _output_dir("section", step_path, "sections")
     offset = str(meta["offset_mm"]).replace("-", "m").replace(".", "p")
     stem = f"section_{meta['axis']}_{offset}{'_flip' if meta['flip'] else ''}"

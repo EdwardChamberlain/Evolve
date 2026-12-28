@@ -125,6 +125,13 @@ def test_missing_step_is_an_actionable_error(runner, isolated_dir, command):
     assert out["next_actions"]
 
 
+@pytest.mark.parametrize("plane", ["x=1000", "x=44", "-x=-1000", "x=-1000"])
+def test_section_beside_the_part_is_an_error_not_an_uncut_picture(runner, step, plane):
+    code, out = _call(runner, "section", step, plane)
+    assert code == 1 and out["status"] == "error"
+    assert "-30" in out["message"] and "44" in out["message"]
+
+
 @pytest.mark.parametrize("plane", ["w", "x=abc", "none"])
 def test_bad_section_plane_is_rejected(runner, step, plane):
     code, out = _call(runner, "section", step, plane)

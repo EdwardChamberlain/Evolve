@@ -446,7 +446,7 @@ def _view_key(label):
 
 @dataclass(frozen=True)
 class ComparisonSourceViews:
-    """The four rendered source panels shared by comparison artifacts."""
+    """The six rendered source panels shared by comparison artifacts."""
 
     per_view_size: int
     reference: tuple
