@@ -942,7 +942,9 @@ class _LoggingGroup(click.Group):
                 )
                 record_failure(root, result.get("label") or "unlabeled",
                                attempt_status,
-                               started_ns=ctx.meta["viewer_started_ns"])
+                               started_ns=ctx.meta["viewer_started_ns"],
+                               message=str(result.get("error") or result.get("message") or "")
+                               .removeprefix("Script execution failed: "))
             except Exception:
                 pass  # Optional UI state must never replace the command result.
 

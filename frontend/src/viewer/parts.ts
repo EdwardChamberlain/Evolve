@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 
 import type { ModelRole, Part, PartGroup } from './payload';
+import { fitCamera } from './camera';
 import { publishViewerDebugState } from './debug';
 import { setEdgesGhosted } from './edges';
 import { fmtNumber } from './format';
 import { COMMENT_PARTS, GROUPS, PARTS, PART_REVIEW, hasParts } from './payload';
-import { camera, controls } from './scene';
 import { syncSectionToScenes } from './section';
 import {
   commentPartObjectsByModel,
+  drawnModels,
   partObjects,
   partObjectsByRole,
   partState,
@@ -87,6 +88,13 @@ export function detectPartId(mesh: THREE.Object3D, parts: Part[] = PARTS) {
 }
 
 export function cloneMaterialForPart(mesh: THREE.Mesh) {
+  if (mesh.userData.tinted) {
+    // The overlay's sliders change its one shared material, so it must stay in use.
+    mesh.userData.originalMaterial = mesh.material;
+    mesh.userData.ghostMaterial = (mesh.material as THREE.Material).clone();
+    Object.assign(mesh.userData.ghostMaterial, { transparent: true, opacity: 0.08, depthWrite: false });
+    return;
+  }
   if (Array.isArray(mesh.material)) {
     mesh.userData.originalMaterial = mesh.material.map(m => m.clone());
     mesh.userData.ghostMaterial = mesh.material.map(m => {
@@ -143,10 +151,6 @@ export function allMembersInSet(ids: string[], set: Set<string>) {
   return ids.length > 0 && ids.every(id => set.has(id));
 }
 
-export function allPartMeshes() {
-  return Array.from(partObjects.values()).flat();
-}
-
 export function meshMaterials(mesh: THREE.Mesh) {
   if (!mesh.material) return [];
   return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -157,9 +161,15 @@ export function meshIsGhosted(mesh: THREE.Mesh) {
   return materials.length > 0 && materials.every(m => m.transparent && m.opacity <= 0.2);
 }
 
+/** The parts of every drawn copy, so a comparison obeys Hide and Isolate too. */
+function meshesInEveryView() {
+  return drawnModels().flatMap(model => [...(commentPartObjectsByModel.get(model)?.values() ?? [])].flat());
+}
+
 export function applyPartState() {
   if (!hasParts) return;
-  for (const mesh of allPartMeshes()) {
+  for (const mesh of meshesInEveryView()) {
+    if (!mesh.userData.originalMaterial) cloneMaterialForPart(mesh);
     const partId = mesh.userData.partId;
     const hidden = partState.hidden.has(partId);
     const outsideIsolation = (
@@ -172,7 +182,7 @@ export function applyPartState() {
     const shouldGhost = partState.ghostRest && !partIsPrimary(partId);
     mesh.material = shouldGhost ? mesh.userData.ghostMaterial : mesh.userData.originalMaterial;
     setEdgesGhosted(mesh, shouldGhost);
-    mesh.castShadow = !shouldGhost;
+    mesh.castShadow = !shouldGhost && !mesh.userData.tinted;
   }
   if (state.viewerReady || sectionState.enabled) syncSectionToScenes();
   publishViewerDebugState();
@@ -259,24 +269,10 @@ export function focusGroup(groupId: string) {
 }
 
 export function focusPartIds(partIds: string[]) {
-  const meshes = partIds.flatMap(id => partObjects.get(id) || []);
-  if (!meshes.length) return;
-  const box = new THREE.Box3();
-  for (const mesh of meshes) box.expandByObject(mesh);
+  const box = boxForPartIds(partIds);
   if (box.isEmpty()) return;
-  const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  const maxDim = Math.max(size.x, size.y, size.z, 1);
-  const direction = camera.position.clone().sub(controls.target);
-  if (direction.lengthSq() < 1e-6) direction.set(1, 0.8, 1);
-  direction.normalize();
   state.cameraAimed = true;
-  controls.target.copy(center);
-  camera.position.copy(center).add(direction.multiplyScalar(maxDim * 3.2));
-  camera.near = Math.max(maxDim * 0.001, 0.01);
-  camera.far = Math.max(maxDim * 100, 1000);
-  camera.updateProjectionMatrix();
-  controls.update();
+  fitCamera(box, true);
 }
 
 export function boxForPartIds(partIds: string[]) {

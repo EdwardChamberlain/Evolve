@@ -122,8 +122,8 @@ def test_comparison_pin_updates_do_not_repeat_part_name_matching(engine, tmp_pat
             check_pins(20)
             part_action(page, '#parts-list [data-part-id="part_0000"]', "hide")
             check_pins(19)
-            # Split view uses separate, visible copies of those same parts.
+            # The part is hidden on both sides of a comparison, with its pins.
             choose_view(page, "#btn-side")
-            check_pins(40)
+            check_pins(38)
         finally:
             browser.close()

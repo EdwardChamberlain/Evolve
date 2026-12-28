@@ -1,15 +1,18 @@
 """The workbench page: its layout in both themes and at two widths, and what only it can do."""
+import io
 import itertools
 import json
+import math
 import os
 
 import pytest
+from PIL import Image
 
 from agentcad import reviews
 from agentcad.cli import cli
 from agentcad.viewer import state as live
 
-from .workbench import boxes_overlap, choose_view
+from .workbench import boxes_overlap, choose_view, part_action
 
 pytestmark = [pytest.mark.browser, pytest.mark.timeout(240)]
 
@@ -53,6 +56,7 @@ def open_page(project):
             page.goto(url)
             return page, showing(page, 3)
 
+        go.errors = errors
         yield go
         browser.close()
     assert not errors, errors
@@ -117,7 +121,7 @@ def test_revisions_can_be_opened_compared_and_followed(open_page, runner, projec
     page, frame = open_page()
     rows = page.locator("#revisions li")
     assert [row.get_attribute("data-version") for row in rows.all()] == ["3", "2", "1"]
-    assert "Current" in rows.nth(0).inner_text() and "Compared" in rows.nth(1).inner_text()
+    assert "Latest" in rows.nth(0).inner_text() and "Compared" in rows.nth(1).inner_text()
     assert rows.nth(0).locator("img").evaluate("img => img.naturalWidth") > 0
 
     # Compare with a version other than the one before.
@@ -145,7 +149,7 @@ def test_revisions_can_be_opened_compared_and_followed(open_page, runner, projec
     assert "version=" not in page.url
 
 
-def test_links_to_missing_versions_leave_a_way_on(open_page):
+def test_links_to_missing_versions_leave_a_way_on(open_page, project):
     page, _ = open_page()
     address = page.url
     page.goto(address + "?version=99")
@@ -153,10 +157,103 @@ def test_links_to_missing_versions_leave_a_way_on(open_page):
     page.wait_for_function("document.querySelectorAll('#revisions li').length === 3")
     page.locator("#revisions li .revision").nth(1).click()
     showing(page, 2)
-    page.goto(address + "?against=99")
+    next(project.glob("v1_*/viewer.html")).unlink()
+    page.goto(address + "?against=1")
     showing(page, 3)
-    page.wait_for_function("document.querySelector('#status').textContent.includes('v99 cannot be compared')")
+    page.wait_for_function("document.querySelector('#status').textContent.includes('v1 cannot be compared')")
     assert "against" not in page.url
+    assert open_page.errors == ["Viewer data request failed (503)"]
+    open_page.errors.clear()
+
+
+def test_an_older_version_is_always_the_previous_one(open_page):
+    page, _ = open_page()
+    rows = page.locator("#revisions li")
+    rows.nth(2).locator(".revision").click()
+    showing(page, 1)
+    rows.nth(1).get_by_role("button", name="Compare v1 with v2").click()
+    frame = showing(page, 2)
+    assert "plain" in frame.locator("#label-left").inner_text()
+    assert "with rib" in frame.locator("#label-right").inner_text()
+    # Each side gives its own size.
+    assert "40 × 30 × 10 mm" in frame.locator("#viewport-footer").inner_text()
+    assert "40 × 30 × 20 mm" in frame.locator("#viewport-footer").inner_text()
+
+
+@pytest.mark.parametrize("mode", ["side", "overlay"])
+def test_parts_can_be_hidden_and_isolated_in_comparisons(open_page, mode):
+    page, frame = open_page()
+    choose_view(frame, f"#btn-{mode}")
+
+    def drawn():
+        """How much of the picture is model rather than background."""
+        page.wait_for_timeout(300)
+        picture = Image.open(io.BytesIO(frame.locator("#canvas").screenshot())).convert("RGB")
+        width, height = picture.size
+        # Leave out the controls at the top and bottom.
+        picture = picture.crop((0, int(height * .25), width, int(height * .9)))
+        background = picture.getpixel((2, 2))
+        return sum(count for count, colour in picture.getcolors(1 << 24)
+                   if sum(abs(a - b) for a, b in zip(colour, background)) > 60)
+
+    before = drawn()
+    frame.click("#tab-parts")
+    part_action(frame, '#parts-list [data-part-id="plate"]', "hide")
+    assert drawn() < before * 0.6
+    frame.click("#show-all-btn")
+    assert drawn() == pytest.approx(before, rel=0.05)
+
+
+def test_pins_stay_on_the_place_they_were_put(open_page, project, runner):
+    """A pin that stretched with its part would send Claude to change the wrong hole."""
+    # Seen from above on v3, whose plate spans X -20..60: one place on v2's plate
+    # too, one only on the longer plate, and one on the rib, which never changed.
+    for text, part, x in (("near", "plate", -10), ("far", "plate", 55), ("rib", "rib", 0)):
+        reviews.create_comment(project, {
+            "text": text, "source_version": 3, "target": {"model": "b", "scope": "current", "part_id": part},
+            "anchor": {"kind": "surface", "normal": [0, 0, 1], "point_mm": [x, 0, 15 if part == "rib" else 5],
+                       "part_relative": [(x + 20) / 80 if part == "plate" else 0.5, 1, 0.5],
+                       "part_size": [80, 10, 30] if part == "plate" else [6, 10, 30]},
+        })
+    page, frame = open_page()
+
+    def pins():
+        frame.click('#view-cube [aria-label="Top view"]')
+        frame.wait_for_function("document.querySelectorAll('.comment-pin').length > 0")
+        page.wait_for_timeout(300)
+        camera = state(frame)["camera"]
+        box = frame.locator("#canvas").bounding_box()
+        found = {}
+        for pin in frame.locator(".comment-pin").all():
+            style = pin.evaluate("el => [el.style.display, parseFloat(el.style.left), el.dataset.commentId]")
+            if style[0] == "block":
+                found[style[2]] = style[1] - box["width"] / 2, camera
+        return {
+            key: camera["target"][0] + pixels * 2 * math.tan(math.radians(15))
+            * (camera["position"][1] - height) / box["height"]
+            for (key, (pixels, camera)), height in ((item, 15 if item[0] == "C3" else 5) for item in found.items())
+        }
+
+    assert pins() == {"C1": pytest.approx(-10, abs=0.5), "C2": pytest.approx(55, abs=0.5), "C3": pytest.approx(0, abs=0.5)}
+    page.locator("#revisions li .revision").nth(1).click()
+    frame = showing(page, 2)
+    frame.click("#tab-comments")
+    assert pins() == {"C1": pytest.approx(-10, abs=0.5), "C3": pytest.approx(0, abs=0.5)}
+    assert frame.locator('.comment-row[data-comment-id="C2"] .comment-unplaced').is_visible()
+
+
+def test_a_failed_build_says_why(open_page, project, runner):
+    page, _ = open_page(width=720)
+    (project / "part.py").write_text("show_object(fillet(Box(10, 10, 10).edges(), 30))\n")
+    built = runner.invoke(cli, ["run", "part.py", "--label", "too round", "--no-view", "--no-daemon"])
+    assert built.exit_code != 0
+    page.wait_for_function("document.querySelector('#turn').textContent === 'Build failed'")
+    reason = page.locator("#build-error")
+    assert "too round" in reason.inner_text() and "fillet" in reason.inner_text()
+    (project / "part.py").write_text(VERSIONS[0][1])
+    assert runner.invoke(cli, ["run", "part.py", "--label", "ok", "--no-preview", "--no-view", "--no-daemon"]).exit_code == 0
+    showing(page, 5)
+    assert not reason.is_visible()
 
 
 def test_overlay_keeps_both_versions_where_they_are(open_page):
@@ -178,8 +275,6 @@ def test_measuring_between_two_corners(open_page):
     box = frame.locator("#canvas").bounding_box()
     camera = state(frame)["camera"]
     # Seen from above, X runs along the page. Find the scale from the camera.
-    import math
-
     height = camera["position"][1] - 5
     scale = box["height"] / 2 / (height * math.tan(math.radians(15)))
     middle = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2

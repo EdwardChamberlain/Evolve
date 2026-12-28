@@ -155,7 +155,9 @@ def finish_building(root: Path):
     token = project_token(Path(root))
     with locked():
         record = read_json(project_record(token))
-        if record and record.pop("building", None):
+        # Another build may have started meanwhile; leave its entry alone.
+        if record and (record.get("building") or {}).get("pid") == os.getpid():
+            del record["building"]
             atomic_write_json(project_record(token), record)
 
 
@@ -164,18 +166,17 @@ def building(record: dict) -> dict | None:
     item = record.get("building")
     if not item or time.time() - item["started_at"] > 3600:
         return None
-    try:
-        os.kill(item["pid"], 0)
-    except PermissionError:
-        pass  # It exists but belongs to someone else.
-    except OSError:
-        return None
+    if os.name != "nt":  # On Windows this check would interrupt the build.
+        from agentcad.daemon import _pid_alive
+        if not _pid_alive(item["pid"]):
+            return None
     return {"label": item["label"], "started_at": item["started_at"]}
 
 
-def record_failure(root: Path, label: str, status: str, *, started_ns: int):
+def record_failure(root: Path, label: str, status: str, *, started_ns: int, message: str = ""):
     # Failed runs never create or start a viewer. There must already be a
-    # registered good build; keep full diagnostics in CLI output, not HTTP.
+    # registered good build. The page shows the first line of the error; full
+    # diagnostics stay in the CLI output.
     if not (runtime_dir() / "config.json").exists():
         return
     token = project_token(Path(root))
@@ -183,7 +184,8 @@ def record_failure(root: Path, label: str, status: str, *, started_ns: int):
         record = read_json(project_record(token))
         if record and started_ns >= record.get("attempt", {}).get("started_ns", 0):
             record["attempt"] = {"status": status, "label": label,
-                                 "started_ns": started_ns, "finished_at": time.time()}
+                                 "started_ns": started_ns, "finished_at": time.time(),
+                                 "message": (message.strip().splitlines() or [""])[0][:300]}
             atomic_write_json(project_record(token), record)
 
 

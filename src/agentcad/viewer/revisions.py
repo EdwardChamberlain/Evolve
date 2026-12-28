@@ -12,7 +12,7 @@ from pathlib import Path
 def _build_details(snapshot: str) -> dict:
     """When a build was made and from which script, as far as it recorded."""
     try:
-        meta = json.loads((Path(snapshot).parent / "meta.json").read_text())
+        meta = json.loads((Path(snapshot).parent / "meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         meta = {}
     return {"created": meta.get("created"), "source": meta.get("source_name") or meta.get("original_filename")}

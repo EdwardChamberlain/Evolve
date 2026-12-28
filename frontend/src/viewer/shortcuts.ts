@@ -7,7 +7,7 @@ import { startMeasure, cancelMeasure } from './measure';
 import { cancelCurrent, openTab, setMode } from './modes';
 import { toggleGhostRest } from './parts';
 import { hasB } from './payload';
-import { setSectionState } from './section';
+import { cutTowardsCamera, setSectionState } from './section';
 import { sectionState, state } from './state';
 import type { Tab } from './state';
 
@@ -17,6 +17,11 @@ export function toggleMeasure() {
   if (state.measuring) cancelMeasure();
   else startMeasure();
   publishViewerDebugState();
+}
+
+export function toggleSection() {
+  if (sectionState.enabled) setSectionState({ enabled: false });
+  else cutTowardsCamera();
 }
 
 export function toggleCompare() {
@@ -41,7 +46,7 @@ export function onKey(key: string) {
     f: fitVisibleModels,
     g: toggleGhostRest,
     m: toggleMeasure,
-    s: () => setSectionState({ enabled: !sectionState.enabled }),
+    s: toggleSection,
     v: toggleCompare,
     escape: cancelCurrent,
   }[key.toLowerCase()];

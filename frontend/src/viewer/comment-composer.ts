@@ -14,7 +14,7 @@ import {
   commentSourceRole,
   commentWorldPoint,
   objectIsVisible,
-  partRelativeAtWorldPoint,
+  placeInPart,
   placementModelForRole,
   sourceForRole,
   yUpToCad,
@@ -120,9 +120,8 @@ export function setPendingCommentPart(partId: string | null) {
   state.pendingCommentAnchor.part_id = partId || null;
   if (state.pendingCommentAnchor.kind === 'surface' && state.pendingCommentAnchor.display_point) {
     const model = placementModelForRole(state.pendingCommentAnchor.role);
-    state.pendingCommentAnchor.part_relative = partId
-      ? partRelativeAtWorldPoint(partId, new THREE.Vector3(...state.pendingCommentAnchor.display_point), model)
-      : null;
+    Object.assign(state.pendingCommentAnchor,
+      placeInPart(partId, new THREE.Vector3(...state.pendingCommentAnchor.display_point), model));
   }
   publishViewerDebugState();
 }
@@ -244,7 +243,7 @@ export function onSurfaceCommentClick(event: MouseEvent) {
     kind: 'surface',
     point_mm: yUpToCad(local),
     normal: yUpToCad(worldNormal),
-    part_relative: partRelativeAtWorldPoint(partId, hit.point, active.model),
+    ...placeInPart(partId, hit.point, active.model),
     display_point: hit.point.toArray(),
     role: active.role ?? PARTS_MODEL,
     part_id: partId,

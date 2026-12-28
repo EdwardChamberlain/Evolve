@@ -172,12 +172,14 @@ def _point_anchor(part, point_value):
     axes = [bounds.get(axis) for axis in ("x", "y", "z")]
     if any(not isinstance(axis, list) or len(axis) != 2 for axis in axes):
         _error(f"Part '{part.get('id')}' has no bounding box for --point-mm anchoring")
-    relative = []
+    relative, extents = [], []
     for value, axis in zip(values, axes):
         extent = float(axis[1]) - float(axis[0])
+        extents.append(extent)
         relative.append((value - float(axis[0])) / extent if extent else 0.5)
     return {"kind": "surface", "point_mm": values,
-            "part_relative": [relative[0], relative[2], 1 - relative[1]]}
+            "part_relative": [relative[0], relative[2], 1 - relative[1]],
+            "part_size": [extents[0], extents[2], extents[1]]}
 
 
 @review_cmd.command("comment")

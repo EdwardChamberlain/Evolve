@@ -209,3 +209,23 @@ def test_any_two_builds_can_be_compared(files, tmp_path, monkeypatch):
             assert caught.value.code == code
     finally:
         live.stop_service()
+
+
+def test_a_part_that_only_moved_is_not_called_reshaped():
+    from agentcad.viewer.payload import part_change_summary
+
+    def part(x, volume=8.0, centre=None):
+        return {"id": "cap", "metrics": {
+            "bounding_box": {"x": [x, x + 2.0], "y": [0.0, 2.0], "z": [0.0, 2.0]},
+            "center_of_mass": {"x": x + 1.0 if centre is None else centre, "y": 1.0, "z": 1.0},
+            "volume": volume, "is_valid": True,
+        }}
+
+    def fields(after):
+        return [item["fields"] for item in part_change_summary([part(0.0)], [after], "before")["changed"]]
+
+    assert fields(part(0.0)) == []
+    assert fields(part(5.0)) == [["position"]]
+    assert fields(part(5.0, volume=7.0)) == [["geometry"]]
+    # Same outline and volume, but the material sits elsewhere: a hole moved.
+    assert fields(part(0.0, centre=1.2)) == [["geometry"]]

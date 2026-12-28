@@ -155,7 +155,7 @@ def _validate_payload(payload: dict) -> None:
     anchor = payload.get("anchor")
     if not isinstance(anchor, dict) or anchor.get("kind") not in {"surface", "part", "view"}:
         raise ValueError("Comment anchor must be surface, part, or view")
-    for key, size in (("point_mm", 3), ("normal", 3), ("part_relative", 3), ("screen", 2)):
+    for key, size in (("point_mm", 3), ("normal", 3), ("part_relative", 3), ("part_size", 3), ("screen", 2)):
         value = anchor.get(key)
         if value is not None and (not isinstance(value, list) or len(value) != size or any(
             not isinstance(n, (float, int)) or isinstance(n, bool) or not math.isfinite(n)

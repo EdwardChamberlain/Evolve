@@ -24,7 +24,8 @@ export function ChecksTab() {
   if (!hasReview) {
     return (
       <p className="empty">
-        No checks have been run on this version. Ask Claude to check it against your requirements, or
+        No check results are saved with this version. If Claude has just checked it, the results are
+        under “Claude’s view” in the revisions list. Otherwise ask Claude to check it, or
         run <code>agentcad view output.step --spec spec.json</code>.
       </p>
     );

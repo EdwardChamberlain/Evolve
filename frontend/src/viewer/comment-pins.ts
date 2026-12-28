@@ -56,7 +56,7 @@ export function restoreCommentView(comment: Comment) {
 
 export function projectCommentPoint(world: THREE.Vector3, role: Scope, rect = canvas.getBoundingClientRect()) {
   const projected = world.clone().project(camera);
-  if (projected.z < -1 || projected.z > 1) return null;
+  if (projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1) return null;
   if (state.currentMode === 'side-by-side') {
     const halfWidth = rect.width / 2;
     const left = rect.left + (role === 'b' ? halfWidth : 0);

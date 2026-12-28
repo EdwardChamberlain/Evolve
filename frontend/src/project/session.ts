@@ -109,11 +109,15 @@ let pinnedRevision = address.get('revision');
 let pinnedView = address.get('view');
 let pinnedVersion = address.get('version');
 let against = /^\d+$/.test(address.get('against') ?? '') ? Number(address.get('against')) : null;
+/** The newest build was chosen over Claude's view: still follow later builds. */
+let pinnedToNewest = false;
 let comparisonRequested = false;
 let revisions: Revision[] = [];
 let revisionsKey: string | null = null;
 let activity: Activity | null = null;
 let approvalError = '';
+/** Kept until the engineer chooses something else to look at. */
+let comparisonError = '';
 let evidenceOpen = false;
 let evidenceView: EvidenceView = { message: 'Loading saved checks…' };
 let evidenceKey: string | null = null;
@@ -131,6 +135,8 @@ function evidenceContext() {
 /** Changes what the page is pinned to, in the address too so it can be shared. */
 function repin(next: { revision?: string | null; version?: string | null; against?: number | null }) {
   pinnedView = null;
+  pinnedToNewest = false;
+  comparisonError = '';
   pinnedRevision = next.revision ?? null;
   pinnedVersion = next.version ?? null;
   if (next.against !== undefined) against = next.against;
@@ -150,6 +156,7 @@ function repin(next: { revision?: string | null; version?: string | null; agains
 export function showVersion(version: number) {
   const follow = latestState?.latest_build?.version === version && !latestState.active_view;
   repin({ version: follow ? null : String(version) });
+  pinnedToNewest = !follow && latestState?.latest_build?.version === version;
 }
 
 export const showRevision = (revision: string) => repin({ revision });
@@ -158,7 +165,11 @@ export const followLatest = () => repin({});
 /** Puts another build in place of the one shown as Previous. */
 export function compareWith(version: number | null) {
   comparisonRequested = version !== null;
-  repin({ version: pinnedVersion, against: version });
+  const shown = current?.version;
+  if (version !== null && shown && version > shown) {
+    // The older of the two is always the one called Previous.
+    repin({ version: latestState?.latest_build?.version === version ? null : String(version), against: shown });
+  } else repin({ version: pinnedVersion, against: version });
 }
 
 export function toggleEvidence() {
@@ -399,8 +410,9 @@ export function snapshotOfPage() {
   const status = describeStatus();
   return {
     project: latestState?.project ?? '',
-    status: status.text + approvalError,
-    warning: status.warning || Boolean(approvalError),
+    failure: connectionState === 'live' && latestState?.attempt?.status === 'failed' ? latestState.attempt : null,
+    status: status.text + comparisonError + approvalError,
+    warning: status.warning || Boolean(comparisonError || approvalError),
     help: connectionHelp(),
     turn: describeTurn(Boolean((shown ?? latest)?.approved)),
     connection: connectionState,
@@ -428,7 +440,7 @@ export function snapshotOfPage() {
 
 /** The frame address of a build, including any chosen comparison. */
 function sourceOf(item: Build) {
-  const compare = against !== null && item.artifact?.startsWith('artifacts/') && item.version !== against;
+  const compare = against !== null && item.artifact?.startsWith('artifacts/') && (item.version ?? 0) > against;
   return `${item.artifact}?live=1${compare ? `&against=${against}` : ''}`;
 }
 
@@ -513,7 +525,8 @@ window.addEventListener('message', event => {
       refresh(); return;
     }
     send(pending, 'agentcad:restore', {
-      state: pending.showComparison ? { ...data.state, mode: 'side-by-side', tool: 'compare' } : data.state,
+      state: pending.showComparison
+        ? { ...data.state, mode: 'side-by-side', tool: 'compare', refit: data.state?.mode !== 'side-by-side' } : data.state,
       handoff: Boolean(pending.view_id || current?.view_id),
     });
   } else if (fromPending && data.type === 'agentcad:restored') {
@@ -540,7 +553,7 @@ window.addEventListener('message', event => {
     if (against !== null && pending.source.includes('&against=')) {
       const missing = against;
       compareWith(null);
-      restoreWarning = ` — v${missing} cannot be compared; showing the usual comparison`;
+      comparisonError = ` — v${missing} cannot be compared; showing the usual comparison`;
       refresh();
     } else discardPending(' — Preview did not load; keeping last good model');
   }
@@ -612,6 +625,9 @@ async function poll({ allowArchived = false } = {}) {
       archivedReason = '';
       missingViewerReason = '';
       consecutiveFailures = 0;
+      if (pinnedToNewest && (result.latest_build?.version ?? 0) > Number(pinnedVersion)) {
+        setTimeout(followLatest);
+      }
       refreshRevisions();
       if (evidenceOpen) loadEvidence();
       if (wasOffline && !feedbackPolicyLoaded()) loadFeedbackPolicy();

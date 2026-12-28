@@ -481,6 +481,9 @@ def test_configure_refuses_a_mode_the_view_cannot_show(runner, isolated_dir, mon
         message = json.loads(refused.stdout)["message"]
         assert "'overlay' is not available" in message and "single-a" in message
         assert live.read_json(live.project_record(live.project_token(isolated_dir)))["viewer_config"]["mode"] == "single-a"
+        unknown = runner.invoke(cli, ["viewer", "configure", "--isolate", "cub", "--no-open"])
+        assert unknown.exit_code != 0
+        assert "No part 'cub'" in unknown.stdout and "cube" in unknown.stdout
         build("two")
         assert configure("overlay").exit_code == 0
         assert configure("spec").exit_code != 0

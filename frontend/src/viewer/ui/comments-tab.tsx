@@ -147,7 +147,7 @@ function CommentRow({ comment }: { comment: Comment }) {
         <span className="status muted small" title={`Written on ${revision}${comment.status === 'draft' ? '. Claude cannot see it until you send it.' : ''}`}>{progress(comment)}</span>
       </div>
       <p>{comment.text}</p>
-      {unplaced && <p className="comment-unplaced muted small">Not on the model: its part or version is not shown here.</p>}
+      {unplaced && <p className="comment-unplaced muted small">Not on the model: the version shown does not have this place.</p>}
       {(comment.replies ?? []).map((reply, index) => (
         <div key={index} className={`comment-reply ${reply.actor === 'agent' ? 'agent' : 'human'}`}>
           <strong>{reply.actor === 'agent' ? 'Claude' : 'You'}</strong> <span>{reply.text}</span>

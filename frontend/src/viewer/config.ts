@@ -182,6 +182,7 @@ export function applyViewerConfig(config: ViewerConfig | null, { reset = false }
   }
 
   state.handoff = config.handoff || null;
+  if (state.handoff?.note || state.handoff?.label) state.inspectorOpen = true; // It is shown there.
 
   publishViewerDebugState();
   return warnings;

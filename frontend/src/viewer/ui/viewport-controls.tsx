@@ -15,10 +15,11 @@ import { resolveOverlayPinTarget, setOverlay, setOverlayPinTarget } from '../ove
 import { showAllParts, toggleGhostRest } from '../parts';
 import { LABEL_A, LABEL_B, hasB, hasParts } from '../payload';
 import type { ModelRole } from '../payload';
-import { activeCadBounds, resetSection, sectionRange, setSectionState } from '../section';
-import { toggleCompare, toggleMeasure } from '../shortcuts';
+import { activeCadBounds, cutTowardsCamera, resetSection, sectionRange, setSectionState } from '../section';
+import { toggleCompare, toggleMeasure, toggleSection } from '../shortcuts';
 import { partState, sectionState, state } from '../state';
 import type { Axis, View } from '../state';
+import type { CadBounds } from '../three-types';
 
 interface ToolProps {
   id: string;
@@ -97,7 +98,7 @@ function SectionOptions() {
       <div className="segments" aria-label="Section axis">
         {(['x', 'y', 'z'] as Axis[]).map(axis => (
           <button key={axis} type="button" data-section-axis={axis} aria-pressed={sectionState.axis === axis}
-            onClick={() => setSectionState({ enabled: true, axis })}>{axis.toUpperCase()}</button>
+            onClick={() => cutTowardsCamera(axis)}>{axis.toUpperCase()}</button>
         ))}
       </div>
       <input type="range" id="section-offset" min={min} max={max} step={step} value={sectionState.offset_mm}
@@ -193,15 +194,18 @@ function ModelLabel({ id, text, copy = '' }: { id: string; text: string; copy?: 
 
 function ViewportFooter() {
   const labels = modelLabels();
-  const bounds = activeCadBounds();
-  const size = (['x', 'y', 'z'] as Axis[]).map(axis => fmtNumber(bounds[axis][1] - bounds[axis][0])).join(' × ');
+  const size = (role: ModelRole) => {
+    const own = role === 'b' ? state.reviewModelB : state.reviewModelA;
+    const bounds: CadBounds = (state.splitMode && own?.userData.cadBounds) || activeCadBounds();
+    return (['x', 'y', 'z'] as Axis[]).map(axis => fmtNumber(bounds[axis][1] - bounds[axis][0])).join(' × ');
+  };
   const wide = state.splitMode;
   const how = state.panning ? 'Drag to pan' : 'Drag to orbit';
   return (
     <div id="viewport-footer" className={wide ? 'split' : ''}>
       <div className="footer-side">
         <ModelLabel id="label-left" text={labels.left} copy={labels.copy} />
-        {state.viewerReady && <span id="model-size" title="Overall size, X × Y × Z">{size} mm</span>}
+        {state.viewerReady && <span id="model-size" title="Overall size, X × Y × Z">{size('a')} mm</span>}
         <button type="button" id="pan-btn" className="link-button" aria-pressed={state.panning}
           title="Switch between turning and moving the model. Shift-drag always does the other; scroll to zoom."
           onClick={() => setPanMode(!state.panning)}>{how}</button>
@@ -212,7 +216,12 @@ function ViewportFooter() {
           <Icon name={state.rotating ? 'pause' : 'play'} size={14} />
         </button>
       </div>
-      {labels.right && <div className="footer-side"><ModelLabel id="label-right" text={labels.right} /></div>}
+      {labels.right && (
+        <div className="footer-side">
+          <ModelLabel id="label-right" text={labels.right} />
+          {state.viewerReady && <span title="Overall size, X × Y × Z">{size('b')} mm</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -241,7 +250,7 @@ export function ViewportControls() {
               if (sectionState.enabled && state.tool !== 'section') {
                 state.tool = 'section';
                 publishViewerDebugState();
-              } else setSectionState({ enabled: !sectionState.enabled });
+              } else toggleSection();
             }} />
           <ToolButton id="measure-btn" icon="measure" label="Measure" shortcut="M" active={state.measuring}
             onClick={toggleMeasure} />

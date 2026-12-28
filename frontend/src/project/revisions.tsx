@@ -43,13 +43,13 @@ function Build({ item, page, now }: { item: Revision; page: Page; now: number })
         <Thumbnail version={version} />
         <span className="revision-text">
           <strong>v{version}{item.approved && <span className="approved-mark" title="Approved"><Icon name="check" size={14} /></span>}
-            {item.latest ? ' Current' : ''}{compared ? ' Compared' : ''}</strong>
+            {item.latest ? ' Latest' : ''}{compared ? ' Compared' : ''}</strong>
           <span>{item.label}</span>
           <span>{age(item.created, now)}</span>
         </span>
       </button>
       {page.shownVersion !== null && !shown && page.live && (page.against === version
-        ? <button type="button" className="quiet-button compare" onClick={() => { compareWith(null); closeDropDown(); }}>Reset</button>
+        ? <button type="button" className="quiet-button compare reset" onClick={() => { compareWith(null); closeDropDown(); }}>Reset</button>
         : !compared && (
           <button type="button" className="quiet-button compare" aria-label={`Compare v${page.shownVersion} with v${version}`}
             onClick={() => { compareWith(version); closeDropDown(); }}>Compare</button>

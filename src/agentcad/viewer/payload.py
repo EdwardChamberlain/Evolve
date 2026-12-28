@@ -149,6 +149,22 @@ def _rounded(value):
     return value
 
 
+def _only_moved(before, after):
+    """Whether a part's extent and centre of mass shifted together and nothing else changed."""
+    place = ("bounding_box", "center_of_mass")
+    try:
+        if any(_rounded(before.get(key)) != _rounded(after.get(key)) for key in {*before, *after} - {*place}):
+            return False
+        for axis in "xyz":
+            shift = after["center_of_mass"][axis] - before["center_of_mass"][axis]
+            for was, now in zip(before["bounding_box"][axis], after["bounding_box"][axis], strict=True):
+                if abs(now - was - shift) > 1e-3:
+                    return False
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+    return True
+
+
 def part_change_summary(previous_parts, current_parts, previous_label):
     """Build the compact stable-ID part delta shown under Changes."""
     previous_by_id = {
@@ -192,7 +208,8 @@ def part_change_summary(previous_parts, current_parts, previous_label):
         if _rounded(before.get("metrics")) != _rounded(
             after.get("metrics")
         ):
-            fields.append("geometry")
+            moved = _only_moved(before.get("metrics"), after.get("metrics"))
+            fields.append("position" if moved else "geometry")
         if before.get("part_of") != after.get("part_of"):
             fields.append("group")
         if before.get("color") != after.get("color"):

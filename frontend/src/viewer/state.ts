@@ -72,6 +72,14 @@ export const state = {
   replyTexts: {} as Record<string, string>,
 };
 
+/** Every copy of a model that some view draws. */
+export function drawnModels() {
+  return [
+    state.reviewModelA, state.reviewModelB, state.reviewSplitModelA,
+    state.reviewSplitModelB, state.overlayModelA, state.overlayModelB,
+  ].filter(model => model !== null);
+}
+
 export const partObjects = new Map<string, Mesh[]>();
 export const partObjectsByRole: Record<ModelRole, Map<string, Mesh[]>> = {
   a: new Map(),

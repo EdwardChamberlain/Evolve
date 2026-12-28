@@ -37,6 +37,7 @@ function copyOf(source: THREE.Object3D, tint?: THREE.Material) {
     object.material = tint ?? (Array.isArray(object.material)
       ? object.material.map(material => material.clone())
       : object.material.clone());
+    object.userData.tinted = Boolean(tint);
     object.castShadow = !tint;
     object.receiveShadow = !tint;
   });

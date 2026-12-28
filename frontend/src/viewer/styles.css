@@ -222,7 +222,7 @@ figcaption { margin-top: 6px; font-size: var(--text-small); }
 .comment-row.resolved .comment-number { background: var(--count); color: var(--ink); }
 .comment-reply { padding: 8px 10px; border-radius: var(--radius); background: var(--panel-sunk); font-size: 14px; overflow-wrap: anywhere; }
 .comment-row.selected .comment-reply { background: var(--panel); }
-.comment-reply.human { background: none; padding: 0; }
+.comment-reply.human { background: none; padding: 0 10px; }
 #comment-composer { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--panel-sunk); }
 .field { display: flex; align-items: center; gap: 10px; font-size: var(--text-small); font-weight: 600; }
 .field select { flex: 1; min-width: 0; }

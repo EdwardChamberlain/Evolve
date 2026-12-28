@@ -22,6 +22,10 @@ const KINDS = [
   ['Changed', 'changed'],
 ] as const;
 
+const CHANGE_WORDS: Record<string, string> = {
+  geometry: 'reshaped', position: 'moved', group: 'regrouped', color: 'recoloured',
+};
+
 function PartChange({ kind, item }: { kind: string; item: Evidence }) {
   const name = kind === 'Renamed' ? `${item.from || item.id} → ${item.to || item.id}` : item.name || item.id;
   return (
@@ -31,7 +35,7 @@ function PartChange({ kind, item }: { kind: string; item: Evidence }) {
         {partObjects.has(item.id) && kind !== 'Removed'
           ? <button type="button" className="name" onClick={() => selectPart(item.id, { focus: true })}>{name}</button>
           : <span className="name">{name}</span>}
-        {kind === 'Changed' && <span className="muted small">{item.fields.join(', ')}</span>}
+        {kind === 'Changed' && <span className="muted small">{item.fields.map((field: string) => CHANGE_WORDS[field] ?? field).join(', ')}</span>}
       </span>
     </li>
   );

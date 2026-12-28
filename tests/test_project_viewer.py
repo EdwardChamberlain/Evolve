@@ -383,6 +383,17 @@ def test_a_build_in_progress_is_shown_until_it_ends(service, tmp_path):
     live.finish_building(root)
     assert building() is None
 
+    # The first of two builds to finish must not hide the other.
+    other = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+    live.record_building(root, "still going")
+    record = live.read_json(live.project_record(live.project_token(root)))
+    record["building"]["pid"] = other.pid
+    live.atomic_write_json(live.project_record(live.project_token(root)), record)
+    live.finish_building(root)
+    assert building()["label"] == "still going"
+    other.communicate(b"\n")
+    assert building() is None
+
     # A build that was killed must not look busy for ever.
     ended = subprocess.Popen([sys.executable, "-c", ""])
     ended.wait()

@@ -11,6 +11,8 @@ export interface Anchor {
   point_mm?: Vec3;
   normal?: Vec3;
   part_relative?: Vec3 | null;
+  /** The part's extent in the scene's axes when the comment was written. */
+  part_size?: Vec3 | null;
   screen?: [number, number];
 }
 

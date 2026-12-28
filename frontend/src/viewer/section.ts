@@ -10,7 +10,9 @@ import { clipEdges } from './edges';
 import { meshIsGhosted, meshMaterials } from './parts';
 import { hasB } from './payload';
 import {
+  camera,
   combinedBox,
+  controls,
   sceneA_single,
   sceneA_split,
   sceneB_single,
@@ -356,6 +358,13 @@ export function setSectionState(next: SectionRequest = {}, { replace = false } =
   }
   syncSectionToScenes();
   publishViewerDebugState();
+}
+
+/** Opens the cut, or turns it to another axis, with the cut face towards the camera. */
+export function cutTowardsCamera(axis: Axis = sectionState.axis) {
+  const towards = camera.position.clone().sub(controls.target);
+  const along = { x: towards.x, y: -towards.z, z: towards.y }[axis];
+  setSectionState({ enabled: true, axis, flip: along < -1e-6 });
 }
 
 export function resetSection() {

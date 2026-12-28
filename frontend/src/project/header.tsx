@@ -59,6 +59,14 @@ function ApproveButton({ page }: { page: Page }) {
   );
 }
 
+/** Why the newest build is not the one on screen. */
+export function BuildError() {
+  usePageState();
+  const { failure } = snapshotOfPage();
+  if (!failure?.message) return null;
+  return <><strong>“{failure.label}” did not build.</strong> {failure.message}</>;
+}
+
 export function Header() {
   usePageState();
   const page = snapshotOfPage();

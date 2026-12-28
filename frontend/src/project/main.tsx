@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { byId, isTyping } from '../viewer/dom';
 import { FeedbackPanel } from './feedback';
 import { EvidencePanel } from './evidence';
-import { Header } from './header';
+import { BuildError, Header } from './header';
 import { Revisions } from './revisions';
 import { sendKey, startSession } from './session';
 
@@ -14,6 +14,7 @@ const show = (id: string, content: ReactNode) =>
   createRoot(byId(id)).render(<StrictMode>{content}</StrictMode>);
 
 show('header', <Header />);
+show('build-error', <BuildError />);
 show('revisions', <Revisions />);
 show('panels', <><EvidencePanel /><FeedbackPanel /></>);
 startSession();

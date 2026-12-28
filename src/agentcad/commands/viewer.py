@@ -45,6 +45,28 @@ def _require_mode(layout, root, viewer_config):
         )
 
 
+def _require_parts(root, viewer_config):
+    """Refuse part and group ids the view on screen does not have."""
+    chosen = (viewer_config or {}).get("parts") or {}
+    record = live.read_json(live.project_record(live.project_token(root))) or {}
+    payload = _shown_payload(record, record.get("active") or record.get("latest") or {}, root)
+    if not chosen or payload is None:
+        return
+    for kind, keys, items in (
+        ("part", ("isolated", "hidden", "selected", "focus"), payload["parts"]),
+        ("group", ("isolated_groups", "hidden_groups", "focus_group"), payload["groups"]),
+    ):
+        known = {str(item["id"]) for item in items or []}
+        for key in keys:
+            value = chosen.get(key)
+            for name in value if isinstance(value, list) else [value]:
+                if name is not None and name not in known:
+                    raise ValueError(
+                        f"No {kind} '{name}' in the view on screen. "
+                        f"It has: {', '.join(sorted(known)) or 'none'}."
+                    )
+
+
 def _active_viewer_metadata(layout, root):
     """Inspect the active project viewer record and manifest for accurate capabilities/context."""
     record = (
@@ -238,6 +260,7 @@ def viewer(
         experimental = enabled()
         if action in {"open", "configure"} and not experimental:
             _require_mode(layout, root, viewer_config)
+            _require_parts(root, viewer_config)
         click.get_current_context().meta["working_viewer_status"] = action == "status"
         if experimental:
             from agentcad.change_store import ChangeStore

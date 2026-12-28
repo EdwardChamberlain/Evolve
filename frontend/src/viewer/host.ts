@@ -1,7 +1,7 @@
 /** Conversation with the live project page that frames this viewer. */
 import * as THREE from 'three';
 
-import { setAutoRotate, setPanMode } from './camera';
+import { fitCamera, setAutoRotate, setPanMode, visibleModelBox } from './camera';
 import { loadReviewComments, reviewBusy, reviewEnabled } from './comment-api';
 import { setCommentPanel } from './comment-composer';
 import { currentModelRole, sourceForRole, waitsForEngineer } from './comment-model';
@@ -18,7 +18,7 @@ import { setSectionState } from './section';
 import { commentsOpen, partState, sectionState, state } from './state';
 
 /** The view carried from one build to the next, so a rebuild does not move the camera. */
-type SavedView = Partial<ReturnType<typeof captureLiveState>>;
+type SavedView = Partial<ReturnType<typeof captureLiveState>> & { refit?: boolean };
 
 // The project shell swaps complete snapshots only after the next model has
 // loaded. Standalone file viewers keep working without a parent or server.
@@ -60,8 +60,10 @@ export function captureLiveState() {
 function framesAlike(position: [number, number, number], target: [number, number, number]) {
   const distance = camera.position.distanceTo(controls.target);
   const saved = new THREE.Vector3(...position).distanceTo(new THREE.Vector3(...target));
-  return Math.abs(saved / distance - 1) < 0.25
-    && controls.target.distanceTo(new THREE.Vector3(...target)) < distance * 0.1;
+  const zoom = saved / distance;
+  return zoom > 0.9 && // A fitted model leaves a sixth of the view free.
+    zoom < 1.3
+    && controls.target.distanceTo(new THREE.Vector3(...target)) < distance * 0.06;
 }
 
 export function restoreLiveState(saved: SavedView | null, { handoff = false } = {}) {
@@ -102,6 +104,8 @@ export function restoreLiveState(saved: SavedView | null, { handoff = false } = 
     camera.lookAt(controls.target);
     controls.update();
     controls.enableDamping = true;
+    // Half the width needs a camera further back.
+    if (saved.refit) fitCamera(visibleModelBox(), true);
   }
   if (!PART_REVIEW) {
     const ids = new Set(PARTS.map(p => p.id));
