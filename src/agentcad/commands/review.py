@@ -11,6 +11,7 @@ from agentcad.commands.parts import _load_version_meta, _parts_from_meta, _resol
 from agentcad.manifest import load_manifest
 from agentcad.project import get_project, project_options
 from agentcad.reviews import (
+    approvals,
     create_comment,
     get_comment,
     list_comments,
@@ -60,7 +61,7 @@ def review_cmd():
 @review_cmd.command("list")
 @click.option("--status", type=click.Choice(["draft", "open", "addressed", "resolved"]))
 def list_review_comments(status):
-    """List sent comments; request --status draft explicitly for unsent drafts."""
+    """List sent comments and approved versions; use --status draft for unsent drafts."""
     load_manifest(command="review")
     comments = list_comments(get_project().build_root, status=status)
     if status is None:
@@ -72,6 +73,7 @@ def list_review_comments(status):
         "filter": status,
         "count": len(comments),
         "comments": comments,
+        "approvals": approvals(get_project().build_root),
     }))
 
 

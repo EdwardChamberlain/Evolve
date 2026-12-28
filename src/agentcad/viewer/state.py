@@ -25,7 +25,7 @@ from agentcad.versioning import atomic_write_json
 from agentcad.viewer import ViewerUnavailable
 from agentcad.viewer.snapshot import built_file
 
-PROTOCOL = 7
+PROTOCOL = 8
 _VIEW_ID_RE = re.compile(r"[a-zA-Z0-9_-]{1,80}\Z")
 
 
@@ -135,6 +135,42 @@ def publish(root: Path, version_dir: Path, *, started_ns: int) -> bool:
                                  "started_ns": started_ns, "finished_at": time.time()}
         atomic_write_json(project_record(token), record)
     return True
+
+
+def record_building(root: Path, label: str | None):
+    """Tell an open workbench that a build has started. Returns whether it did."""
+    if not (runtime_dir(create=False) / "config.json").exists():
+        return False
+    token = project_token(Path(root))
+    with locked():
+        record = read_json(project_record(token))
+        if not record:
+            return False
+        record["building"] = {"label": label, "pid": os.getpid(), "started_at": time.time()}
+        atomic_write_json(project_record(token), record)
+    return True
+
+
+def finish_building(root: Path):
+    token = project_token(Path(root))
+    with locked():
+        record = read_json(project_record(token))
+        if record and record.pop("building", None):
+            atomic_write_json(project_record(token), record)
+
+
+def building(record: dict) -> dict | None:
+    """The build in progress, unless the process making it has gone."""
+    item = record.get("building")
+    if not item or time.time() - item["started_at"] > 3600:
+        return None
+    try:
+        os.kill(item["pid"], 0)
+    except PermissionError:
+        pass  # It exists but belongs to someone else.
+    except OSError:
+        return None
+    return {"label": item["label"], "started_at": item["started_at"]}
 
 
 def record_failure(root: Path, label: str, status: str, *, started_ns: int):

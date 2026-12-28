@@ -11,10 +11,8 @@ import {
 } from './camera';
 import { reviewEnabled } from './comment-api';
 import { setCommentPanel } from './comment-composer';
-import { renderReviewComments } from './comment-list';
 import { publishViewerDebugState } from './debug';
-import { renderAgentHandoffBanner } from './handoff';
-import { closeSpecPanel, isModeButtonDisabled, setMode } from './modes';
+import { modeAvailable, openTab, setMode } from './modes';
 import {
   applyPartState,
   boxForPartIds,
@@ -23,10 +21,21 @@ import {
   groupPartIds,
   resetBaselinePartState,
 } from './parts';
-import { DEFAULT_MODE, PARTS, PART_REVIEW, hasReview } from './payload';
+import { DEFAULT_MODE, PARTS, PART_REVIEW, hasB, hasReview } from './payload';
 import { camera, combinedBox, controls } from './scene';
 import { setSectionState } from './section';
-import { modeIs, partState, sectionState, state } from './state';
+import { partState, sectionState, state } from './state';
+import type { Tab } from './state';
+
+export function defaultTab(): Tab {
+  if (DEFAULT_MODE === 'spec') return 'checks';
+  return hasB && DEFAULT_MODE !== 'parts' ? 'changes' : 'parts';
+}
+
+function restoreDefaultMode() {
+  openTab(defaultTab());
+  setMode(DEFAULT_MODE);
+}
 
 export function applyViewerConfig(config: ViewerConfig | null, { reset = false } = {}) {
   const warnings: string[] = [];
@@ -34,16 +43,14 @@ export function applyViewerConfig(config: ViewerConfig | null, { reset = false }
 
   if (reset || config === null) {
     state.activeViewerConfig = null;
-    const defaultBtn = [...document.querySelectorAll<HTMLButtonElement>('#modes button')].find(b => b.dataset.mode === DEFAULT_MODE);
-    if (defaultBtn && !isModeButtonDisabled(defaultBtn)) setMode(DEFAULT_MODE);
+    restoreDefaultMode();
     resetBaselinePartState();
     applyPartState();
     setSectionState({ enabled: false }, { replace: true });
-    setCommentPanel(false, { preserveCamera: true });
-    renderAgentHandoffBanner(null);
+    setCommentPanel(false);
+    state.handoff = null;
     fitCamera();
     if (PART_REVIEW && partState.focus) focusPart(partState.focus);
-    renderReviewComments();
     publishViewerDebugState();
     return warnings;
   }
@@ -54,15 +61,14 @@ export function applyViewerConfig(config: ViewerConfig | null, { reset = false }
   // Each configure call replaces the active ViewerConfig rather than merging:
   // restore baseline mode/parts/handoff/panel defaults for omitted fields.
   if (config.mode) {
-    const btn = [...document.querySelectorAll<HTMLButtonElement>('#modes button')].find(b => b.dataset.mode === config.mode);
-    if (btn && !isModeButtonDisabled(btn)) {
+    if (modeAvailable(config.mode)) {
       setMode(config.mode);
+      state.tool = ['side-by-side', 'overlay'].includes(config.mode) ? 'compare' : null;
     } else {
       warnings.push(`Mode '${config.mode}' is unavailable in this viewer`);
     }
   } else if (prevConfig && prevConfig.mode && !(config.panels && config.panels.spec_open === true)) {
-    const defaultBtn = [...document.querySelectorAll<HTMLButtonElement>('#modes button')].find(b => b.dataset.mode === DEFAULT_MODE);
-    if (defaultBtn && !isModeButtonDisabled(defaultBtn)) setMode(DEFAULT_MODE);
+    restoreDefaultMode();
   }
 
   resetBaselinePartState();
@@ -113,6 +119,7 @@ export function applyViewerConfig(config: ViewerConfig | null, { reset = false }
 
   if (config.camera && typeof config.camera === 'object') {
     setAutoRotate(false);
+    state.cameraAimed = true;
     const cam = config.camera;
     if (cam.preset && CAMERA_PRESETS[cam.preset]) {
       const dir = new THREE.Vector3(...CAMERA_PRESETS[cam.preset]).normalize();
@@ -156,28 +163,26 @@ export function applyViewerConfig(config: ViewerConfig | null, { reset = false }
     if (nextPanels.spec_open) {
       if (hasReview) setMode('spec');
       else warnings.push('Spec/validation panel is unavailable in this viewer');
-    } else if (state.currentMode === 'spec') {
-      closeSpecPanel();
+    } else if (state.tab === 'checks') {
+      openTab(defaultTab());
     }
-  } else if (prevPanels.spec_open === true && !config.mode && state.currentMode === 'spec' && DEFAULT_MODE !== 'spec') {
-    const defaultBtn = [...document.querySelectorAll<HTMLButtonElement>('#modes button')].find(b => b.dataset.mode === DEFAULT_MODE);
-    if (defaultBtn && !isModeButtonDisabled(defaultBtn)) setMode(DEFAULT_MODE);
+  } else if (prevPanels.spec_open === true && !config.mode && state.tab === 'checks' && DEFAULT_MODE !== 'spec') {
+    restoreDefaultMode();
   }
   if (typeof nextPanels.comments_open === 'boolean') {
     if (!nextPanels.comments_open) {
-      setCommentPanel(false, { preserveCamera: true });
-    } else if (reviewEnabled && !modeIs('parts', 'agent-view')) {
-      setCommentPanel(true, { preserveCamera: true });
-    } else if (!reviewEnabled) {
+      setCommentPanel(false);
+    } else if (reviewEnabled) {
+      setCommentPanel(true);
+    } else {
       warnings.push('Comments require the live HTTP viewer');
     }
   } else if (prevPanels.comments_open === true) {
-    setCommentPanel(false, { preserveCamera: true });
+    setCommentPanel(false);
   }
 
-  renderAgentHandoffBanner(config.handoff || null);
+  state.handoff = config.handoff || null;
 
-  renderReviewComments();
   publishViewerDebugState();
   return warnings;
 }

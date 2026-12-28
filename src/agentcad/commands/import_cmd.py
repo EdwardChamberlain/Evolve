@@ -812,7 +812,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff,
                     glb_path if prev_glb else None,
                     label_a=prev["label"] if prev_glb else label,
                     label_b=label if prev_glb else None,
-                    default_mode="side-by-side" if prev_glb else "single-a",
+                    default_mode="single-b" if prev_glb else "single-a",
                     preview_png=preview_path if preview_ok else None,
                     diff_side_png=(
                         version_dir / "diff_side.png"

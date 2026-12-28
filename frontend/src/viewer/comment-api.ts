@@ -1,8 +1,8 @@
 /** Reading and changing review comments through the local service. */
 import type { Comment } from './comment-types';
 import { cancelCommentPlacement, pendingCommentPayload } from './comment-composer';
-import { renderReviewComments } from './comment-list';
-import { byId } from './dom';
+import { publishViewerDebugState } from './debug';
+import { reportActivity } from './host';
 import { state } from './state';
 
 export const reviewProject = location.pathname.match(
@@ -14,11 +14,12 @@ export const reviewEnabled = location.protocol === 'http:' && Boolean(reviewToke
 
 export function reviewBusy() {
   return state.reviewWrites > 0 || Boolean(state.commentPlacement || state.pendingCommentAnchor)
-    || [...document.querySelectorAll<HTMLTextAreaElement>('.comment-reply-text')].some(el => el.value.trim());
+    || Object.values(state.replyTexts).some(text => text.trim());
 }
 
 export function setCommentStatus(message: string) {
-  byId('comment-status').textContent = message || '';
+  state.commentStatus = message || '';
+  publishViewerDebugState();
 }
 
 export async function reviewFetch(path: string, options: RequestInit = {}) {
@@ -62,7 +63,7 @@ export async function savePendingComment({ send = false } = {}) {
     }
     cancelCommentPlacement();
     await loadReviewComments();
-    setCommentStatus(send ? `Sent ${comment.id} to the agent.` : `Saved ${comment.id} as a draft. It has not been sent.`);
+    setCommentStatus(send ? `Sent ${comment.id} to Claude.` : `Saved ${comment.id} as a draft. It has not been sent.`);
   } catch (error) {
     if (persisted && send) {
       cancelCommentPlacement();
@@ -83,7 +84,7 @@ export async function sendDraftComment(commentId: string) {
       method: 'POST', body: JSON.stringify({ comment_ids: [commentId] }),
     });
     await loadReviewComments();
-    setCommentStatus(`Sent ${commentId} to the agent.`);
+    setCommentStatus(`Sent ${commentId} to Claude.`);
   } catch (error) {
     setCommentStatus((error as Error).message);
   }
@@ -111,7 +112,7 @@ export async function submitReviewDrafts() {
     const result = await reviewFetch('/submit', {
       method: 'POST', body: JSON.stringify({ comment_ids: ids }),
     });
-    setCommentStatus(`Sent ${result.comments.length} draft${result.comments.length === 1 ? '' : 's'} to the agent.`);
+    setCommentStatus(`Sent ${result.comments.length} draft${result.comments.length === 1 ? '' : 's'} to Claude.`);
     await loadReviewComments();
   } catch (error) {
     setCommentStatus((error as Error).message);
@@ -129,6 +130,7 @@ export async function humanReply(commentId: string, message: string) {
     await reviewFetch(`/comments/${encodeURIComponent(commentId)}/reply`, {
       method: 'POST', body: JSON.stringify({ message: text }),
     });
+    delete state.replyTexts[commentId];
     await loadReviewComments();
     setCommentStatus(`Reply added to ${commentId}.`);
   } catch (error) {
@@ -142,6 +144,7 @@ export async function humanTransition(commentId: string, action: 'resolve' | 're
     await reviewFetch(`/comments/${encodeURIComponent(commentId)}/${action}`, {
       method: 'POST', body: JSON.stringify({ message: String(message || '').trim() }),
     });
+    delete state.replyTexts[commentId];
     await loadReviewComments();
   } catch (error) {
     setCommentStatus((error as Error).message);
@@ -161,7 +164,8 @@ export async function loadReviewComments({ onlyIfChanged = false } = {}) {
     if (onlyIfChanged && fingerprint === state.reviewCommentsFingerprint) return;
     state.reviewComments = result.comments || [];
     state.reviewCommentsFingerprint = fingerprint;
-    renderReviewComments();
+    publishViewerDebugState();
+    reportActivity();
   } catch (error) {
     state.reviewCommentLoadError = true;
     setCommentStatus((error as Error).message);

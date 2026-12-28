@@ -1872,6 +1872,14 @@ def _run_impl(
     # parallel-OCP request.
     maybe_spawn_daemon_for_next_run(no_daemon=no_daemon)
 
+    if not dry_run:
+        from agentcad.viewer.state import record_building
+        try:
+            if record_building(get_project().build_root, output):
+                ctx.meta["viewer_building"] = get_project().build_root
+        except Exception:
+            pass  # Optional UI state must never stop a build.
+
     # Execute via the runner — returns an ExecutionResult.
     _heartbeat("running script…")
     _t = _start_phase("script_exec")
@@ -2308,6 +2316,7 @@ def _run_impl(
         "runtime": RUNTIME,
         "output_type": output_type,
         "created": created,
+        "source_name": script_path.name,
         "script": f"{dir_name}/script.py",
         "outputs": {
             "step": f"{dir_name}/output.step",
@@ -2830,7 +2839,7 @@ def _run_impl(
                 glb_b=viewer_glb_path if prev_glb_path else None,
                 label_a=prev["label"] if prev_glb_path else label,
                 label_b=label if prev_glb_path else "",
-                default_mode="side-by-side" if prev_glb_path else "single-a",
+                default_mode="single-b" if prev_glb_path else "single-a",
                 preview_png=version_dir / "preview.png" if preview_meta else None,
                 diff_side_png=(
                     version_dir / "diff_side.png"

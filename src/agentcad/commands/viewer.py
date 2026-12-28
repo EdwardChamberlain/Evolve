@@ -1,11 +1,48 @@
 """Diagnostics and explicit opening for the local project viewer."""
 
 import json
+from pathlib import Path
 
 import click
 
 from agentcad.viewer import state as live
 from agentcad.project import get_project, project_options
+
+
+def _shown_payload(record, active, root):
+    """Return the data of the view on screen, or None if it cannot be read."""
+    from agentcad.viewer.snapshot import read_payload
+
+    try:
+        view = (record.get("views") or {}).get(active.get("view_id"))
+        if view:
+            page = root / view["html"]
+        elif active.get("html"):
+            page = root / active["html"]
+        else:
+            page = record["versions"][str(active["version"])]
+        return read_payload(Path(page).read_text(encoding="utf-8"))
+    except (KeyError, OSError, ValueError):
+        return None
+
+
+def _require_mode(layout, root, viewer_config):
+    """Refuse a mode the view on screen cannot show, before reporting success."""
+    from agentcad.viewer.canonical import viewer_capabilities
+
+    mode = (viewer_config or {}).get("mode")
+    shown = _active_viewer_metadata(layout, root)
+    if mode is None or not shown["known"]:
+        return
+    available = viewer_capabilities(None, **{
+        key: shown[key] for key in ("has_b", "has_parts", "has_agent_view", "has_review")
+    })["available_modes"]
+    if mode not in available:
+        raise ValueError(
+            f"Mode '{mode}' is not available for the view on screen ({shown['label'] or 'unlabelled'}); "
+            f"it offers {', '.join(available)}. To compare two versions run "
+            "'agentcad diff A B --visual'; to check a spec run 'agentcad view STEP --spec FILE'."
+        )
 
 
 def _active_viewer_metadata(layout, root):
@@ -24,7 +61,13 @@ def _active_viewer_metadata(layout, root):
     has_agent_view = active.get("kind") == "parts_view"
     has_review = bool(revision_id)
 
-    if version is not None and layout.manifest_path.is_file():
+    payload = _shown_payload(record, active, root)
+    if payload is not None:
+        has_b = payload["models"]["b"] is not None
+        has_parts = bool(payload["parts"] or payload["part_changes"] or (has_b and payload["previous_parts"]))
+        has_agent_view = bool(payload["part_review"] or any(payload["images"].values()))
+        has_review = bool(payload["review"])
+    elif version is not None and layout.manifest_path.is_file():
         try:
             manifest = layout.read_manifest()
             entry = next(
@@ -55,6 +98,7 @@ def _active_viewer_metadata(layout, root):
         "has_parts": has_parts,
         "has_agent_view": has_agent_view,
         "has_review": has_review,
+        "known": payload is not None,
     }
 
 
@@ -192,6 +236,8 @@ def viewer(
                         "Opening an experimental working project requires explicit opt-in."
                     )
         experimental = enabled()
+        if action in {"open", "configure"} and not experimental:
+            _require_mode(layout, root, viewer_config)
         click.get_current_context().meta["working_viewer_status"] = action == "status"
         if experimental:
             from agentcad.change_store import ChangeStore

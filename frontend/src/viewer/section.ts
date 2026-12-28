@@ -6,8 +6,7 @@ import type { CadBounds } from './three-types';
 import { activeSceneModelForCamera, setAutoRotate } from './camera';
 import { cadToYUp, objectIsVisible } from './comment-model';
 import { publishViewerDebugState } from './debug';
-import { byId, byInput } from './dom';
-import { updateTopbarMetrics } from './layout';
+import { clipEdges } from './edges';
 import { meshIsGhosted, meshMaterials } from './parts';
 import { hasB } from './payload';
 import {
@@ -18,7 +17,7 @@ import {
   sceneB_split,
   sceneOverlay,
 } from './scene';
-import { modeIs, sectionState, state } from './state';
+import { sectionState, state } from './state';
 import { isMesh } from './three-types';
 
 interface SectionScene {
@@ -211,6 +210,7 @@ export function ensureSectionStencilHelpers(entry: SectionScene) {
 
 export function applyClippingToModel(model: THREE.Object3D, plane: THREE.Plane, enabled: boolean) {
   if (!model) return;
+  clipEdges(model, plane, enabled);
   model.traverse(child => {
     if (!isMesh(child) || child.userData.isSectionHelper) return;
     const mats = [
@@ -229,6 +229,7 @@ export function applyClippingToModel(model: THREE.Object3D, plane: THREE.Plane, 
 }
 
 export function syncSectionToScenes() {
+  centreSectionOnce();
   const size = combinedBox.isEmpty() ? new THREE.Vector3(100, 100, 100) : combinedBox.getSize(new THREE.Vector3());
   const capSize = Math.max(size.x, size.y, size.z, 20) * 4;
   for (const entry of sectionScenes) {
@@ -279,48 +280,24 @@ export function syncSectionToScenes() {
   }
 }
 
-export function updateSectionControlsUI() {
-  const btn = byId('section-btn');
-  const panel = byId('section-controls');
-  const slider = byInput('section-offset');
-  const valueEl = byId('section-offset-value');
-  const keptEl = byId('section-kept-label');
-  const flipBtn = byId('section-flip-btn');
-  if (!btn || !panel || !slider) return;
-
-  const bounds = activeCadBounds();
-  const [lo, hi] = bounds[sectionState.axis] || [-50, 50];
+/** The slider's travel: the model's extent, with a little room at each end. */
+export function sectionRange() {
+  const [lo, hi] = activeCadBounds()[sectionState.axis] || [-50, 50];
   const span = Math.max(hi - lo, 0.1);
   const pad = Math.min(span * 0.02, 1.0);
-  const minVal = Number((lo - pad).toFixed(2));
-  const maxVal = Number((hi + pad).toFixed(2));
-  const stepVal = span < 10 ? 0.05 : (span < 100 ? 0.1 : 0.5);
-  slider.min = String(minVal);
-  slider.max = String(maxVal);
-  slider.step = String(stepVal);
+  return {
+    min: Number((lo - pad).toFixed(2)),
+    max: Number((hi + pad).toFixed(2)),
+    step: span < 10 ? 0.05 : (span < 100 ? 0.1 : 0.5),
+  };
+}
 
+function centreSectionOnce() {
   const hasModel = Boolean(state.reviewModelA || state.reviewModelB);
-  if (hasModel && !sectionState.offsetInitialized) {
-    sectionState.offset_mm = Number(((lo + hi) / 2).toFixed(2));
-    sectionState.offsetInitialized = true;
-  }
-  slider.value = String(sectionState.offset_mm);
-  valueEl.textContent = `${Number(sectionState.offset_mm).toFixed(1)} mm`;
-  const op = sectionState.flip ? '≥' : '≤';
-  keptEl.textContent = `${sectionState.axis.toUpperCase()} ${op} ${Number(sectionState.offset_mm).toFixed(1)} mm`;
-
-  const spatialAvailable = !modeIs('agent-view', 'parts');
-  const open = sectionState.enabled && spatialAvailable;
-  btn.setAttribute('aria-pressed', String(sectionState.enabled));
-  btn.setAttribute('aria-expanded', String(open));
-  panel.classList.toggle('open', open);
-  flipBtn.setAttribute('aria-pressed', String(sectionState.flip));
-  for (const axBtn of panel.querySelectorAll<HTMLElement>('[data-section-axis]')) {
-    const active = axBtn.dataset.sectionAxis === sectionState.axis;
-    axBtn.classList.toggle('active', active);
-    axBtn.setAttribute('aria-pressed', String(active));
-  }
-  updateTopbarMetrics();
+  if (!hasModel || sectionState.offsetInitialized) return;
+  const [lo, hi] = activeCadBounds()[sectionState.axis] || [-50, 50];
+  sectionState.offset_mm = Number(((lo + hi) / 2).toFixed(2));
+  sectionState.offsetInitialized = true;
 }
 
 export function setSectionState(next: SectionRequest = {}, { replace = false } = {}) {
@@ -370,49 +347,18 @@ export function setSectionState(next: SectionRequest = {}, { replace = false } =
       }
     }
   }
-  const hasModel = Boolean(state.reviewModelA || state.reviewModelB);
-  if (sectionState.enabled && hasModel && !sectionState.offsetInitialized) {
-    const [lo, hi] = activeCadBounds()[sectionState.axis] || [-50, 50];
-    sectionState.offset_mm = Number(((lo + hi) / 2).toFixed(2));
-    sectionState.offsetInitialized = true;
+  centreSectionOnce();
+  if (sectionState.enabled) {
+    state.tool = 'section';
+    setAutoRotate(false);
+  } else if (state.tool === 'section') {
+    state.tool = null;
   }
-  updateSectionControlsUI();
   syncSectionToScenes();
   publishViewerDebugState();
 }
 
-export function setupSection() {
-  byId('section-btn')?.addEventListener('click', () => {
-    if (sectionState.enabled) {
-      setSectionState({ enabled: false });
-    } else {
-      setAutoRotate(false);
-      setSectionState({ enabled: true });
-    }
-  });
-  byId('section-close-btn')?.addEventListener('click', () => {
-    setSectionState({ enabled: false });
-  });
-  byId('section-reset-btn')?.addEventListener('click', () => {
-    const [lo, hi] = activeCadBounds()[sectionState.axis] || [-50, 50];
-    setSectionState({
-      enabled: true,
-      offset_mm: Number(((lo + hi) / 2).toFixed(2)),
-      flip: false,
-    });
-  });
-  byId('section-flip-btn')?.addEventListener('click', () => {
-    setSectionState({ enabled: true, flip: !sectionState.flip });
-  });
-  byInput('section-offset')?.addEventListener('input', e => {
-    const val = Number((e.target as HTMLInputElement).value);
-    if (Number.isFinite(val)) {
-      setSectionState({ enabled: true, offset_mm: val });
-    }
-  });
-  for (const axBtn of document.querySelectorAll<HTMLElement>('#section-controls [data-section-axis]')) {
-    axBtn.addEventListener('click', () => {
-      setSectionState({ enabled: true, axis: axBtn.dataset.sectionAxis });
-    });
-  }
+export function resetSection() {
+  const [lo, hi] = activeCadBounds()[sectionState.axis] || [-50, 50];
+  setSectionState({ enabled: true, offset_mm: Number(((lo + hi) / 2).toFixed(2)), flip: false });
 }

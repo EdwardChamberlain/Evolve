@@ -10,6 +10,8 @@ import pytest
 from agentcad.cli import cli
 from agentcad.viewer import state as live
 
+from .workbench import choose_view
+
 
 SCRIPT = '''
 plate = Box(60, 40, 5) - Cylinder(radius=3, height=10)
@@ -56,8 +58,7 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
                 return frame
 
             frame = showing(1)
-            frame.click("#pause-btn")
-            frame.click("#btn-parts")
+            frame.click("#tab-parts")
             initial = frame.evaluate("window.agentcadViewer.captureState()")
             for number in range(2, 21):
                 script.write_text(SCRIPT.replace("radius=3", f"radius={3 + number / 10}"))
@@ -66,7 +67,7 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
                 assert result["project_viewer"]["reused"]
                 frame = showing(number)
                 state = frame.evaluate("window.agentcadViewer.captureState()")
-                assert state["mode"] == "parts"
+                assert state["tab"] == "parts"
                 assert state["autoRotate"] is False
                 assert state["position"] == pytest.approx(initial["position"])
                 assert state["target"] == pytest.approx(initial["target"])
@@ -85,7 +86,7 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             runner.invoke(cli, ["run", str(script), "--label", "dry", "--dry-run", "--no-daemon"])
             assert live.read_json(live.project_record(live.project_token(isolated_dir)))["attempt"] == previous
 
-            # Import has no parts panel: the unsupported mode falls back visibly.
+            # An import has no named parts: the open tab stays and says so.
             imported = runner.invoke(cli, ["import", str(isolated_dir / "v20_edit20/output.step"),
                                           "--label", "imported", "--no-diff", "--no-daemon"])
             assert imported.exit_code == 0, imported.output
@@ -100,7 +101,7 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             assert complete["project_viewer"]["url"] == url
             frame = showing(21)
             assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
-            assert "Previous mode unavailable" in page.locator("#status").inner_text()
+            assert "no named parts" in frame.locator("#panel-parts").inner_text()
             # Actual rendered geometry, not only a ready flag.
             assert frame.locator("#canvas").evaluate("c => c.width > 0 && c.height > 0")
 
@@ -113,7 +114,7 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             assert (page.locator("#snapshot").get_attribute("href") or "").startswith("blob:")
             live.ensure_service()
             page.wait_for_function("document.querySelector('#status').dataset.connectionState === 'live'")
-            assert page.locator("#snapshot").inner_text() == "Version snapshot ↗"
+            assert page.locator("#snapshot").inner_text() == "Open as a single file"
             assert page.url == url
             assert live.open_project(isolated_dir, lambda _: pytest.fail('duplicate after restart'))["reused"]
 
@@ -126,13 +127,18 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             build(23, ["--diff"])
             frame = showing(23)
             assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-b"
-            frame.click("#btn-overlay")
+            choose_view(frame, "#btn-overlay")
             overlay = frame.evaluate("window.agentcadViewer.captureState()")
             build(24, ["--diff"])
             frame = showing(24)
             after = frame.evaluate("window.agentcadViewer.captureState()")
             assert after["mode"] == "overlay"
             assert after["position"] == pytest.approx(overlay["position"])
+            # With nothing to compare, the unavailable view falls back visibly.
+            build(25)
+            frame = showing(25)
+            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
+            assert "Previous mode unavailable" in page.locator("#status").inner_text()
             assert opened == [url]
             assert not errors, errors
         finally:
@@ -198,7 +204,7 @@ def test_live_viewer_offline_grace_archived_stop_and_offline_snapshot(engine, ru
                 #    a working in-memory Blob snapshot download, pauses iframe comment polling,
                 #    clears any offline #comment-status error on reconnect, and restores the live link.
                 frame = page.locator("iframe:not(.pending)").element_handle().content_frame()
-                frame.locator("#comment-toggle-btn").click()
+                frame.click("#tab-comments")
                 # Force a real loadReviewComments() failure while going offline so #comment-status
                 # holds the offline error message, then verify reconnecting clears it even with
                 # unchanged comments.
@@ -228,7 +234,7 @@ def test_live_viewer_offline_grace_archived_stop_and_offline_snapshot(engine, ru
                 assert page.locator("#snapshot").inner_text() == "Save snapshot (.html)"
                 blob_href = page.locator("#snapshot").get_attribute("href") or ""
                 assert blob_href.startswith("blob:")
-                assert page.locator("#snapshot").get_attribute("download") == "agentcad-v1-check.html"
+                assert page.locator("#snapshot").get_attribute("download") == "evolve-v1-check.html"
                 blob_html = page.evaluate("async url => await (await fetch(url)).text()", blob_href)
                 assert "<!DOCTYPE html>" in blob_html and "agentcadViewer" in blob_html
 
@@ -237,7 +243,7 @@ def test_live_viewer_offline_grace_archived_stop_and_offline_snapshot(engine, ru
                     "() => document.querySelector('#status').dataset.connectionState === 'live'",
                     timeout=20000,
                 )
-                assert page.locator("#snapshot").inner_text() == "Version snapshot ↗"
+                assert page.locator("#snapshot").inner_text() == "Open as a single file"
                 page.wait_for_function(
                     "() => { const f = document.querySelector('iframe:not(.pending)'); return f && f.contentDocument && f.contentDocument.querySelector('#comment-status').textContent === ''; }",
                     timeout=10000,

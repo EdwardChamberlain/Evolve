@@ -1,13 +1,12 @@
 /** Animated GIF export of the current view. */
 import GIF from 'gif.js/dist/gif.js';
 import workerSource from 'gif.js/dist/gif.worker.js?raw';
-import { setAutoRotate } from './camera';
-import { button, byId } from './dom';
+import { distanceForTurning, setAutoRotate } from './camera';
+import { publishViewerDebugState } from './debug';
+import { reportActivity } from './host';
 import { camera, controls, renderFrame, renderer } from './scene';
+import { state } from './state';
 
-export const exportBtn = button('export-gif-btn');
-export const progressDiv = byId('export-progress');
-export const progressPct = byId('export-progress-pct');
 
 // A page opened from disk may only start a worker from a script it made itself,
 // so the encoder's worker travels inside the bundle and becomes a blob URL here.
@@ -18,9 +17,13 @@ function getGifWorkerUrl() {
 }
 
 export async function exportGif() {
-  exportBtn.disabled = true;
-  progressDiv.style.display = 'block';
-  progressPct.textContent = 'preparing…';
+  if (state.exporting) return;
+  const report = (progress: string | null) => {
+    state.exporting = progress;
+    publishViewerDebugState();
+    reportActivity();
+  };
+  report('preparing…');
 
   const workerUrl = getGifWorkerUrl();
 
@@ -30,9 +33,10 @@ export async function exportGif() {
   const startPosition = camera.position.clone();
   const startTarget = controls.target.clone();
   const offset = camera.position.clone().sub(controls.target);
-  const radius = offset.length();
+  // A long part framed end-on would swing out of view, unless zoomed in on purpose.
+  const radius = state.cameraAimed ? offset.length() : Math.max(offset.length(), distanceForTurning());
   const startAzimuth = Math.atan2(offset.x, offset.z);
-  const elevation = Math.asin(offset.y / radius);
+  const elevation = Math.asin(offset.y / offset.length());
 
   // Downsample to a bounded edge so file size stays sane. The live canvas
   // can be 2000+px on high-DPI displays — a raw capture produces 10+MB GIFs.
@@ -68,24 +72,24 @@ export async function exportGif() {
 
     wmCtx.drawImage(renderer.domElement, 0, 0, w, h);
     wmCtx.fillStyle = 'rgba(30, 30, 30, 0.7)';
-    wmCtx.font = '14px monospace';
+    wmCtx.font = '600 14px sans-serif';
     wmCtx.textAlign = 'right';
     wmCtx.textBaseline = 'bottom';
-    wmCtx.fillText('agentcad.dev', w - 10, h - 10);
+    wmCtx.fillText('Evolve', w - 10, h - 10);
 
     gif.addFrame(wmCanvas, { copy: true, delay: 50 });
-    progressPct.textContent = `capturing ${Math.round(((i + 1) / totalFrames) * 100)}%`;
+    report(`capturing ${Math.round(((i + 1) / totalFrames) * 100)}%`);
     await new Promise(r => setTimeout(r, 0));
   }
 
   gif.on('progress', p => {
-    progressPct.textContent = `encoding ${Math.round(p * 100)}%`;
+    report(`encoding ${Math.round(p * 100)}%`);
   });
   gif.on('finished', blob => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'agentcad-export.gif';
+    a.download = 'evolve-export.gif';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -95,12 +99,7 @@ export async function exportGif() {
     controls.target.copy(startTarget);
     camera.lookAt(startTarget);
     setAutoRotate(wasRotating);
-    exportBtn.disabled = false;
-    progressDiv.style.display = 'none';
+    report(null);
   });
   gif.render();
-}
-
-export function setupGifExport() {
-  exportBtn.addEventListener('click', exportGif);
 }

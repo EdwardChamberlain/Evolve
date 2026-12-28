@@ -5,6 +5,8 @@ import pytest
 
 from agentcad.viewer.snapshot import write_snapshot
 
+from .workbench import choose_view, part_action
+
 
 pytestmark = pytest.mark.browser
 
@@ -18,8 +20,8 @@ def _require_playwright():
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
-@pytest.mark.parametrize("mode,button", [("parts", "#btn-parts"), ("agent-view", "#btn-agent")])
-def test_camera_fit_while_loading_in_hidden_canvas(engine, mode, button, tmp_path):
+@pytest.mark.parametrize("tab", ["parts", "changes"])
+def test_camera_fit_while_loading_with_another_tab_open(engine, tab, tmp_path):
     sync_playwright = _require_playwright()
     import trimesh
 
@@ -32,7 +34,7 @@ def test_camera_fit_while_loading_in_hidden_canvas(engine, mode, button, tmp_pat
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        # Hold the model's bytes until the user has switched out of 3D.
+        # Hold the model's bytes until the user has chosen a tab.
         page.add_init_script("""
             const load = window.fetch;
             const released = new Promise(resolve => { window.finishModelLoad = resolve; });
@@ -41,16 +43,14 @@ def test_camera_fit_while_loading_in_hidden_canvas(engine, mode, button, tmp_pat
         try:
             page.goto(html.as_uri())
             page.wait_for_function("typeof window.finishModelLoad === 'function'", timeout=45_000)
-            page.click(button)
-            assert not page.locator("#canvas").is_visible()
+            page.click(f"#tab-{tab}")
             page.evaluate("window.finishModelLoad()")
             page.wait_for_function("window.agentcadViewer?.debugState().ready")
             state = page.evaluate("window.agentcadViewer.captureState()")
-            assert state["mode"] == mode
+            assert state["tab"] == tab
             assert all(math.isfinite(value) for value in state["position"] + state["target"])
             assert math.dist(state["position"], state["target"]) > 0
 
-            page.click("#btn-single-a")
             page.click("#fit-view-btn")
             before = page.evaluate("window.agentcadViewer.captureState()")
             page.mouse.move(850, 400)
@@ -88,7 +88,6 @@ def test_comparison_pin_updates_do_not_repeat_part_name_matching(engine, tmp_pat
         try:
             page.goto(html.as_uri())
             page.wait_for_function("window.agentcadViewer?.debugState().ready", timeout=45_000)
-            page.click("#pause-btn")
             page.evaluate("""() => {
                 const viewer = window.agentcadViewer;
                 viewer.reviewDebugState().comments.push(...Array.from({length: 20}, (_, i) => ({
@@ -113,18 +112,18 @@ def test_comparison_pin_updates_do_not_repeat_part_name_matching(engine, tmp_pat
                 assert page.evaluate(matches) == initial_matches
 
             check_pins(40)
-            page.click("#btn-overlay")
+            choose_view(page, "#btn-overlay")
             check_pins(20)
             page.uncheck("#visible-b")
             check_pins(0)
             page.check("#visible-b")
             check_pins(20)
-            page.click("#btn-single-b")
+            choose_view(page, "#btn-single-b")
             check_pins(20)
-            page.click('#part-controls [data-part-id="part_0000"] [data-action="hide"]')
+            part_action(page, '#parts-list [data-part-id="part_0000"]', "hide")
             check_pins(19)
             # Split view uses separate, visible copies of those same parts.
-            page.click("#btn-side")
+            choose_view(page, "#btn-side")
             check_pins(40)
         finally:
             browser.close()

@@ -15,7 +15,7 @@ import {
   singleModelRole,
 } from './payload';
 import { camera, canvas, controls } from './scene';
-import { commentPartObjectsByModel, modeIs, partObjects, partObjectsByRole, state } from './state';
+import { commentPartObjectsByModel, partObjects, partObjectsByRole, state } from './state';
 import { isMesh } from './three-types';
 
 export type ModelSource = ReturnType<typeof sourceForRole>;
@@ -189,8 +189,7 @@ export function commentPinRoles(comment: Comment): ModelRole[] {
 }
 
 export function commentRoleVisible(role: Scope, comment: Comment) {
-  if (modeIs('agent-view', 'parts')) return false;
-  if (state.currentMode === 'single-a' || state.currentMode === 'spec') return role === 'a';
+  if (state.currentMode === 'single-a') return role === 'a';
   if (state.currentMode === 'single-b') return role === 'b';
   if (state.currentMode === 'side-by-side') return true;
   if (state.currentMode === 'overlay') {
@@ -272,4 +271,11 @@ export function commentWorldPoint(comment: Comment, requestedRole: Scope | null 
   const model = modelForRole(role);
   if (!model) return null;
   return model.localToWorld(cadToYUp(anchor.point_mm));
+}
+
+/** True when Claude has answered and the engineer has not. */
+export function waitsForEngineer(comment: Comment) {
+  if (comment.status === 'draft' || comment.status === 'resolved') return false;
+  const latest = comment.events?.at(-1)?.actor || comment.replies?.at(-1)?.actor || comment.author || 'human';
+  return latest === 'agent' || comment.status === 'addressed';
 }

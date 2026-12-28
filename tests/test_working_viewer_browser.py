@@ -68,7 +68,6 @@ def test_candidate_follow_pin_diagnostics_and_acceptance(
                 )
 
             frame = displayed(accepted)
-            frame.click("#pause-btn")
             camera = frame.evaluate("window.agentcadViewer.captureState()")
             requirements = isolated_dir / "checks.json"
             requirements.write_text(

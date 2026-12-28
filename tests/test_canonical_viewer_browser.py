@@ -13,6 +13,8 @@ from agentcad.viewer import state as live
 from agentcad.cli import cli
 from agentcad.reviews import list_comments
 
+from .workbench import choose_view
+
 
 def _invoke(runner, *args, code=0):
     result = runner.invoke(cli, list(args))
@@ -73,11 +75,10 @@ def test_retained_revision_supports_live_comments_without_mutating_acceptance(
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            assert frame.locator("#comment-toggle-btn").is_enabled()
+            assert frame.locator("#new-comment-btn").is_enabled()
             assert frame.evaluate("window.agentcadViewer.reviewDebugState().enabled") is True
 
-            frame.click("#pause-btn")
-            frame.click("#comment-toggle-btn")
+            frame.click("#tab-comments")
             frame.click("#new-comment-btn")
             box = frame.locator("#canvas").bounding_box()
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -160,9 +161,8 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
             # 1. Canonical live viewer from `agentcad view references/...step`: Comments works!
             page.goto(viewed["url"])
             frame = _wait_for_active_frame(page)
-            assert frame.locator("#comment-toggle-btn").is_enabled()
-            frame.click("#pause-btn")
-            frame.click("#comment-toggle-btn")
+            assert frame.locator("#new-comment-btn").is_enabled()
+            frame.click("#tab-comments")
             frame.click("#new-comment-btn")
             box = frame.locator("#canvas").bounding_box()
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -188,7 +188,7 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            assert frame.locator("#comment-toggle-btn").is_enabled()
+            assert frame.locator("#new-comment-btn").is_enabled()
 
             # 3. `agentcad parts view` ALSO reuses the same live tab and preserves its isolated part state.
             parts_view = _invoke(runner, "parts", "view", "assy", "--isolate", "lid", "--ghost-rest")
@@ -200,7 +200,7 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            assert frame.locator("#comment-toggle-btn").is_enabled()
+            assert frame.locator("#new-comment-btn").is_enabled()
             assert frame.evaluate("window.agentcadViewer.reviewDebugState().enabled") is True
             state = frame.evaluate("window.agentcadViewer.debugState()")
             parts_by_id = {p["id"]: p for p in state["parts"]}
@@ -225,9 +225,9 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
             snapshot_errors = []
             snapshot_page.on("pageerror", lambda err: snapshot_errors.append(str(err)))
             snapshot_page.goto(parts_view["snapshot_url"])
-            snapshot_page.wait_for_selector("#offline-snapshot-banner.visible", timeout=15000)
-            assert snapshot_page.locator("#comment-toggle-btn").is_disabled()
-            assert "Offline snapshot" in (snapshot_page.locator("#comment-toggle-btn").get_attribute("title") or "")
+            snapshot_page.wait_for_selector("#offline-snapshot-banner", timeout=15000)
+            assert snapshot_page.locator("#new-comment-btn").is_disabled()
+            assert "Offline snapshot" in (snapshot_page.locator("#new-comment-btn").get_attribute("title") or "")
             parts_live_href = snapshot_page.locator("#offline-live-link").get_attribute("href")
             assert parts_live_href == parts_view["project_viewer"]["pinned_url"]
             assert "?view=" in parts_live_href
@@ -243,7 +243,7 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
             # Verify v1 offline snapshot opens pinned ?version=1 (not v2).
             v1_snapshot_page = browser.new_page(viewport={"width": 1400, "height": 900})
             v1_snapshot_page.goto((isolated_dir / v1["viewer"]).as_uri())
-            v1_snapshot_page.wait_for_selector("#offline-snapshot-banner.visible", timeout=15000)
+            v1_snapshot_page.wait_for_selector("#offline-snapshot-banner", timeout=15000)
             v1_live_href = v1_snapshot_page.locator("#offline-live-link").get_attribute("href")
             assert v1_live_href and v1_live_href.endswith("?version=1")
             v1_snapshot_page.goto(v1_live_href)
@@ -301,7 +301,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            frame.click("#btn-single-b")
+            choose_view(frame, "#btn-single-b")
             assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-b"
 
             # 1. `diff 1 2 --visual --overlay` on an open single-b tab must open in overlay mode.
@@ -314,13 +314,14 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
             frame = _wait_for_active_frame(page)
             assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
             assert frame.locator("#overlay-controls").is_visible()
-            # Two-model diff Parts tab shows What changed + Current vs. Previous lists.
-            frame.click("#btn-parts")
+            # The inspector says what changed and lists the previous version's parts.
+            frame.click("#tab-changes")
             assert frame.locator("#parts-changes").is_visible()
             assert "What changed" in frame.locator("#parts-changes-heading").text_content()
-            assert frame.locator("#parts-previous-col").is_visible()
+            frame.click("#tab-parts")
+            assert frame.locator("#parts-previous").is_visible()
             assert frame.locator("#parts-previous-list li").count() == 2
-            frame.click("#btn-overlay")
+            choose_view(frame, "#btn-overlay")
             assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
 
             # 2. `view <step> --measure` on the open overlay tab must open in spec mode
@@ -333,14 +334,13 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "spec"
+            assert frame.evaluate("window.agentcadViewer.debugState().tab") == "checks"
             assert frame.locator("#spec-panel").is_visible()
             assert "Previous mode unavailable" not in page.locator("#status").text_content()
 
-            # 3. Switch to non-3D `parts` mode, then run `parts view --isolate lid --ghost-rest`:
-            #    must switch back to 3D `single-a` with `lid` isolated (not stuck in `parts`!).
-            frame.click("#btn-parts")
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "parts"
+            # 3. `parts view --isolate lid --ghost-rest` must open with `lid` isolated.
+            frame.click("#tab-parts")
+            assert frame.evaluate("window.agentcadViewer.debugState().tab") == "parts"
             parts_res = _invoke(
                 runner, "parts", "view", "assy-v2", "--isolate", "lid", "--ghost-rest"
             )
@@ -355,17 +355,12 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
             assert frame.locator("#canvas").is_visible()
             # Single-model view must hide #btn-single-b (no duplicate Current | Current tabs).
             assert not frame.locator("#btn-single-b").is_visible()
-            # Disabled Spec check button exposes an instant hover tooltip without a duplicate native title.
-            assert frame.locator("#btn-spec").get_attribute("title") is None
-            frame.locator("#btn-spec").hover()
-            assert frame.locator("#mode-tooltip").is_visible()
-            assert frame.locator("#btn-spec").get_attribute("aria-describedby") == "mode-tooltip"
-            assert "--measure" in frame.locator("#mode-tooltip").text_content()
-            frame.locator("#btn-single-a").hover()
-            assert not frame.locator("#mode-tooltip").is_visible()
-            assert frame.locator("#btn-spec").get_attribute("aria-describedby") is None
+            # With nothing checked, the Checks tab says how to have it checked.
+            frame.click("#tab-checks")
+            assert "--measure" in frame.locator("#panel-checks").inner_text() or "spec" in frame.locator("#panel-checks").inner_text()
+            frame.click("#tab-parts")
             # Unset part swatches sync to the 3D mesh palette rather than default gray.
-            lid_swatch_bg = frame.locator('#part-control-rows [data-part-id="lid"] .swatch').evaluate(
+            lid_swatch_bg = frame.locator('#parts-list [data-part-id="lid"] .swatch').evaluate(
                 "el => getComputedStyle(el).backgroundColor"
             )
             assert lid_swatch_bg != "rgb(192, 192, 192)"
@@ -377,9 +372,9 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
             assert parts_by_id["base"]["ghosted"] is True
             assert parts_state["ghost_rest"] is True
 
-            # Clicking Hide in #part-controls must actually hide lid's 3D meshes even after
+            # Clicking Hide in the Parts tab must actually hide lid's 3D meshes even after
             # `view v2/output.step` ran earlier (regression: view must not clobber named output.glb).
-            frame.locator('#part-control-rows [data-part-id="lid"] [data-action="hide"]').click()
+            frame.locator('#parts-list [data-part-id="lid"] [data-action="hide"]').click()
             after_hide = {p["id"]: p for p in frame.evaluate("window.agentcadViewer.debugState().parts")}
             assert after_hide["lid"]["hidden"] is True
             assert after_hide["lid"]["visible"] is False
@@ -411,8 +406,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            frame.click("#pause-btn")
-            frame.click("#btn-overlay")
+            choose_view(frame, "#btn-overlay")
             assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
             cam_v3 = frame.evaluate("window.agentcadViewer.debugState().camera")
 
@@ -503,13 +497,13 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             assert state1["comments_open"] is True
             # Bottom camera places camera below target in Three.js Y-up space.
             assert state1["camera"]["position"][1] < state1["camera"]["target"][1]
-            assert frame.locator("#agent-handoff-banner.visible").is_visible()
+            assert frame.locator("#agent-handoff-banner").is_visible()
             assert "Underside check" in frame.locator("#agent-handoff-banner-label").text_content()
             assert "Inspect hollow lid cavity" in frame.locator("#agent-handoff-banner-note").text_content()
             assert "face_v2_001" in frame.locator("#agent-handoff-banner-ids").text_content()
 
             # 2. Protect an unsent comment draft while a new agent configure arrives.
-            frame.click("#btn-single-b")
+            choose_view(frame, "#btn-single-b")
             frame.click("#new-comment-btn")
             box = frame.locator("#canvas").bounding_box()
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -564,7 +558,7 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             assert state3["mode"] == "single-b"
             assert state3["ghost_rest"] is True
             assert {p["id"]: p for p in state3["parts"]}["lid"]["isolated"] is True
-            assert frame.locator("#agent-handoff-banner.visible").is_visible()
+            assert frame.locator("#agent-handoff-banner").is_visible()
 
             # 5. Consecutive `viewer configure` REPLACES prior config instead of accumulating
             #    stale isolated parts, ghost_rest, or handoff banner.
@@ -579,7 +573,7 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             state4 = frame.evaluate("window.agentcadViewer.debugState()")
             assert state4["ghost_rest"] is False
             assert {p["id"]: p for p in state4["parts"]}["lid"]["isolated"] is False
-            assert frame.locator("#agent-handoff-banner.visible").count() == 0
+            assert frame.locator("#agent-handoff-banner").count() == 0
 
             # 6. `--reset-config` clears the active config live in place on the open tab.
             cfg5 = _invoke(
@@ -595,7 +589,7 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
                 arg=cfg5["viewer_config"]["config_nonce"],
                 timeout=30000,
             )
-            assert frame.locator("#agent-handoff-banner.visible").is_visible()
+            assert frame.locator("#agent-handoff-banner").is_visible()
             _invoke(runner, "viewer", "configure", "--reset-config")
             frame.wait_for_function(
                 "() => window.agentcadViewer?.debugState()?.viewer_config === null",
@@ -606,10 +600,10 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             assert state_reset["ghost_rest"] is False
             assert {p["id"]: p for p in state_reset["parts"]}["lid"]["isolated"] is False
             assert state_reset["comments_open"] is False
-            assert frame.locator("#agent-handoff-banner.visible").count() == 0
+            assert frame.locator("#agent-handoff-banner").count() == 0
 
             # 7. Explicit CAD camera {position, target} frames an off-origin part at Pos(0, 0, 80)
-            #    in Three.js centered Y-up space with updated clip planes.
+            #    at its true position (CAD Z is up, which the drawing calls Y).
             off_origin = isolated_dir / "off_origin.step"
             export_step(Pos(0, 0, 80) * Box(20, 20, 20), str(off_origin))
             off_view = _invoke(
@@ -623,20 +617,19 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             )
             frame = _wait_for_active_frame(page)
             cam = frame.evaluate("window.agentcadViewer.debugState().camera")
-            # Target maps to centered model origin (~[0, 0, 0]); camera sits ~35mm in front (+Z in Y-up).
-            assert abs(cam["target"][0]) < 1.0 and abs(cam["target"][1]) < 1.0 and abs(cam["target"][2]) < 1.0
-            assert abs(cam["position"][0]) < 1.0 and abs(cam["position"][1]) < 1.0 and abs(cam["position"][2] - 35.0) < 1.0
-            # Verify the center pixel of the rendered WebGL canvas is model geometry (not #efefef background).
+            assert cam["target"] == pytest.approx([0, 80, 0], abs=1)
+            assert cam["position"] == pytest.approx([0, 80, 35], abs=1)
+            # Verify the center pixel of the rendered WebGL canvas is model geometry, not background.
             center_rgb = frame.evaluate("""() => {
                 const c = document.getElementById('canvas');
                 const tmp = document.createElement('canvas');
                 tmp.width = c.width; tmp.height = c.height;
                 const ctx = tmp.getContext('2d');
                 ctx.drawImage(c, 0, 0);
-                const d = ctx.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
-                return [d[0], d[1], d[2]];
+                const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)];
+                return [at(Math.floor(c.width / 2), Math.floor(c.height / 2)), at(2, 2)];
             }""")
-            assert center_rgb != [239, 239, 239], f"Camera aimed at background instead of off-origin part: {center_rgb}"
+            assert center_rgb[0] != center_rgb[1], f"Camera aimed at background instead of off-origin part: {center_rgb}"
             assert not errors
         finally:
             browser.close()

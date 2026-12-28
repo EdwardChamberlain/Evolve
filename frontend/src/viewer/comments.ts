@@ -1,86 +1,38 @@
-/** Wires up review comments, or explains why they are read-only. */
-import type { Scope } from './comment-types';
-import {
-  loadReviewComments,
-  reviewBusy,
-  reviewEnabled,
-  savePendingComment,
-  submitReviewDrafts,
-} from './comment-api';
-import {
-  beginCommentPlacement,
-  cancelCommentPlacement,
-  onSurfaceCommentClick,
-  onSurfaceCommentLeave,
-  onSurfaceCommentMove,
-  setCommentPanel,
-  setPendingCommentPart,
-  setPendingCommentScope,
-} from './comment-composer';
-import { button, byId, isTyping } from './dom';
-import { setMode } from './modes';
-import { VIEWER_CONTEXT, hasB } from './payload';
+/** Wires review comments to the model. */
+import { loadReviewComments, reviewBusy, reviewEnabled } from './comment-api';
+import { onSurfaceCommentClick, onSurfaceCommentLeave, onSurfaceCommentMove } from './comment-composer';
+import { isTyping } from './dom';
+import { onMeasureClick } from './measure';
+import { VIEWER_CONTEXT } from './payload';
 import { canvas } from './scene';
-import { modeIs, state } from './state';
+import { state } from './state';
 
-export function setupOfflineSnapshotBanner() {
-  const banner = byId('offline-snapshot-banner');
-  if (!banner || location.protocol !== 'file:') return;
-  const text = byId('offline-snapshot-text');
-  const link = byId<HTMLAnchorElement>('offline-live-link');
-  const liveUrl = typeof VIEWER_CONTEXT.live_url === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/projects\/[a-f0-9]{64}\//.test(VIEWER_CONTEXT.live_url)
-    ? VIEWER_CONTEXT.live_url
-    : '';
-  if (liveUrl) {
-    link.href = liveUrl;
-    link.style.display = 'inline-block';
-    text.textContent = 'Read-only file preview. Open the live viewer to leave persistent comments (if stopped, run `agentcad viewer open`).';
-  } else {
-    link.style.display = 'none';
-    text.textContent = 'Read-only file preview. Run `agentcad viewer open` (or `agentcad view`) in your project to open the live comments-capable viewer.';
-  }
-  banner.classList.add('visible');
+/** Where a snapshot's project can be opened live, if it says so. */
+export function liveUrl() {
+  const url = VIEWER_CONTEXT.live_url;
+  return typeof url === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/projects\/[a-f0-9]{64}\//.test(url) ? url : '';
 }
 
+export const isOfflineFile = location.protocol === 'file:';
+
+/** A drag that turns the model must not count as a click on it. */
+const CLICK_SLOP_PX = 5;
+
 export function setupReviewComments() {
-  const toggle = button('comment-toggle-btn');
-  setupOfflineSnapshotBanner();
-  if (!reviewEnabled) {
-    toggle.disabled = true;
-    toggle.title = location.protocol === 'file:'
-      ? 'Offline snapshot (read-only). Open the live viewer to add persistent comments.'
-      : 'Comments are unavailable on this URL route. Reopen this model from the live project viewer.';
-    return;
-  }
-  toggle.addEventListener('click', () => {
-    if (modeIs('agent-view', 'parts')) setMode(hasB ? 'single-b' : 'single-a');
-    setCommentPanel(!byId('comments-panel').classList.contains('open'));
+  let pressed: PointerEvent | null = null;
+  canvas.addEventListener('pointerdown', event => { pressed = event; });
+  canvas.addEventListener('click', event => {
+    const moved = pressed ? Math.hypot(event.clientX - pressed.clientX, event.clientY - pressed.clientY) : 0;
+    if (moved > CLICK_SLOP_PX) return;
+    onMeasureClick(event);
+    onSurfaceCommentClick(event);
   });
-  byId('close-comments-btn').addEventListener('click', () => setCommentPanel(false));
-  byId('new-comment-btn').addEventListener('click', beginCommentPlacement);
-  byId('cancel-comment-btn').addEventListener('click', cancelCommentPlacement);
-  byId('save-comment-btn').addEventListener('click', () => savePendingComment());
-  byId('send-comment-btn').addEventListener('click', () => savePendingComment({ send: true }));
-  byId<HTMLSelectElement>('comment-part-select').addEventListener('change', event => {
-    setPendingCommentPart((event.target as HTMLInputElement).value);
-  });
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-comment-scope]')) {
-    button.addEventListener('click', () => setPendingCommentScope(button.dataset.commentScope as Scope));
-  }
-  byId('submit-review-btn').addEventListener('click', submitReviewDrafts);
-  canvas.addEventListener('click', onSurfaceCommentClick);
+  if (!reviewEnabled) return;
   canvas.addEventListener('pointermove', onSurfaceCommentMove);
   canvas.addEventListener('pointerleave', onSurfaceCommentLeave);
-  window.addEventListener('keydown', event => {
-    if (event.key.toLowerCase() === 'c' && !isTyping()) {
-      beginCommentPlacement();
-    }
-  });
   loadReviewComments();
   window.setInterval(() => {
-    if (state.hostConnectionState !== 'live') return;
-    if (reviewBusy()) return;
-    if (isTyping()) return;
+    if (state.hostConnectionState !== 'live' || reviewBusy() || isTyping()) return;
     loadReviewComments({ onlyIfChanged: true });
   }, 3_000);
 }

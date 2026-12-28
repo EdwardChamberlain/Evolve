@@ -17,7 +17,7 @@ export type Evidence = any;
 export async function readPayload(): Promise<ViewerPayload> {
   const embedded = JSON.parse(document.getElementById('viewer-payload')?.textContent || 'null');
   if (embedded) return embedded;
-  const response = await fetch('data.json', { cache: 'no-store' });
+  const response = await fetch(`data.json${location.search}`, { cache: 'no-store' });
   if (!response.ok) throw new Error(`Viewer data request failed (${response.status})`);
   return response.json();
 }

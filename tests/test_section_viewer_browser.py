@@ -14,6 +14,8 @@ from PIL import Image
 from agentcad.viewer import state as live
 from agentcad.cli import cli
 
+from .workbench import boxes_overlap, choose_view
+
 
 def _invoke(runner, *args, code=0):
     result = runner.invoke(cli, list(args))
@@ -32,17 +34,6 @@ def _wait_for_active_frame(page, timeout=60_000):
     frame = handle.content_frame()
     assert frame is not None
     return frame
-
-
-def _boxes_overlap(a: dict, b: dict, tol: float = 1.0) -> bool:
-    if not a or not b or a["width"] <= 0 or a["height"] <= 0 or b["width"] <= 0 or b["height"] <= 0:
-        return False
-    return not (
-        a["x"] + a["width"] <= b["x"] + tol
-        or b["x"] + b["width"] <= a["x"] + tol
-        or a["y"] + a["height"] <= b["y"] + tol
-        or b["y"] + b["height"] <= a["y"] + tol
-    )
 
 
 def _canvas_orange_cap_pixels(frame) -> int:
@@ -65,7 +56,7 @@ def _canvas_orange_cap_pixels(frame) -> int:
 def test_interactive_stencil_section_and_live_config(engine, runner, isolated_dir, monkeypatch):
     """#332: Interactive Section/Cutaway renders stencil-capped cross-sections with zero
     WebGL/page errors, separates solid vs hollow caps visually, stays non-overlapping
-    with #part-controls/#viewer-tools/#comment-placement-hud, responds to live
+    with the toolbar, view cube and inspector, responds to live
     ViewerConfig.section steering, and survives background rebuild swaps."""
     if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
         pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
@@ -92,7 +83,6 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
         try:
             page.goto(v1["project_viewer"]["url"])
             frame = _wait_for_active_frame(page)
-            frame.click("#pause-btn")
 
             # Initially section is disabled.
             sec0 = frame.evaluate("window.agentcadViewer.debugState().section")
@@ -101,7 +91,7 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
 
             # Click Section -> enables cutaway, opens controls, centers on real CAD bounds.
             frame.click("#section-btn")
-            frame.locator("#section-controls.open").wait_for(state="visible", timeout=5_000)
+            frame.locator("#section-controls").wait_for(state="visible", timeout=5_000)
             frame.wait_for_timeout(120)
             sec1 = frame.evaluate("window.agentcadViewer.debugState().section")
             assert sec1["enabled"] is True
@@ -134,17 +124,14 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             assert sec_reset["flip"] is False
             assert 18.0 <= sec_reset["offset_mm"] <= 26.0
 
-            # Layout non-overlap checks across desktop and narrow viewports with Section + Part controls + HUD.
+            # Layout non-overlap checks across desktop and narrow viewports with Section open.
             for width, height in ((1400, 900), (640, 700)):
                 page.set_viewport_size({"width": width, "height": height})
                 frame.wait_for_timeout(120)
-                sec_box = frame.locator("#section-controls").bounding_box()
-                tools_box = frame.locator("#viewer-tools").bounding_box()
-                parts_box = frame.locator("#part-controls").bounding_box()
-                modes_box = frame.locator("#modes").bounding_box()
-                assert not _boxes_overlap(sec_box, tools_box), f"section/tools overlap at {width}x{height}"
-                assert not _boxes_overlap(sec_box, parts_box), f"section/parts overlap at {width}x{height}"
-                assert not _boxes_overlap(sec_box, modes_box), f"section/modes overlap at {width}x{height}"
+                section = frame.locator("#section-controls").bounding_box()
+                for other in ("#viewer-tools", "#view-cube", "#viewport-footer", "#inspector"):
+                    box = frame.locator(other).bounding_box()
+                    assert not boxes_overlap(section, box), f"section/{other} overlap at {width}x{height}"
 
             page.set_viewport_size({"width": 1400, "height": 900})
             frame.wait_for_timeout(100)
@@ -165,20 +152,19 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             )
             frame = _wait_for_active_frame(page)
             assert frame.locator("#agent-handoff-banner").is_visible()
-            assert not _boxes_overlap(
+            assert not boxes_overlap(
                 frame.locator("#section-controls").bounding_box(),
                 frame.locator("#agent-handoff-banner").bounding_box(),
             )
             hollow_right_cap_px = _canvas_orange_cap_pixels(frame)
 
             # Surface pinning still works cleanly on unclipped interior surfaces while section is active.
-            frame.click("#comment-toggle-btn")
+            frame.click("#tab-comments")
             frame.click("#new-comment-btn")
             box = frame.locator("#canvas").bounding_box()
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             frame.locator("#comment-composer.open").wait_for(timeout=10_000)
             frame.click("#cancel-comment-btn")
-            frame.click("#close-comments-btn")
 
             # Rebuild as a solid lookalike -> background swap preserves active section state
             # AND stencil cap covers substantially more pixels than the hollow shell!
@@ -255,7 +241,6 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
         try:
             page.goto(v2["project_viewer"]["url"])
             frame = _wait_for_active_frame(page)
-            frame.click("#pause-btn")
 
             # 1. Partial JSON section (omitting `enabled`) enables sectioning cleanly.
             _invoke(
@@ -274,7 +259,7 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
 
             # 2. Clicking the opaque X=0 orange cut cap pins X=0 with +X outward normal on front_block
             # (NOT the far back exterior wall X=-8 with -X normal or the occluded back_block).
-            frame.click("#comment-toggle-btn")
+            frame.click("#tab-comments")
             frame.click("#new-comment-btn")
             box = frame.locator("#canvas").bounding_box()
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -284,7 +269,6 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
             assert anchor["normal"][0] > 0.9, f"Expected outward +X cap normal, got {anchor}"
             assert anchor["part_id"] == "front_block", f"Expected front_block, got {anchor}"
             frame.click("#cancel-comment-btn")
-            frame.click("#close-comments-btn")
 
             # 3. Consecutive configure calls replace omitted section fields instead of keeping stale ones.
             _invoke(runner, "viewer", "configure", "--mode", "single-b", "--section", "x=5", "--section-flip", "--no-open")
@@ -322,10 +306,11 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
             # 5. Overlay and Side-by-side slider bounds union Previous (X in [-27, 10]) and Current ([-20, 8]).
             frame = _wait_for_active_frame(page)
             for mode_btn in ("#btn-overlay", "#btn-side"):
-                frame.click(mode_btn)
+                choose_view(frame, mode_btn)
                 frame.wait_for_timeout(100)
-                if not frame.evaluate("window.agentcadViewer.debugState().section.enabled"):
-                    frame.click("#section-btn")
+                # The first press brings back the options of a section that is already on.
+                frame.click("#section-btn")
+                assert frame.evaluate("window.agentcadViewer.debugState().section.enabled")
                 bounds_x = frame.evaluate("window.agentcadViewer.debugState().section.bounds.x")
                 assert bounds_x[0] <= -26.9 and bounds_x[1] >= 9.9, f"Expected union X bounds [-27, 10] in {mode_btn}, got {bounds_x}"
                 slider_min = float(frame.locator("#section-offset").get_attribute("min"))

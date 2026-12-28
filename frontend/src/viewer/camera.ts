@@ -3,8 +3,8 @@ import * as THREE from 'three';
 
 import type { Vec3 } from './comment-types';
 import { cadToYUp } from './comment-model';
-import { byId } from './dom';
-import { camera, canvas, combinedBox, controls, renderer } from './scene';
+import { publishViewerDebugState } from './debug';
+import { camera, combinedBox, controls, renderer } from './scene';
 import { state } from './state';
 import { isMesh } from './three-types';
 
@@ -67,9 +67,19 @@ export function fitCamera(box = combinedBox, preserveDirection = false, directio
   // when model loading is still in progress. The renderer retains its size.
   const viewport = renderer.getSize(new THREE.Vector2());
   const aspect = viewport.x / viewport.y / (state.splitMode ? 2 : 1);
-  const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
-  const limitingHalfFov = Math.min(halfFov, Math.atan(Math.tan(halfFov) * aspect));
-  const distance = radius / Math.sin(limitingHalfFov) * 1.12;
+  // Bring every corner of the box just inside the view from this direction.
+  const slopeY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / 1.2;
+  const slopeX = slopeY * aspect;
+  const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction);
+  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+  side.normalize();
+  const up = new THREE.Vector3().crossVectors(direction, side);
+  let distance = radius * 1.05;
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+    const corner = new THREE.Vector3(x, y, z).sub(center);
+    distance = Math.max(distance, corner.dot(direction)
+      + Math.max(Math.abs(corner.dot(side)) / slopeX, Math.abs(corner.dot(up)) / slopeY));
+  }
   controls.target.copy(center);
   camera.position.copy(center).addScaledVector(direction, distance);
   camera.near = radius * 0.001;
@@ -80,24 +90,29 @@ export function fitCamera(box = combinedBox, preserveDirection = false, directio
   controls.autoRotate = autoRotate;
 }
 
-export function fitVisibleModels() {
-  const models = state.splitMode ? [state.reviewSplitModelA, state.reviewSplitModelB]
-    : state.currentMode === 'overlay' ? [state.overlayModelA, state.overlayModelB]
-    : [state.currentMode === 'single-b' ? state.reviewModelB : state.reviewModelA];
-  const box = new THREE.Box3();
-  for (const model of models) {
-    model?.traverseVisible(mesh => {
-      if (isMesh(mesh)) box.expandByObject(mesh);
-    });
-  }
-  pauseAutoRotate();
-  fitCamera(box, true);
+/** How far the camera must stay for the model to fit from every direction. */
+export function distanceForTurning() {
+  const slope = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect);
+  return visibleModelBox().getBoundingSphere(new THREE.Sphere()).radius / Math.sin(Math.atan(slope)) * 1.05;
 }
 
-// Pause/play
-export const pauseBtn = byId('pause-btn');
+export function fitVisibleModels() {
+  setAutoRotate(false);
+  fitCamera(visibleModelBox(), true);
+}
+
+/** Looks straight at one side of the model, or back at the corner view. */
+export function lookFrom(preset: keyof typeof CAMERA_PRESETS) {
+  setAutoRotate(false);
+  state.cameraAimed = true;
+  fitCamera(visibleModelBox(), false, new THREE.Vector3(...CAMERA_PRESETS[preset]));
+}
+
 export function setAutoRotate(enabled: boolean) {
+  const changed = controls.autoRotate !== enabled;
   controls.autoRotate = enabled;
+  state.rotating = enabled;
+  if (enabled) state.cameraAimed = true;
   if (!enabled && controls.enableDamping) {
     // Flush OrbitControls' residual spherical delta. Otherwise damping keeps
     // moving the shared camera for a few frames after pause, which makes an
@@ -106,29 +121,19 @@ export function setAutoRotate(enabled: boolean) {
     controls.update();
     controls.enableDamping = true;
   }
-  pauseBtn.innerHTML = controls.autoRotate ? '&#9646;&#9646;' : '&#9654;';
-}
-export function pauseAutoRotate() {
-  setAutoRotate(false);
+  if (changed) publishViewerDebugState();
 }
 
 export function setPanMode(enabled: boolean) {
   controls.mouseButtons.LEFT = enabled ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
   controls.touches.ONE = enabled ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
-  canvas.classList.toggle('pan-mode', enabled);
-  byId('pan-btn').setAttribute('aria-pressed', String(enabled));
-  byId('info').textContent = enabled
-    ? 'drag to pan · Shift + drag to orbit · scroll to zoom'
-    : 'drag to orbit · Shift + drag to pan · scroll to zoom';
+  state.panning = enabled;
+  publishViewerDebugState();
 }
 
 export function setupCameraControls() {
-  pauseBtn.addEventListener('click', () => {
-    setAutoRotate(!controls.autoRotate);
+  controls.addEventListener('start', () => {
+    state.cameraAimed = true;
+    setAutoRotate(false);
   });
-  controls.addEventListener('start', pauseAutoRotate);
-  byId('pan-btn').addEventListener('click', () => {
-    setPanMode(controls.mouseButtons.LEFT !== THREE.MOUSE.PAN);
-  });
-  byId('fit-view-btn').addEventListener('click', fitVisibleModels);
 }

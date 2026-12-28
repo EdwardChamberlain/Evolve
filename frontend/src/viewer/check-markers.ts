@@ -1,12 +1,17 @@
 /** 3D markers for the selected check. */
 import { asList, isMesh } from './three-types';
 import * as THREE from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 import type { Axis } from './state';
-import type { ReviewRow, CadPoint } from './check-types';
+import type { CheckRow, CadPoint } from './check-types';
 import { REVIEW } from './payload';
 import { camera, controls, reviewMarkerGroup } from './scene';
-import { state } from './state';
+import { modeIs, state } from './state';
+import { publishViewerDebugState } from './debug';
+import { setMode } from './modes';
 
 export function clearReviewMarkers() {
   reviewMarkerGroup.traverse(child => {
@@ -181,18 +186,18 @@ export function addRingMarker(center: CadPoint, diameter: number, axis: unknown,
   reviewMarkerGroup.add(halo);
 }
 
-export function reviewCentersForRow(row: ReviewRow) {
+export function reviewCentersForRow(row: CheckRow) {
   const points = [];
-  for (const marker of row._validationMarkers || []) {
+  for (const marker of row.markers || []) {
     for (const center of marker.points) points.push({center, diameter: 1});
   }
-  const bucket = row._reviewBucket;
+  const bucket = row.bucket;
   if (bucket && bucket.representative_centers) {
     for (const center of bucket.representative_centers) {
       points.push({ center, diameter: bucket.diameter_mm, axis: bucket.axis });
     }
   }
-  const missing = row._reviewMissing;
+  const missing = row.missing;
   const target = missing && missing.target;
   const centers = target && (target.representative_centers || target.centers);
   if (centers) {
@@ -203,7 +208,7 @@ export function reviewCentersForRow(row: ReviewRow) {
   return points;
 }
 
-export function focusReviewRow(row: ReviewRow) {
+export function focusCheckRow(row: CheckRow) {
   const points = reviewCentersForRow(row);
   if (!points.length) return;
   const viewerPoints = points.map(p => cadPointToViewer(p.center));
@@ -216,6 +221,7 @@ export function focusReviewRow(row: ReviewRow) {
   const direction = camera.position.clone().sub(controls.target);
   if (direction.lengthSq() < 1e-6) direction.set(1, 0.7, 1);
   direction.normalize();
+  state.cameraAimed = true;
   controls.target.copy(center);
   camera.position.copy(center).add(direction.multiplyScalar(distance));
   camera.near = Math.max(distance * 0.001, 0.01);
@@ -224,10 +230,10 @@ export function focusReviewRow(row: ReviewRow) {
   controls.update();
 }
 
-export function selectReviewRow(row: ReviewRow, options: { focus?: boolean } = {}) {
-  document.querySelectorAll<ReviewRow>("#spec-panel .review-row").forEach(r => r.classList.toggle("active", r === row));
+export function selectCheck(row: CheckRow, options: { focus?: boolean } = {}) {
+  state.activeCheck = row;
   clearReviewMarkers();
-  for (const marker of row._validationMarkers || []) {
+  for (const marker of row.markers || []) {
     const points = marker.points.map(cadPointToViewer);
     if (points.length === 1) {
       const dims = reviewMetrics().dimensions || {};
@@ -237,20 +243,21 @@ export function selectReviewRow(row: ReviewRow, options: { focus?: boolean } = {
       dot.position.copy(points[0]); dot.renderOrder = 1000;
       reviewMarkerGroup.add(dot);
     } else if (points.length > 1) {
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),
-        new THREE.LineBasicMaterial({color: 0xff3020, depthTest: false, depthWrite: false}));
+      // Browsers draw plain lines one pixel wide, which is easy to miss.
+      const line = new Line2(new LineGeometry().setPositions(points.flatMap(point => point.toArray())),
+        new LineMaterial({color: 0xff3020, linewidth: 4, depthTest: false, depthWrite: false, toneMapped: false}));
       line.renderOrder = 1000;
       reviewMarkerGroup.add(line);
     }
   }
-  const bucket = row._reviewBucket;
+  const bucket = row.bucket;
   if (bucket && bucket.representative_centers) {
-    const color = row._reviewStatus === "fail" ? 0xc24a43 : 0x3f8b62;
+    const color = row.status === "fail" ? 0xc24a43 : 0x3f8b62;
     for (const center of bucket.representative_centers) {
       addRingMarker(center, bucket.diameter_mm, bucket.axis, color, false);
     }
   }
-  const missing = row._reviewMissing;
+  const missing = row.missing;
   const target = missing && missing.target;
   const centers = target && (target.representative_centers || target.centers);
   if (centers) {
@@ -258,15 +265,10 @@ export function selectReviewRow(row: ReviewRow, options: { focus?: boolean } = {
       addRingMarker(center, target.diameter_mm, target.axis, 0xc2413f, true);
     }
   }
-  if (options.focus) focusReviewRow(row);
-}
-
-export function selectFirstReviewRow() {
-  const row = document.querySelector<ReviewRow>("#spec-panel .review-row");
-  if (row) selectReviewRow(row, { focus: false });
-}
-
-export function refreshActiveReviewMarkers() {
-  const row = document.querySelector<ReviewRow>("#spec-panel .review-row.active");
-  if (row) selectReviewRow(row, { focus: false });
+  if (options.focus) {
+    // Checks are measured on this model, so show it before pointing at anything.
+    if (reviewMarkerGroup.children.length && !modeIs('single-a')) setMode('single-a');
+    focusCheckRow(row);
+  }
+  publishViewerDebugState();
 }

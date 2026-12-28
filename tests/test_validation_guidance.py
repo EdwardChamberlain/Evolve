@@ -355,7 +355,7 @@ def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
             frame = active_frame()
             assert frame.locator("#review-heading").inner_text() == "Validation"
             assert frame.locator("#review-validity").inner_text() == "Invalid"
-            rows = frame.locator("#review-measure-rows")
+            rows = frame.locator("#spec-panel")
             assert "What we found" in rows.inner_text()
             assert "What we don't know" in rows.inner_text()
             assert "Check next" in rows.inner_text()

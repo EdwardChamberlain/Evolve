@@ -1,22 +1,25 @@
 /** State published on window.agentcadViewer for tests and diagnostics. */
 import * as THREE from 'three';
 
+import { refresh } from '../shared/store';
 import { reviewEnabled } from './comment-api';
 import { applyViewerConfig } from './config';
-import { byId } from './dom';
 import { captureLiveState, restoreLiveState } from './host';
+import { measurement } from './measure';
 import { resolveOverlayPinTarget } from './overlay';
 import { allMembersInSet, groupPartIds, meshIsGhosted, matching } from './parts';
 import { GROUPS, PARTS, PART_REVIEW } from './payload';
 import { camera, canvas, controls, reviewMarkerGroup } from './scene';
 import { activeCadBounds } from './section';
-import { partObjects, partState, sectionState, state } from './state';
+import { commentsOpen, partObjects, partState, sectionState, state } from './state';
 
 export function viewerDebugState() {
   return {
     ready: state.viewerReady,
     validation_marker_count: state.viewerReady ? reviewMarkerGroup.children.length : 0,
     mode: state.currentMode,
+    tab: state.inspectorOpen ? state.tab : null,
+    measurement: measurement(),
     camera: state.viewerReady ? {
       position: camera.position.toArray(),
       target: controls.target.toArray(),
@@ -56,7 +59,7 @@ export function viewerDebugState() {
       bounds: state.viewerReady ? activeCadBounds() : null,
     },
     viewer_config: state.activeViewerConfig,
-    comments_open: byId('comments-panel').classList.contains('open'),
+    comments_open: commentsOpen(),
   };
 }
 
@@ -68,7 +71,9 @@ declare global {
   }
 }
 
+/** Redraws the panels and tells anyone watching that the page changed. */
 export function publishViewerDebugState() {
+  refresh();
   if (!window.agentcadViewer) return;
   window.agentcadViewer.lastState = viewerDebugState();
   window.dispatchEvent(new CustomEvent('agentcad:viewer-state', {

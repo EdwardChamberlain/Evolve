@@ -19,19 +19,20 @@ import {
   sourceForRole,
   yUpToCad,
 } from './comment-model';
-import { button, byId } from './dom';
-import { resize, updateTopbarMetrics } from './layout';
-import { setMode } from './modes';
-import { resolveOverlayPinTarget, syncOverlayPinTargetUI } from './overlay';
+import { defaultTab } from './config';
+import { publishViewerDebugState } from './debug';
+import { cancelMeasure } from './measure';
+import { openTab } from './modes';
+import { resolveOverlayPinTarget } from './overlay';
 import { detectPartId, meshIsGhosted, partLabel } from './parts';
-import { COMMENT_PARTS, LABEL_A, LABEL_B, PARTS_MODEL, hasB, singleModelRole } from './payload';
-import { camera, canvas, controls, renderFrame } from './scene';
+import { COMMENT_PARTS, PARTS_MODEL, hasB } from './payload';
+import { camera, canvas, renderFrame } from './scene';
 import { activeSectionPlaneForModel } from './section';
-import { modeIs, partObjectsByRole, sectionState, state } from './state';
+import { partObjectsByRole, sectionState, state } from './state';
 import { isMesh } from './three-types';
 
 export function commentableModel(event: MouseEvent | null = null): ActiveModel {
-  if (state.currentMode === 'single-a' || state.currentMode === 'spec') return { model: state.reviewModelA, role: 'a' };
+  if (state.currentMode === 'single-a') return { model: state.reviewModelA, role: 'a' };
   if (state.currentMode === 'single-b') return { model: state.reviewModelB, role: 'b' };
   if (state.currentMode === 'overlay') {
     const resolved = resolveOverlayPinTarget();
@@ -60,7 +61,6 @@ export function commentableModel(event: MouseEvent | null = null): ActiveModel {
 }
 
 export function captureCommentScreenshot() {
-  if (canvas.style.display === 'none') return null;
   renderFrame();
   const maxWidth = 360;
   const scale = Math.min(1, maxWidth / Math.max(1, canvas.width));
@@ -71,36 +71,25 @@ export function captureCommentScreenshot() {
   return probe.toDataURL('image/jpeg', 0.72);
 }
 
-export function setCommentPanel(open: boolean, { preserveCamera = false } = {}) {
-  const oldWidth = canvas.clientWidth;
-  byId('comments-panel').classList.toggle('open', open);
-  button('comment-toggle-btn').classList.toggle('active', open);
-  button('comment-toggle-btn').setAttribute('aria-expanded', String(open));
-  resize();
-  if (!preserveCamera && oldWidth !== canvas.clientWidth) {
-    camera.position.sub(controls.target).multiplyScalar(oldWidth / canvas.clientWidth).add(controls.target);
-    controls.update();
+export function setCommentPanel(open: boolean) {
+  if (open) {
+    openTab('comments');
+    return;
   }
-  if (!open) cancelCommentPlacement();
+  cancelCommentPlacement();
+  if (state.tab === 'comments') openTab(defaultTab());
 }
 
 export function beginCommentPlacement() {
   if (!reviewEnabled) return;
-  if (modeIs('agent-view', 'parts')) setMode(hasB ? 'single-b' : 'single-a');
+  cancelMeasure();
   setCommentPanel(true);
   state.pendingCommentAnchor = null;
   state.editingCommentId = null;
   state.commentHoverPoint = null;
   state.commentPlacement = 'surface';
-  document.body.classList.add('placing-comment');
   setAutoRotate(false);
-  if (state.currentMode === 'overlay') {
-    syncOverlayPinTargetUI();
-  } else {
-    setCommentStatus('Click the exact place you mean. The nearest visible part will be selected.');
-  }
-  updateTopbarMetrics();
-  updateCommentTargetPreview();
+  setCommentStatus('');
 }
 
 export function cancelCommentPlacement() {
@@ -108,14 +97,16 @@ export function cancelCommentPlacement() {
   state.pendingCommentAnchor = null;
   state.editingCommentId = null;
   state.commentHoverPoint = null;
-  document.body.classList.remove('placing-comment');
-  byId('comment-composer').classList.remove('open');
-  byId('comment-part-field').classList.remove('visible');
-  byId('comment-scope-field').classList.remove('visible');
-  byId<HTMLTextAreaElement>('comment-text').value = '';
-  updateTopbarMetrics();
-  updateCommentTargetPreview();
+  state.commentText = '';
   setCommentStatus('');
+}
+
+/** What a click on the model will do now. */
+export function placementHint() {
+  if (state.currentMode !== 'overlay') return 'Click the surface you mean';
+  const { role } = resolveOverlayPinTarget();
+  if (!role) return 'Show Previous or Current to place a comment';
+  return `Click the ${role === 'b' ? 'current' : 'previous'} model`;
 }
 
 export function pendingAnchorLabel(anchor: PendingAnchor) {
@@ -133,39 +124,14 @@ export function setPendingCommentPart(partId: string | null) {
       ? partRelativeAtWorldPoint(partId, new THREE.Vector3(...state.pendingCommentAnchor.display_point), model)
       : null;
   }
-  byId('comment-anchor-summary').textContent = pendingAnchorLabel(state.pendingCommentAnchor);
+  publishViewerDebugState();
 }
 
 export function setPendingCommentScope(scope: Scope) {
   if (!state.pendingCommentAnchor) return;
   if (scope === 'both' && !hasB) return;
   state.pendingCommentAnchor.scope = scope;
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-comment-scope]')) {
-    button.classList.toggle('active', button.dataset.commentScope === scope);
-  }
-  byId('comment-anchor-summary').textContent = pendingAnchorLabel(state.pendingCommentAnchor);
-}
-
-export function setupCommentScopeSelector(anchor: PendingAnchor) {
-  const field = byId('comment-scope-field');
-  if (!hasB) {
-    field.classList.remove('visible');
-    setPendingCommentScope(anchor.role || 'a');
-    return;
-  }
-  field.classList.add('visible');
-  setPendingCommentScope(anchor.scope || anchor.role || PARTS_MODEL);
-  const labels: Partial<Record<Scope, string>> = {
-    a: `Previous · ${LABEL_A}`,
-    b: `Current · ${LABEL_B}`,
-    both: `Both · ${LABEL_A} + ${LABEL_B}`,
-  };
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-comment-scope]')) {
-    const scope = button.dataset.commentScope as Scope;
-    button.textContent = commentScopeLabel(scope);
-    button.title = labels[scope] || '';
-  }
-  byId('comment-scope-hint').textContent = `Previous = ${LABEL_A} · Current = ${LABEL_B}`;
+  publishViewerDebugState();
 }
 
 export function commentPartsForRole(role: ModelRole | null) {
@@ -175,42 +141,15 @@ export function commentPartsForRole(role: ModelRole | null) {
   return COMMENT_PARTS.filter(part => (roleIndex.get(part.id) || []).length > 0);
 }
 
-export function setupCommentPartSelector(anchor: PendingAnchor) {
-  const field = byId('comment-part-field');
-  const select = byId<HTMLSelectElement>('comment-part-select');
-  select.innerHTML = '';
-  const availableParts = commentPartsForRole(anchor.role);
-  if (!availableParts.length) {
-    field.classList.remove('visible');
-    setPendingCommentPart(null);
-    return;
-  }
-  for (const part of availableParts) {
-    const option = document.createElement('option');
-    option.value = part.id;
-    option.textContent = `${partLabel(part)} · ${part.id}`;
-    select.appendChild(option);
-  }
-  const suggested = availableParts.find(part => part.id === anchor.part_id)?.id ?? availableParts[0].id;
-  select.value = suggested;
-  field.classList.add('visible');
-  setPendingCommentPart(suggested);
-}
-
 export function openCommentComposer(anchor: PendingAnchor) {
   state.pendingCommentAnchor = anchor;
   state.commentPlacement = null;
   state.commentHoverPoint = null;
-  document.body.classList.remove('placing-comment');
-  updateTopbarMetrics();
-  byId('comment-anchor-summary').textContent = pendingAnchorLabel(anchor);
-  setupCommentPartSelector(anchor);
-  setupCommentScopeSelector(anchor);
-  byId('comment-composer').classList.add('open');
-  byId('save-comment-btn').textContent = state.editingCommentId ? 'Save changes' : 'Save draft';
-  byId<HTMLTextAreaElement>('comment-text').focus();
-  updateCommentTargetPreview();
-  setCommentStatus('');
+  state.commentStatus = '';
+  const parts = commentPartsForRole(anchor.role);
+  setPendingCommentPart(parts.find(part => part.id === anchor.part_id)?.id ?? parts[0]?.id ?? null);
+  setPendingCommentScope(anchor.scope || anchor.role);
+  openTab('comments');
 }
 
 export function surfaceCommentHit(event: MouseEvent) {
@@ -276,28 +215,17 @@ export function onSurfaceCommentMove(event: MouseEvent) {
   if (state.commentPlacement !== 'surface') return;
   const { active, hit } = surfaceCommentHit(event);
   state.commentHoverPoint = hit && active.role ? { point: hit.point.clone(), role: active.role } : null;
-  updateCommentTargetPreview();
 }
 
 export function onSurfaceCommentLeave() {
   if (state.commentPlacement !== 'surface') return;
   state.commentHoverPoint = null;
-  updateCommentTargetPreview();
 }
 
 export function onSurfaceCommentClick(event: MouseEvent) {
   if (state.commentPlacement !== 'surface') return;
   const { active, hit } = surfaceCommentHit(event);
-  if (!active.model) {
-    if (active.reason === 'overlay_hidden') {
-      setCommentStatus('Show Previous or Current in Overlay controls to place a pin.');
-    } else {
-      setCommentStatus(
-        `Switch to ${hasB ? 'Previous, Current, Side-by-side, or Overlay' : singleModelRole} mode to place a surface pin.`
-      );
-    }
-    return;
-  }
+  if (!active.model) return;
   if (!hit) {
     setCommentStatus('No surface found there. Click directly on the model.');
     return;
@@ -324,7 +252,7 @@ export function onSurfaceCommentClick(event: MouseEvent) {
 }
 
 export function pendingCommentPayload() {
-  const text = byId<HTMLTextAreaElement>('comment-text').value.trim();
+  const text = state.commentText.trim();
   if (!text || !state.pendingCommentAnchor) {
     setCommentStatus('Write a comment before saving.');
     return null;
@@ -358,6 +286,7 @@ export function pendingCommentPayload() {
 export function editDraftComment(comment: Comment) {
   if (comment.status !== 'draft') return;
   state.editingCommentId = comment.id;
+  state.commentText = comment.text || '';
   const role = commentSourceRole(comment);
   const world = commentWorldPoint(comment, role);
   openCommentComposer({
@@ -368,55 +297,4 @@ export function editDraftComment(comment: Comment) {
     part_id: (comment.target || {}).part_id || null,
     display_point: world ? world.toArray() : null,
   });
-  byId<HTMLTextAreaElement>('comment-text').value = comment.text || '';
-  byId<HTMLTextAreaElement>('comment-text').focus();
-}
-
-export function projectCommentPoint(world: THREE.Vector3, role: Scope, rect = canvas.getBoundingClientRect()) {
-  const projected = world.clone().project(camera);
-  if (projected.z < -1 || projected.z > 1) return null;
-  if (state.currentMode === 'side-by-side') {
-    const halfWidth = rect.width / 2;
-    const left = rect.left + (role === 'b' ? halfWidth : 0);
-    return {
-      x: left + (projected.x + 1) * halfWidth / 2,
-      y: rect.top + (-projected.y + 1) * rect.height / 2,
-    };
-  }
-  return {
-    x: rect.left + (projected.x + 1) * rect.width / 2,
-    y: rect.top + (-projected.y + 1) * rect.height / 2,
-  };
-}
-
-export function updateCommentTargetPreview() {
-  const marker = byId('comment-target-preview');
-  marker.classList.toggle('locked', Boolean(state.pendingCommentAnchor));
-  if (canvas.style.display === 'none') {
-    marker.style.display = 'none';
-    return;
-  }
-  const rect = canvas.getBoundingClientRect();
-  if (state.pendingCommentAnchor?.kind === 'view') {
-    const screen = state.pendingCommentAnchor.screen || [0.5, 0.5];
-    marker.style.left = `${rect.left + rect.width * screen[0]}px`;
-    marker.style.top = `${rect.top + rect.height * screen[1]}px`;
-    marker.style.display = 'block';
-    return;
-  }
-  const rawPoint = state.pendingCommentAnchor?.display_point || (state.commentHoverPoint && state.commentHoverPoint.point.toArray());
-  if (!rawPoint) {
-    marker.style.display = 'none';
-    return;
-  }
-  const role = state.pendingCommentAnchor?.role || state.commentHoverPoint?.role || PARTS_MODEL;
-  marker.dataset.targetRole = state.currentMode === 'overlay' ? role : '';
-  const position = projectCommentPoint(new THREE.Vector3(...rawPoint), role, rect);
-  if (!position) {
-    marker.style.display = 'none';
-    return;
-  }
-  marker.style.left = `${position.x}px`;
-  marker.style.top = `${position.y}px`;
-  marker.style.display = 'block';
 }

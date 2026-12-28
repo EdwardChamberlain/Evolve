@@ -5,11 +5,24 @@ this list, so revisions kept in git can be added here without changing it.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
 
-def list_revisions(record: dict) -> list[dict]:
+
+def _build_details(snapshot: str) -> dict:
+    """When a build was made and from which script, as far as it recorded."""
+    try:
+        meta = json.loads((Path(snapshot).parent / "meta.json").read_text())
+    except (OSError, ValueError):
+        meta = {}
+    return {"created": meta.get("created"), "source": meta.get("source_name") or meta.get("original_filename")}
+
+
+def list_revisions(record: dict, approved=()) -> list[dict]:
     """Return the published revisions, newest first.
 
     ``page`` is the address of the revision's viewer, relative to the project.
+    ``approved`` holds the version numbers a person has approved.
     """
     labels = record.get("version_labels") or {}
     latest = record.get("latest") or {}
@@ -23,6 +36,9 @@ def list_revisions(record: dict) -> list[dict]:
             "label": label or f"v{number}",
             "page": f"artifacts/{number}/viewer.html",
             "latest": is_latest,
+            "version": number,
+            "approved": number in approved,
+            **_build_details(record["versions"][str(number)]),
         })
     candidates = sorted(
         (record.get("working_snapshots") or {}).values(),
