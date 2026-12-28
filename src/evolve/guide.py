@@ -30,6 +30,12 @@ JSON whose `content` is readable text; name a section, as all of them are long.
 evolve init --name <project_name>
 ```
 
+To start a new part that is not tied to the current directory, use
+`evolve new NAME` (MCP `new_part`) instead: it creates a folder in the
+engineer's parts folder and returns its path. Work inside that path.
+`list_parts` (MCP) lists existing parts, and `evolve open` shows them to the
+engineer.
+
 `init` creates the project and installs this guide, so nothing else is
 required before the core workflow. `evolve --help` and `evolve docs` hold
 the full command reference when you need more than this guide.

@@ -375,7 +375,7 @@ function describeStatus(): { text: string; warning: boolean } {
   }
   const attempt = latestState?.attempt;
   const failed = Boolean(attempt && attempt.status !== 'success');
-  const label = !current ? 'Waiting for a completed viewer'
+  const label = !current ? 'Nothing built yet'
     : current.revision_id ? `Showing retained revision ${current.revision_id}`
     : current.view_id ? `Viewing ${current.label || current.view_id}`
     : `Showing v${current.version} · ${current.label}`;

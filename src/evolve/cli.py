@@ -25,6 +25,7 @@ from evolve.commands.init import init
 from evolve.commands.instructions import instructions
 from evolve.commands.inspect_cmd import inspect_cmd
 from evolve.commands.migrate import migrate
+from evolve.commands.parts_library import new_part, open_home
 from evolve.commands.measure import measure
 from evolve.commands.parts import parts_cmd
 from evolve.commands.render import render
@@ -306,6 +307,16 @@ COMMAND REFERENCE: PROJECT AND INTEGRATIONS
   evolve context
     Return project name, current version, version history, pending review
     feedback, tool version, and interrupted versions needing recovery.
+
+  evolve new NAME
+    Create a part folder in the parts folder (~/EvolveParts) with its agent
+    guide. Never overwrites. Work inside the returned path.
+
+  evolve open [--no-browser]
+    Show the parts in the browser, with a New part button.
+
+  evolve migrate [DIRECTORY]
+    Convert a part folder made by an earlier release; history is kept.
 
   evolve recover VERSION_DIR [--make-current]
     Validate an interrupted directory's output.step and safely restore its
@@ -989,6 +1000,8 @@ cli.add_command(changes)
 cli.add_command(daemon)
 cli.add_command(diff)
 cli.add_command(migrate)
+cli.add_command(new_part)
+cli.add_command(open_home)
 cli.add_command(docs)
 cli.add_command(export_cmd)
 cli.add_command(import_cmd)

@@ -305,6 +305,33 @@ def _with_images(result, media, *, cwd, image_root=None, keep_core=False, full_r
 
 
 @mcp.tool(annotations=_WRITE)
+def new_part(name: str) -> dict:
+    """Create a part folder in the engineer's parts folder and return its path.
+
+    Use this to start a new design. Write the script in the returned folder and
+    pass that folder as cwd to the other tools. Never overwrites a part.
+    """
+    return _invoke(["new", name])
+
+
+@mcp.tool(annotations=_READ_ONLY)
+def list_parts() -> dict:
+    """List the engineer's parts with their folders, latest version and open comments.
+
+    Pass a part's path as cwd to the other tools.
+    """
+    from evolve import library
+    from evolve.project import ProjectError
+
+    try:
+        return {"command": "list_parts", "status": "success", "folder": str(library.parts_dir()),
+                "parts": [{key: value for key, value in part.items() if key not in ("prompt", "preview")}
+                          for part in library.list_parts()]}
+    except (ProjectError, OSError) as exc:
+        return {"command": "list_parts", "status": "error", "message": str(exc)}
+
+
+@mcp.tool(annotations=_WRITE)
 def import_cad(
     file: str,
     cwd: str,

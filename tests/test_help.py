@@ -63,7 +63,7 @@ def test_help_documents_all_commands(runner):
     guide = output.split("REQUIRED WORKFLOW", 1)[1]
     for cmd in ["init", "run", "import", "render", "export", "measure",
                 "check-spec", "inspect", "parts", "diff", "context", "recover", "view",
-                "review", "docs", "skill"]:
+                "review", "docs", "skill", "new", "open", "migrate"]:
         assert f"evolve {cmd}" in guide
     assert "parts view" in output
     assert "--spec spec.json" in output
