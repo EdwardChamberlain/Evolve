@@ -1,8 +1,8 @@
 # Evolve
 
 Evolve is a local-first mechanical CAD application built around AI agents. It
-is a fork of [agentcad](https://github.com/jdilla1277/agentcad); the Python
-package and command are still named `agentcad`.
+is a fork of [agentcad](https://github.com/jdilla1277/agentcad). The Python
+package and command are `evolve`; `evolve migrate` converts older part folders.
 
 Engineers describe intent to Claude Code, review the generated model in the
 local workbench, leave spatial feedback, and approve revisions.
@@ -44,10 +44,10 @@ pytest
 
 - `frontend/` holds the viewer pages (React and TypeScript, built by Vite). Panels
   are React; the 3D drawing is plain modules sharing one `state` object. Colours,
-  type and spacing come from `src/shared/tokens.css`. Rebuild after changing it; `src/agentcad/viewer/dist/` is generated and not committed.
-- `src/agentcad/viewer/` holds the data, snapshots and local service. Python
+  type and spacing come from `src/shared/tokens.css`. Rebuild after changing it; `src/evolve/viewer/dist/` is generated and not committed.
+- `src/evolve/viewer/` holds the data, snapshots and local service. Python
   contains no page markup, and nothing there runs model code.
-- `src/agentcad/viewer/payload.schema.json` is the contract between them. After
+- `src/evolve/viewer/payload.schema.json` is the contract between them. After
   changing it, run `npm --prefix frontend run types`. `npm --prefix frontend run
   check` fails if the generated types are stale.
 - A snapshot is one HTML file that must open without a server or a network, so
@@ -63,14 +63,14 @@ xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" pytest
 ## Product Contract
 
 - Commands return structured JSON, errors included.
-- `agentcad run` creates versioned output directories and records metadata.
-- `agentcad docs` and `agentcad --help` are part of the agent-facing API.
+- `evolve run` creates versioned output directories and records metadata.
+- `evolve docs` and `evolve --help` are part of the agent-facing API.
 - Keep error messages concise and actionable for coding agents.
 - Prefer local, deterministic workflows over hosted dependencies.
-- The command list and the `agentcad docs` section list are pinned by
+- The command list and the `evolve docs` section list are pinned by
   `tests/test_public_surface.py`. Adding or removing either fails that test
   until you regenerate the snapshot with
-  `AGENTCAD_UPDATE_SURFACE=1 pytest tests/test_public_surface.py`.
+  `EVOLVE_UPDATE_SURFACE=1 pytest tests/test_public_surface.py`.
 
 ## Validation
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.image_delivery import ImageDeliveryError, deliver_png, image_reference
+from evolve.image_delivery import ImageDeliveryError, deliver_png, image_reference
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
 
@@ -119,7 +119,7 @@ def test_write_failure_leaves_no_published_or_partial_file(saved_png, tmp_path, 
 def test_source_project_config_error_is_a_structured_delivery_error(tmp_path):
     project = tmp_path / 'source'; (project / 'inspection').mkdir(parents=True)
     source = project / 'inspection' / 'saved.png'; source.write_bytes(PNG)
-    (project / 'agentcad.toml').write_text('build_dir = 123\n')
+    (project / 'evolve.toml').write_text('build_dir = 123\n')
     workspace = tmp_path / 'chat'; workspace.mkdir()
     with pytest.raises(ImageDeliveryError) as error:
         deliver_png(source, hashlib.sha256(PNG).hexdigest(), str(workspace))

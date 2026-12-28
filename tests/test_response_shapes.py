@@ -1,6 +1,6 @@
-"""Contract tests for the JSON response shape of every agentcad command.
+"""Contract tests for the JSON response shape of every evolve command.
 
-The convention is documented in `agentcad docs schema`:
+The convention is documented in `evolve docs schema`:
     outputs — dict of explicit 3D model artifacts (step, script, stl, glb, obj)
     viewer_glb — always-written GLB that backs viewer.html
     renders — dict of 2D PNG renders (named view or custom angle key)
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 SIMPLE_SCRIPT = """\
@@ -122,7 +122,7 @@ def test_render_response_shape(runner, isolated_dir):
     assert "outputs" not in parsed, (
         "`render` must put PNGs under `renders`, not `outputs`. "
         "If this fails, the convention has drifted — update both source "
-        "and `agentcad docs schema`."
+        "and `evolve docs schema`."
     )
     # render keys are PNG view names (or --name overrides). Sanity-check
     # that what we asked for came back.

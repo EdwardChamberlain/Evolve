@@ -1,4 +1,4 @@
-"""`agentcad inspect` on a saved show_regions() map: read back without rerunning."""
+"""`evolve inspect` on a saved show_regions() map: read back without rerunning."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import shlex
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 SKETCH = """\
 regions = sketch_regions(Rectangle(60, 30), Pos(-8, 0) * Circle(10),
@@ -37,12 +37,12 @@ def _inspect(runner, *args):
 
 
 def _manifest(project):
-    return json.loads((project / "agentcad.json").read_text())
+    return json.loads((project / "evolve.json").read_text())
 
 
 def test_saved_map_has_versioned_ids_and_measurements(project):
     listing = json.loads((project / MAP).read_text())
-    assert listing["kind"] == "agentcad.region_map"
+    assert listing["kind"] == "evolve.region_map"
     assert (listing["version"], listing["label"], listing["map"]) == (1, "layout", "plate")
     assert listing["units"] == "mm"
     assert listing["dimensions"] == {
@@ -69,7 +69,7 @@ def test_run_response_points_at_inspect(runner, project):
     assert entry["items"][0]["id"] == "region_v2_plate_0"
     assert data["next_actions"][0] == entry["inspect"]
     args = shlex.split(entry["inspect"])
-    assert args[:3] == ["agentcad", "inspect", "v2_again_sketch/regions/plate.json"]
+    assert args[:3] == ["evolve", "inspect", "v2_again_sketch/regions/plate.json"]
     followed = runner.invoke(cli, args[1:])
     assert followed.exit_code == 0, followed.output
     assert json.loads(followed.stdout)["region"]["id"] == "region_v2_plate_0"
@@ -87,9 +87,9 @@ def test_summary_is_bounded_and_reads_without_running_anything(runner, project):
     assert data["region_map"]["count"] == 4
     assert [r["id"] for r in data["regions"]] == ["region_v1_plate_0", "region_v1_plate_1"]
     assert data["truncation"] == {
-        "returned": 2, "total": 4, "next_action": f"agentcad inspect {MAP} --no-limit",
+        "returned": 2, "total": 4, "next_action": f"evolve inspect {MAP} --no-limit",
     }
-    assert data["next_actions"] == [f"agentcad inspect {MAP} --id region_v1_plate_0 --image"]
+    assert data["next_actions"] == [f"evolve inspect {MAP} --id region_v1_plate_0 --image"]
 
     _, full = _inspect(runner, MAP, "--no-limit")
     assert len(full["regions"]) == 4 and "truncation" not in full
@@ -151,7 +151,7 @@ def test_image_is_the_saved_full_map(runner, project):
 
 
 def test_mcp_and_cli_agree_on_records_and_image_bytes(runner, project):
-    from agentcad.mcp import server
+    from evolve.mcp import server
 
     _, cli_data = _inspect(runner, MAP, "--id", "region_v1_plate_1", "--image")
     result = server.inspect(MAP, cwd=str(project), entity_id="region_v1_plate_1", image=True)
@@ -179,7 +179,7 @@ def test_records_stay_usable_when_the_image_is_not(runner, project, damage, reas
     assert data["selector"]["call"].startswith("regions.at((")
     assert "still usable" in data["suggestion"]
 
-    from agentcad.mcp import server
+    from evolve.mcp import server
     mcp_data = server.inspect(MAP, cwd=str(project), entity_id="region_v1_plate_0", image=True)
     assert isinstance(mcp_data, dict) and mcp_data["region"]["id"] == "region_v1_plate_0"
 

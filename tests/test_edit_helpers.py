@@ -1,5 +1,5 @@
 """Round-trip tests for Phase 4a edit helpers — fillet_edges, chamfer_edges,
-shell_faces. Each helper is exercised on a STEP imported via `agentcad import`,
+shell_faces. Each helper is exercised on a STEP imported via `evolve import`,
 then run through the b3d runner end-to-end so we verify the actual journey:
 inspect --ids → pick by ID → apply edit → produce v2 with valid geometry.
 """
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from build123d import Box, Cylinder, Pos, export_step
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:

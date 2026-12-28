@@ -14,7 +14,7 @@ Keep one of the lines above and remove the others.
 
 - [ ] I ran the smallest meaningful test or manual repro.
 
-For `agentcad run` input-validation fixes, include coverage for:
+For `evolve run` input-validation fixes, include coverage for:
 
 - [ ] clean JSON error
 - [ ] no traceback

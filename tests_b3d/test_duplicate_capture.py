@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.metrics import compute_metrics
-from agentcad.runners import build123d as runner
+from evolve.cli import cli
+from evolve.metrics import compute_metrics
+from evolve.runners import build123d as runner
 
 
 DUPLICATE_OUTPUTS = [
@@ -69,7 +69,7 @@ def test_rejected_descendants_leave_tree_and_registry_unchanged():
 @pytest.mark.parametrize("instance", ["part", "assembly"])
 def test_copied_descendants_and_assemblies_export_consistently(instance, tmp_path):
     from build123d import Compound
-    from agentcad.step_io import load_cad_shape
+    from evolve.step_io import load_cad_shape
 
     result = runner.execute(COMPOUND_SETUP +
         "from copy import deepcopy\n"
@@ -115,7 +115,7 @@ def test_duplicate_raw_shape_is_rejected_too():
 
 def test_duplicate_part_aliases_through_explicit_api():
     result = runner.execute(
-        "from agentcad.api import show_object\n"
+        "from evolve.api import show_object\n"
         "with BuildPart() as model:\n"
         "    Box(1, 2, 3)\n"
         "part = model.part\n"
@@ -134,7 +134,7 @@ def test_duplicate_part_aliases_through_explicit_api():
 ])
 def test_explicit_instances_survive_step_export(output, tmp_path):
     from build123d import Compound
-    from agentcad.step_io import load_cad_shape
+    from evolve.step_io import load_cad_shape
 
     result = runner.execute(
         "from copy import deepcopy\n"
@@ -196,7 +196,7 @@ def test_cli_duplicate_capture_is_json_with_recovery(
     assert "Traceback" not in result.output
     assert payload["artifact_created"] is False
     assert not list(b3d_project.rglob("*.step"))
-    manifest = json.loads((b3d_project / "agentcad.json").read_text())
+    manifest = json.loads((b3d_project / "evolve.json").read_text())
     assert manifest.get("current") is None
     if dry_run:
         assert manifest["versions"] == []

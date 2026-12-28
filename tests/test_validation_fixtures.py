@@ -27,8 +27,8 @@ from nanocct.TopAbs import TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID
 from nanocct.TopExp import TopExp_Explorer
 import nanocct.TopoDS as TopoDS
 
-from agentcad.metrics import compute_metrics
-from agentcad.step_io import load_cad_shape
+from evolve.metrics import compute_metrics
+from evolve.step_io import load_cad_shape
 
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "validation"
@@ -129,7 +129,7 @@ def test_current_kernel_only_is_valid_is_recorded(case):
 
 
 def test_gap_cases_pass_today_and_are_expected_to_fail_the_gate():
-    """The whole point of the corpus: these pass AgentCAD and fail downstream."""
+    """The whole point of the corpus: these pass Evolve and fail downstream."""
     gap = sorted(
         name for name, entry in CATALOG["cases"].items()
         if entry["current_is_valid"] and entry["expected_gate"] == "fail"

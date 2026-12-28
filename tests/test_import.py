@@ -1,4 +1,4 @@
-"""End-to-end tests for `agentcad import` — the Phase 1b front door.
+"""End-to-end tests for `evolve import` — the Phase 1b front door.
 
 Imports a STEP/BREP file as a real version in the manifest, with provenance
 fields, source-file copy, preview/viewer/auto-diff, and `next_actions` per
@@ -14,9 +14,9 @@ import pytest
 
 from tests.inspection_helpers import core_import_args as full_response_args
 
-from agentcad.viewer.snapshot import read_payload
-from agentcad import __version__
-from agentcad.cli import cli
+from evolve.viewer.snapshot import read_payload
+from evolve import __version__
+from evolve.cli import cli
 
 
 # --- fixtures ---------------------------------------------------------------
@@ -134,7 +134,7 @@ class TestImportCore:
         step = _bracket_step(isolated_dir)
         runner.invoke(cli, full_response_args(["import", str(step)]))
 
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert len(manifest["versions"]) == 1
         entry = manifest["versions"][0]
         assert entry["version"] == 1
@@ -157,7 +157,7 @@ class TestImportCore:
         self, runner, isolated_dir
     ):
         _init_project(runner, isolated_dir)
-        manifest_path = isolated_dir / "agentcad.json"
+        manifest_path = isolated_dir / "evolve.json"
         manifest = json.loads(manifest_path.read_text())
         manifest["versions"] = [{
             "version": 1,
@@ -203,12 +203,12 @@ class TestImportCore:
             meta_path = isolated_dir / "v1_box" / "meta.json"
             observed["meta"] = json.loads(meta_path.read_text())
             observed["manifest"] = json.loads(
-                (isolated_dir / "agentcad.json").read_text()
+                (isolated_dir / "evolve.json").read_text()
             )
             raise RuntimeError("injected import preview failure")
 
         monkeypatch.setattr(
-            "agentcad.render.render_preview_sheet",
+            "evolve.render.render_preview_sheet",
             fail_preview,
         )
 
@@ -230,9 +230,9 @@ class TestImportCore:
     @pytest.mark.parametrize(
         ("artifact", "target"),
         [
-            ("preview", "agentcad.render.render_preview_sheet"),
-            ("viewer_glb", "agentcad.export.export_glb"),
-            ("viewer", "agentcad.viewer.snapshot.write_snapshot"),
+            ("preview", "evolve.render.render_preview_sheet"),
+            ("viewer_glb", "evolve.export.export_glb"),
+            ("viewer", "evolve.viewer.snapshot.write_snapshot"),
         ],
     )
     def test_optional_phase_failure_never_reverses_core_success(
@@ -255,7 +255,7 @@ class TestImportCore:
         assert parsed["core"]["status"] == "success"
         assert parsed["artifacts"][artifact]["status"] == "failed"
         assert (isolated_dir / "v1_box" / "output.step").exists()
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["current"] == "box"
         assert manifest["versions"][0]["status"] == "success"
 
@@ -271,11 +271,11 @@ class TestImportCore:
         assert "next_actions" in parsed
         assert 1 <= len(parsed["next_actions"]) <= 2
         assert all(" — " in a for a in parsed["next_actions"])
-        assert parsed["more_at"] == "agentcad docs editing"
-        assert "agentcad docs editing" in parsed["next_actions"][0]
+        assert parsed["more_at"] == "evolve docs editing"
+        assert "evolve docs editing" in parsed["next_actions"][0]
 
     def test_context_surfaces_source_import(self, runner, isolated_dir):
-        """Per PRD: `agentcad context` distinguishes imported versions from
+        """Per PRD: `evolve context` distinguishes imported versions from
         scripted ones via the `source` field — required for the audit trail."""
         _init_project(runner, isolated_dir)
         step = _bracket_step(isolated_dir)
@@ -371,9 +371,9 @@ class TestImportAutoDiff:
             raise RuntimeError("injected import exact failure")
 
         monkeypatch.setattr(
-            "agentcad.solid_compare.bounded_compare_solid_volumes", fail_exact
+            "evolve.solid_compare.bounded_compare_solid_volumes", fail_exact
         )
-        monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+        monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
         result = runner.invoke(cli, full_response_args([
             "import", str(second), "--no-view", "--no-daemon",
         ]))
@@ -408,7 +408,7 @@ class TestImportAutoDiff:
         second = _bracket_step(isolated_dir, "rev_b.step")
 
         def exact_timeout(*_args, **_kwargs):
-            from agentcad.solid_compare import SolidComparison
+            from evolve.solid_compare import SolidComparison
 
             return SolidComparison({
                 "method": "source_frame_boolean_volume",
@@ -421,10 +421,10 @@ class TestImportAutoDiff:
             })
 
         monkeypatch.setattr(
-            "agentcad.solid_compare.bounded_compare_solid_volumes",
+            "evolve.solid_compare.bounded_compare_solid_volumes",
             exact_timeout,
         )
-        monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+        monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
         result = runner.invoke(cli, full_response_args([
             "import", str(second), "--no-view", "--no-daemon",
         ]))
@@ -456,10 +456,10 @@ class TestImportAutoDiff:
             raise AssertionError("comparison work must not run with --no-diff")
 
         for target in (
-            "agentcad.render.render_diff_side_by_side",
-            "agentcad.render.render_diff_overlay",
-            "agentcad.solid_compare.bounded_compare_solid_volumes",
-            "agentcad.solid_compare.write_solid_comparison_artifacts",
+            "evolve.render.render_diff_side_by_side",
+            "evolve.render.render_diff_overlay",
+            "evolve.solid_compare.bounded_compare_solid_volumes",
+            "evolve.solid_compare.write_solid_comparison_artifacts",
         ):
             monkeypatch.setattr(target, forbidden)
 
@@ -505,7 +505,7 @@ class TestImportRejectsNonTier0:
         # No version directory should be created on rejection.
         assert not (isolated_dir / "v1_part").exists()
         # No manifest version entry either.
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["versions"] == []
 
     def test_html_renamed_step_returns_malformed(self, runner, isolated_dir):
@@ -533,12 +533,12 @@ class TestImportInitFlag:
     def test_import_with_init_creates_manifest(self, runner, isolated_dir):
         """Human drops a STEP in a fresh folder and hands it to an agent.
         --init lets the agent get past the 'no manifest' wall in one command."""
-        # NO `agentcad init` — start from empty dir.
+        # NO `evolve init` — start from empty dir.
         step = _bracket_step(isolated_dir)
         result = runner.invoke(cli, full_response_args(["import", "--init", str(step)]))
         assert result.exit_code == 0, result.output
-        assert (isolated_dir / "agentcad.json").exists()
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        assert (isolated_dir / "evolve.json").exists()
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["runtime"] == "build123d"
         parsed = json.loads(result.stdout)
         assert parsed["status"] == "success"
@@ -602,14 +602,14 @@ class TestImportLabelCollision:
 
 class TestImportSubprocessContract:
     @staticmethod
-    def _agentcad_bin() -> Path:
+    def _evolve_bin() -> Path:
         import sys as _sys
-        return Path(_sys.executable).parent / "agentcad"
+        return Path(_sys.executable).parent / "evolve"
 
     def _run(self, isolated_dir, *args):
         import subprocess
         return subprocess.run(
-            [str(self._agentcad_bin()), *args],
+            [str(self._evolve_bin()), *args],
             capture_output=True, text=True, cwd=str(isolated_dir),
         )
 
@@ -644,7 +644,7 @@ class TestInitForce:
         runner.invoke(cli, full_response_args(["init", "--name", "first"]))
         result = runner.invoke(cli, full_response_args(["init", "--name", "second", "--force"]))
         assert result.exit_code == 0, result.output
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["name"] == "second"
 
     def test_init_without_force_still_errors_on_existing(
@@ -662,13 +662,13 @@ class TestInitForce:
 # --- Daemon routing (#177) ---
 
 def test_import_routes_through_daemon_when_available(runner, isolated_dir, monkeypatch):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     daemon_output = json.dumps({
         "command": "import", "status": "success",
         "version": 1, "label": "foo",
     })
     monkeypatch.setattr(
-        "agentcad.daemon.send_request",
+        "evolve.daemon.send_request",
         lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
     )
     result = runner.invoke(cli, full_response_args(["import", "any.step"]))
@@ -681,7 +681,7 @@ def test_import_routes_through_daemon_when_available(runner, isolated_dir, monke
 def test_import_routes_no_diff_flag_through_daemon(
     runner, isolated_dir, monkeypatch
 ):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     requests = []
 
     def fake_send_request(message, **_kwargs):
@@ -692,7 +692,7 @@ def test_import_routes_no_diff_flag_through_daemon(
             "output": json.dumps({"command": "import", "status": "success"}),
         }
 
-    monkeypatch.setattr("agentcad.daemon.send_request", fake_send_request)
+    monkeypatch.setattr("evolve.daemon.send_request", fake_send_request)
     result = runner.invoke(cli, full_response_args([
         "import", "any.step", "--label", "fast", "--no-diff", "--no-view",
     ]))
@@ -706,11 +706,11 @@ def test_import_routes_no_diff_flag_through_daemon(
 def test_import_no_daemon_flag_skips_routing_and_spawn(
     runner, isolated_dir, monkeypatch
 ):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     socket_path = isolated_dir / "daemon.sock"
     pid_path = isolated_dir / "daemon.pid"
-    monkeypatch.setenv("AGENTCAD_SOCKET_PATH", str(socket_path))
-    monkeypatch.setenv("AGENTCAD_PID_PATH", str(pid_path))
+    monkeypatch.setenv("EVOLVE_SOCKET_PATH", str(socket_path))
+    monkeypatch.setenv("EVOLVE_PID_PATH", str(pid_path))
     route_calls: list[tuple] = []
     spawn_calls: list[tuple] = []
 
@@ -722,8 +722,8 @@ def test_import_no_daemon_flag_skips_routing_and_spawn(
         spawn_calls.append((a, kw))
         return {"spawned": True}
 
-    monkeypatch.setattr("agentcad.daemon.send_request", _track_route)
-    monkeypatch.setattr("agentcad.daemon.spawn_daemon_via_fork", _track_spawn)
+    monkeypatch.setattr("evolve.daemon.send_request", _track_route)
+    monkeypatch.setattr("evolve.daemon.spawn_daemon_via_fork", _track_spawn)
 
     _init_project(runner, isolated_dir)
     step = _box_step(isolated_dir)
@@ -740,7 +740,7 @@ def test_import_no_daemon_flag_skips_routing_and_spawn(
 def test_successful_import_without_flag_still_routes_then_spawns(
     runner, isolated_dir, monkeypatch
 ):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     route_calls: list[tuple] = []
     spawn_calls: list[tuple] = []
 
@@ -752,8 +752,8 @@ def test_successful_import_without_flag_still_routes_then_spawns(
         spawn_calls.append((a, kw))
         return {"spawned": True}
 
-    monkeypatch.setattr("agentcad.daemon.send_request", _track_route)
-    monkeypatch.setattr("agentcad.daemon.spawn_daemon_via_fork", _track_spawn)
+    monkeypatch.setattr("evolve.daemon.send_request", _track_route)
+    monkeypatch.setattr("evolve.daemon.spawn_daemon_via_fork", _track_spawn)
 
     _init_project(runner, isolated_dir)
     step = _box_step(isolated_dir)

@@ -10,10 +10,10 @@ import pytest
 from build123d import Box, Pos, Sphere, export_step
 from PIL import Image
 
-from agentcad.cli import cli
-from agentcad.mcp import server as mcp_server
-from agentcad.section import analyze_cavity_evidence, cut_shape_by_section
-from agentcad.viewer.config import build_viewer_config, parse_section_spec
+from evolve.cli import cli
+from evolve.mcp import server as mcp_server
+from evolve.section import analyze_cavity_evidence, cut_shape_by_section
+from evolve.viewer.config import build_viewer_config, parse_section_spec
 
 
 def _invoke(runner, *args, code=0):
@@ -89,7 +89,7 @@ def test_parse_section_spec_and_build_viewer_config():
 
     # Comment 2 regressions:
     # - Omitting 'enabled' in ViewerConfig.section defaults enabled=True.
-    from agentcad.viewer.config import normalize_viewer_config
+    from evolve.viewer.config import normalize_viewer_config
     norm_partial = normalize_viewer_config({"section": {"axis": "x", "offset_mm": 0.0}})
     assert norm_partial["section"] == {"enabled": True, "axis": "x", "offset_mm": 0.0}
 
@@ -149,7 +149,7 @@ def test_open_top_side_open_and_stepped_cavity_classifications():
 def test_three_lid_fixtures_cavity_and_section_discrimination(isolated_dir):
     """#332: Saved-geometry cavity analysis and B-rep sectioning cleanly separate
     open hollow lid, solid lookalike, and closed-bottom sealed internal void."""
-    from agentcad.step_io import load_cad_shape
+    from evolve.step_io import load_cad_shape
 
     fixtures = _build_three_lid_fixtures(isolated_dir)
     shapes = {name: load_cad_shape(path) for name, path in fixtures.items()}
@@ -202,7 +202,7 @@ def test_three_lid_fixtures_cavity_and_section_discrimination(isolated_dir):
 def test_cli_render_section_and_inspect_cavity_preserve_saved_model(runner, isolated_dir, monkeypatch):
     """CLI `render --section` and `inspect --cavity` prove geometry facts, render
     distinct cutaway/underside PNGs, and never mutate saved STEP files."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "cavity-cli", "--no-agent-setup")
     fixtures = _build_three_lid_fixtures(isolated_dir)
     hashes_before = {name: _sha256(path) for name, path in fixtures.items()}
@@ -285,7 +285,7 @@ def test_cli_render_section_and_inspect_cavity_preserve_saved_model(runner, isol
 def test_mcp_render_section_and_inspect_cavity(isolated_dir, monkeypatch):
     """MCP `render(..., section=...)`, `inspect(..., cavity=True)`, and `viewer(config=...)`
     round-trip saved-geometry cutaway evidence cleanly."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     from click.testing import CliRunner
 
     _invoke(CliRunner(), "init", "--name", "cavity-mcp", "--no-agent-setup")

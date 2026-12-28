@@ -1,9 +1,9 @@
-"""Tests for agentcad instructions install/show commands."""
+"""Tests for evolve instructions install/show commands."""
 
 import json
 
-from agentcad.cli import cli
-from agentcad.commands.instructions import END_MARKER, START_MARKER
+from evolve.cli import cli
+from evolve.commands.instructions import END_MARKER, START_MARKER
 
 
 def test_instructions_show_returns_managed_block(runner):
@@ -14,7 +14,7 @@ def test_instructions_show_returns_managed_block(runner):
     assert parsed["status"] == "success"
     assert START_MARKER in parsed["content"]
     assert END_MARKER in parsed["content"]
-    assert "agentcad --help" in parsed["content"]
+    assert "evolve --help" in parsed["content"]
 
 
 def test_instructions_install_creates_agents_when_no_instruction_file_exists(runner, isolated_dir):
@@ -26,7 +26,7 @@ def test_instructions_install_creates_agents_when_no_instruction_file_exists(run
     assert parsed["paths"] == [str(isolated_dir / "AGENTS.md")]
 
     content = (isolated_dir / "AGENTS.md").read_text()
-    assert "agentcad --help" in content
+    assert "evolve --help" in content
     assert content.count(START_MARKER) == 1
 
 
@@ -42,7 +42,7 @@ def test_instructions_install_auto_updates_existing_claude_file(runner, isolated
 
     content = claude.read_text()
     assert "Existing guidance." in content
-    assert "agentcad --help" in content
+    assert "evolve --help" in content
 
 
 def test_instructions_install_all_updates_agents_and_claude(runner, isolated_dir):

@@ -32,13 +32,13 @@ def truncated_step(tmp_path):
     return truncated
 
 
-def _agentcad_bin() -> Path:
-    return Path(sys.executable).parent / "agentcad"
+def _evolve_bin() -> Path:
+    return Path(sys.executable).parent / "evolve"
 
 
 def _run(*args, cwd=None):
     return subprocess.run(
-        [str(_agentcad_bin()), *args],
+        [str(_evolve_bin()), *args],
         capture_output=True, text=True, cwd=str(cwd) if cwd else None,
     )
 
@@ -69,7 +69,7 @@ class TestExportMalformedContract:
 
 class TestViewMalformedContract:
     def test_view_truncated_step_returns_clean_json(self, truncated_step):
-        # `agentcad view` opens a browser on success; on a malformed file
+        # `evolve view` opens a browser on success; on a malformed file
         # it should fail before reaching the browser launch with a clean
         # JSON envelope. We don't pass --no-browser (the flag may not
         # exist) — we just verify the JSON contract.

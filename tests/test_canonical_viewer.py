@@ -10,10 +10,10 @@ from urllib.request import ProxyHandler, Request, build_opener
 import pytest
 from build123d import Box, export_step
 
-from agentcad.viewer.snapshot import read_payload
-from agentcad.viewer import state as live
-from agentcad.cli import cli
-from agentcad.reviews import create_comment, list_comments
+from evolve.viewer.snapshot import read_payload
+from evolve.viewer import state as live
+from evolve.cli import cli
+from evolve.reviews import create_comment, list_comments
 
 
 def _make_step(path: Path, size=(20, 15, 10)) -> Path:
@@ -29,7 +29,7 @@ def _http_get(url: str, headers: dict | None = None):
 
 def test_view_auto_initializes_once_and_routes_through_live_http(runner, isolated_dir, monkeypatch):
     """Viewing a loose STEP outside an initialized project bootstraps once and serves live HTTP."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     step = _make_step(isolated_dir / "references" / "holder.step")
     opened = []
     monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
@@ -38,14 +38,14 @@ def test_view_auto_initializes_once_and_routes_through_live_http(runner, isolate
         # Bad input must NOT auto-initialize the directory.
         bad = runner.invoke(cli, ["view", "missing.step"])
         assert bad.exit_code == 1
-        assert not (isolated_dir / "agentcad.json").exists()
+        assert not (isolated_dir / "evolve.json").exists()
 
         # First valid view auto-initializes the project and opens canonical HTTP URL.
         first = runner.invoke(cli, ["view", str(step)])
         assert first.exit_code == 0, first.output
         data = json.loads(first.stdout)
         assert data["project_initialized"] is True
-        assert (isolated_dir / "agentcad.json").is_file()
+        assert (isolated_dir / "evolve.json").is_file()
         assert data["url"].startswith("http://127.0.0.1:")
         assert "?view=" not in data["url"]
         assert "?view=" in data["project_viewer"]["pinned_url"]
@@ -76,8 +76,8 @@ def test_view_auto_initializes_once_and_routes_through_live_http(runner, isolate
 
 
 def test_view_on_recorded_version_enriches_parts_and_preview(runner, isolated_dir, monkeypatch):
-    """`agentcad view v1/output.step` must not strip recorded parts or context."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    """`evolve view v1/output.step` must not strip recorded parts or context."""
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     try:
         assert runner.invoke(cli, ["init", "--name", "parts-enrich", "--no-agent-setup"]).exit_code == 0
         (isolated_dir / "model.py").write_text(
@@ -104,7 +104,7 @@ def test_view_on_recorded_version_enriches_parts_and_preview(runner, isolated_di
 
 def test_canonical_view_route_rejects_tampered_bytes_and_bad_tokens(runner, isolated_dir, monkeypatch):
     """Canonical /views/<id>/viewer.html enforces integrity and token authorization."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     step = _make_step(isolated_dir / "part.step")
     try:
         res = runner.invoke(cli, ["view", str(step)])
@@ -114,7 +114,7 @@ def test_canonical_view_route_rejects_tampered_bytes_and_bad_tokens(runner, isol
         view_id = data["project_viewer"]["view_id"]
 
         # Tampering with the stored view HTML triggers 503 integrity failure.
-        stored = isolated_dir / ".agentcad" / "views" / f"{view_id}.html"
+        stored = isolated_dir / ".evolve" / "views" / f"{view_id}.html"
         stored.write_text("tampered", encoding="utf-8")
         with pytest.raises(HTTPError) as exc:
             _http_get(direct_url)
@@ -126,7 +126,7 @@ def test_canonical_view_route_rejects_tampered_bytes_and_bad_tokens(runner, isol
         with pytest.raises(HTTPError) as exc:
             _http_get(
                 f"http://127.0.0.1:{port}/projects/{token}/review/comments",
-                headers={"X-AgentCAD-Review-Token": "0" * 64},
+                headers={"X-Evolve-Review-Token": "0" * 64},
             )
         assert exc.value.code == 403
     finally:
@@ -178,8 +178,8 @@ def test_reviews_validate_and_persist_retained_revision_identity(runner, isolate
 
 
 def test_retained_revision_view_returns_canonical_url_and_review_context(runner, isolated_dir, monkeypatch):
-    """`agentcad view r_<id> --experimental-changes` returns canonical HTTP url and viewer_context."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    """`evolve view r_<id> --experimental-changes` returns canonical HTTP url and viewer_context."""
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     try:
         assert runner.invoke(cli, ["init", "--name", "exp-view", "--no-agent-setup"]).exit_code == 0
         (isolated_dir / "model.py").write_text('show_object(Box(30, 20, 8), id="lid")\n')
@@ -225,7 +225,7 @@ def test_retained_revision_view_returns_canonical_url_and_review_context(runner,
 
 def test_view_respects_build_dir_recovery_and_corrupt_manifest(runner, isolated_dir, monkeypatch):
     """`ensure_project_for_view()` must not bypass --build-dir recovery or ignore corrupt manifests."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     assert runner.invoke(cli, ["init", "--name", "real-project", "--no-agent-setup"]).exit_code == 0
     step = _make_step(isolated_dir / "part.step")
 
@@ -240,7 +240,7 @@ def test_view_respects_build_dir_recovery_and_corrupt_manifest(runner, isolated_
     assert not mistaken.exists()
 
     # Corrupt manifest in the active project must fail with invalid_manifest.
-    (isolated_dir / "agentcad.json").write_text("{corrupt json", encoding="utf-8")
+    (isolated_dir / "evolve.json").write_text("{corrupt json", encoding="utf-8")
     corrupt = runner.invoke(cli, ["view", str(step)])
     assert corrupt.exit_code == 1
     assert json.loads(corrupt.stdout)["reason"] == "invalid_manifest"
@@ -248,7 +248,7 @@ def test_view_respects_build_dir_recovery_and_corrupt_manifest(runner, isolated_
 
 def test_pinned_heartbeats_do_not_satisfy_open_and_unpinned_tabs_reuse(runner, isolated_dir, monkeypatch):
     """Pinned ?view=/?version= heartbeats never satisfy /open; unpinned tabs reuse across view and run."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     step = _make_step(isolated_dir / "part.step")
     opened = []
     monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
@@ -291,7 +291,7 @@ def test_pinned_heartbeats_do_not_satisfy_open_and_unpinned_tabs_reuse(runner, i
 
 def test_initial_build_and_parts_view_offline_snapshots_embed_scoped_live_urls(runner, isolated_dir, monkeypatch):
     """Fresh v1/viewer.html embeds ?version=1 live_url; parts view embeds ?view=<id> live_url."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "fresh-runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "fresh-runtime"))
     try:
         assert runner.invoke(cli, ["init", "--name", "offline-links", "--no-agent-setup"]).exit_code == 0
         (isolated_dir / "model.py").write_text(
@@ -320,12 +320,12 @@ def test_initial_build_and_parts_view_offline_snapshots_embed_scoped_live_urls(r
 def test_diff_visual_loose_steps_auto_initializes_and_respects_build_dir_recovery(
     runner, isolated_dir, monkeypatch
 ):
-    """`diff a.step b.step --visual` bootstraps agentcad.json so review CLI works,
+    """`diff a.step b.step --visual` bootstraps evolve.json so review CLI works,
     and preserves build_root_not_initialized protection for mistaken --build-dir."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     step_a = _make_step(isolated_dir / "a.step", size=(20, 15, 10))
     step_b = _make_step(isolated_dir / "b.step", size=(30, 18, 12))
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()
     try:
         res = runner.invoke(cli, ["diff", str(step_a), str(step_b), "--visual", "--no-daemon"])
         assert res.exit_code == 0, res.output
@@ -334,7 +334,7 @@ def test_diff_visual_loose_steps_auto_initializes_and_respects_build_dir_recover
         assert data["visual"]["project_initialized"] is True
         assert data["visual"]["url"].startswith("http://127.0.0.1:")
         assert data["visual"]["viewer_capabilities"]["comments_enabled"] is True
-        assert (isolated_dir / "agentcad.json").is_file()
+        assert (isolated_dir / "evolve.json").is_file()
 
         listed = runner.invoke(cli, ["review", "list"])
         assert listed.exit_code == 0, listed.output
@@ -359,7 +359,7 @@ def test_diff_visual_loose_steps_auto_initializes_and_respects_build_dir_recover
 
 
 def test_view_recorded_version_step_preserves_named_part_glb(runner, isolated_dir, monkeypatch):
-    """`agentcad view vN/output.step` must reuse the recorded version's named output.glb
+    """`evolve view vN/output.step` must reuse the recorded version's named output.glb
     (preserving Part control node names) rather than overwriting it with unnamed SOLID meshes,
     and also recover named part nodes when run used --no-view."""
     import struct
@@ -370,7 +370,7 @@ def test_view_recorded_version_step_preserves_named_part_glb(runner, isolated_di
         gltf = json.loads(raw[20 : 20 + length])
         return [n.get("name") for n in gltf.get("nodes", []) if n.get("name")]
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     monkeypatch.setattr("webbrowser.open", lambda _url: True)
     try:
         assert runner.invoke(cli, ["init", "--name", "glb-preserve", "--no-agent-setup"]).exit_code == 0

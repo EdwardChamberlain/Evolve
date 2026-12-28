@@ -22,7 +22,7 @@ def isolated_dir(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_daemon(monkeypatch):
-    monkeypatch.setenv("AGENTCAD_DAEMON", "1")
+    monkeypatch.setenv("EVOLVE_DAEMON", "1")
 
 
 @pytest.fixture(autouse=True)
@@ -68,5 +68,5 @@ def b3d_step(runner, b3d_project):
 
 
 def cli_app():
-    from agentcad.cli import cli
+    from evolve.cli import cli
     return cli

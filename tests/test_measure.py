@@ -5,7 +5,7 @@ from pathlib import Path
 from build123d import Box, Cylinder, Pos, Compound, Face, Shell, export_step
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 _REAL_WORLD_FIXTURES = Path(__file__).parent / "fixtures" / "real_world"
@@ -143,7 +143,7 @@ class TestMeasureCommand:
         ]
 
     def test_measure_reports_cadgenbench_101_known_diameter_buckets(self, runner):
-        step = _REAL_WORLD_FIXTURES / "cadgenbench_101_agentcad.step"
+        step = _REAL_WORLD_FIXTURES / "cadgenbench_101_evolve.step"
         result = runner.invoke(cli, ["measure", str(step)])
         assert result.exit_code == 0, result.output
         parsed = json.loads(result.stdout)
@@ -346,7 +346,7 @@ class TestMeasureDaemonRouting:
     def test_measure_routes_through_daemon_when_available(
         self, runner, isolated_dir, monkeypatch
     ):
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         daemon_output = json.dumps({
             "command": "measure",
             "status": "success",
@@ -354,7 +354,7 @@ class TestMeasureDaemonRouting:
             "feature_summary": {"face_count": 6, "edge_count": 12},
         })
         monkeypatch.setattr(
-            "agentcad.daemon.send_request",
+            "evolve.daemon.send_request",
             lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
         )
         result = runner.invoke(cli, ["measure", "any.step"])
@@ -367,14 +367,14 @@ class TestMeasureDaemonRouting:
         self, runner, isolated_dir, monkeypatch
     ):
         step = _box_step(isolated_dir)
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         calls = []
 
         def _track(*a, **kw):
             calls.append((a, kw))
             return None
 
-        monkeypatch.setattr("agentcad.daemon.send_request", _track)
+        monkeypatch.setattr("evolve.daemon.send_request", _track)
         result = runner.invoke(cli, ["measure", str(step), "--no-daemon"])
         assert result.exit_code == 0, result.output
         parsed = json.loads(result.stdout)

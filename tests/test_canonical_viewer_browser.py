@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from build123d import Box, Pos, export_step
 
-from agentcad.viewer import state as live
-from agentcad.cli import cli
-from agentcad.reviews import list_comments
+from evolve.viewer import state as live
+from evolve.cli import cli
+from evolve.reviews import list_comments
 
 from .workbench import choose_view
 
@@ -25,7 +25,7 @@ def _invoke(runner, *args, code=0):
 def _wait_for_active_frame(page):
     page.wait_for_function(
         "() => { const f = document.querySelector('iframe:not(.pending)'); "
-        "return Boolean(f && f.contentWindow && f.contentWindow.agentcadViewer?.debugState().ready); }",
+        "return Boolean(f && f.contentWindow && f.contentWindow.evolveViewer?.debugState().ready); }",
         timeout=60000,
     )
     return page.locator("iframe:not(.pending)").element_handle().content_frame()
@@ -38,11 +38,11 @@ def test_retained_revision_supports_live_comments_without_mutating_acceptance(
     engine, runner, isolated_dir, monkeypatch
 ):
     """#328: Retained revisions inside the live viewer enable Comments with exact revision binding."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "retained-comments", "--no-agent-setup")
     script = isolated_dir / "model.py"
     script.write_text('show_object(Box(40, 30, 10), id="lid", name="Lid")\n')
@@ -76,7 +76,7 @@ def test_retained_revision_supports_live_comments_without_mutating_acceptance(
             )
             frame = _wait_for_active_frame(page)
             assert frame.locator("#new-comment-btn").is_enabled()
-            assert frame.evaluate("window.agentcadViewer.reviewDebugState().enabled") is True
+            assert frame.evaluate("window.evolveViewer.reviewDebugState().enabled") is True
 
             frame.click("#tab-comments")
             frame.click("#new-comment-btn")
@@ -138,11 +138,11 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
 ):
     """#290: `view <step>` auto-inits and enables live comments; `parts view` enables comments;
     `file://` snapshot displays a clear offline banner with live-viewer handoff."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     ref_step = isolated_dir / "references" / "holder-hopper-and-scoop.step"
     ref_step.parent.mkdir(parents=True, exist_ok=True)
     export_step(Box(40, 30, 15), str(ref_step))
@@ -158,7 +158,7 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            # 1. Canonical live viewer from `agentcad view references/...step`: Comments works!
+            # 1. Canonical live viewer from `evolve view references/...step`: Comments works!
             page.goto(viewed["url"])
             frame = _wait_for_active_frame(page)
             assert frame.locator("#new-comment-btn").is_enabled()
@@ -175,7 +175,7 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
             assert listed["count"] == 1
             assert "scoop resting notch" in listed["comments"][0]["text"]
 
-            # 2. Running `agentcad run` reuses the SAME open live tab (reused=True) and swaps
+            # 2. Running `evolve run` reuses the SAME open live tab (reused=True) and swaps
             #    automatically from the viewed STEP to v1 without leaving the user stuck on the old preview.
             (isolated_dir / "assembly.py").write_text(
                 'show_object(Box(30, 20, 6), id="base", name="Base")\n'
@@ -190,7 +190,7 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
             frame = _wait_for_active_frame(page)
             assert frame.locator("#new-comment-btn").is_enabled()
 
-            # 3. `agentcad parts view` ALSO reuses the same live tab and preserves its isolated part state.
+            # 3. `evolve parts view` ALSO reuses the same live tab and preserves its isolated part state.
             parts_view = _invoke(runner, "parts", "view", "assy", "--isolate", "lid", "--ghost-rest")
             assert parts_view["url"] == viewed["url"]
             assert parts_view["project_viewer"]["reused"] is True
@@ -201,8 +201,8 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
             )
             frame = _wait_for_active_frame(page)
             assert frame.locator("#new-comment-btn").is_enabled()
-            assert frame.evaluate("window.agentcadViewer.reviewDebugState().enabled") is True
-            state = frame.evaluate("window.agentcadViewer.debugState()")
+            assert frame.evaluate("window.evolveViewer.reviewDebugState().enabled") is True
+            state = frame.evaluate("window.evolveViewer.debugState()")
             parts_by_id = {p["id"]: p for p in state["parts"]}
             assert parts_by_id["lid"]["isolated"] is True
             assert state["ghost_rest"] is True
@@ -237,7 +237,7 @@ def test_view_loose_step_parts_view_and_offline_snapshot_handoff(
                 timeout=60000,
             )
             pinned_frame = _wait_for_active_frame(snapshot_page)
-            pinned_state = pinned_frame.evaluate("window.agentcadViewer.debugState()")
+            pinned_state = pinned_frame.evaluate("window.evolveViewer.debugState()")
             assert {p["id"]: p for p in pinned_state["parts"]}["lid"]["isolated"] is True
 
             # Verify v1 offline snapshot opens pinned ?version=1 (not v2).
@@ -269,12 +269,12 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
     """Explicit view_id handoffs (diff --overlay, view --measure, parts view, loose STEP)
     must not have their mode or auto-fit camera clobbered when reusing an open live tab,
     while incremental run vN -> vN+1 still preserves mode and camera."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     import math
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "handoff-mode-smoke", "--no-agent-setup")
     (isolated_dir / "assembly.py").write_text(
         'show_object(Box(30, 20, 6), id="base", name="Base")\n'
@@ -302,7 +302,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
             )
             frame = _wait_for_active_frame(page)
             choose_view(frame, "#btn-single-b")
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-b"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-b"
 
             # 1. `diff 1 2 --visual --overlay` on an open single-b tab must open in overlay mode.
             diff_res = _invoke(runner, "diff", "1", "2", "--visual", "--overlay", "--no-daemon")
@@ -312,7 +312,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
             assert frame.locator("#overlay-controls").is_visible()
             # The inspector says what changed and lists the previous version's parts.
             frame.click("#tab-changes")
@@ -322,7 +322,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
             assert frame.locator("#parts-previous").is_visible()
             assert frame.locator("#parts-previous-list li").count() == 2
             choose_view(frame, "#btn-overlay")
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
 
             # 2. `view <step> --measure` on the open overlay tab must open in spec mode
             #    with #spec-panel visible and NO fallback warning.
@@ -334,13 +334,13 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            assert frame.evaluate("window.agentcadViewer.debugState().tab") == "checks"
+            assert frame.evaluate("window.evolveViewer.debugState().tab") == "checks"
             assert frame.locator("#spec-panel").is_visible()
             assert "Previous mode unavailable" not in page.locator("#status").text_content()
 
             # 3. `parts view --isolate lid --ghost-rest` must open with `lid` isolated.
             frame.click("#tab-parts")
-            assert frame.evaluate("window.agentcadViewer.debugState().tab") == "parts"
+            assert frame.evaluate("window.evolveViewer.debugState().tab") == "parts"
             parts_res = _invoke(
                 runner, "parts", "view", "assy-v2", "--isolate", "lid", "--ghost-rest"
             )
@@ -350,7 +350,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            parts_state = frame.evaluate("window.agentcadViewer.debugState()")
+            parts_state = frame.evaluate("window.evolveViewer.debugState()")
             assert parts_state["mode"] == "single-a"
             assert frame.locator("#canvas").is_visible()
             # Single-model view must hide #btn-single-b (no duplicate Current | Current tabs).
@@ -375,7 +375,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
             # Clicking Hide in the Parts tab must actually hide lid's 3D meshes even after
             # `view v2/output.step` ran earlier (regression: view must not clobber named output.glb).
             frame.locator('#parts-list [data-part-id="lid"] [data-action="hide"]').click()
-            after_hide = {p["id"]: p for p in frame.evaluate("window.agentcadViewer.debugState().parts")}
+            after_hide = {p["id"]: p for p in frame.evaluate("window.evolveViewer.debugState().parts")}
             assert after_hide["lid"]["hidden"] is True
             assert after_hide["lid"]["visible"] is False
 
@@ -390,7 +390,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            cam_huge = frame.evaluate("window.agentcadViewer.debugState().camera")
+            cam_huge = frame.evaluate("window.evolveViewer.debugState().camera")
             huge_dist = math.dist(cam_huge["position"], cam_huge["target"])
             assert huge_dist > small_dist * 3.0
             assert huge_dist > 300.0
@@ -407,8 +407,8 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
             )
             frame = _wait_for_active_frame(page)
             choose_view(frame, "#btn-overlay")
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
-            cam_v3 = frame.evaluate("window.agentcadViewer.debugState().camera")
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
+            cam_v3 = frame.evaluate("window.evolveViewer.debugState().camera")
 
             (isolated_dir / "assembly.py").write_text(
                 'show_object(Box(38, 22, 6), id="base", name="Base")\n'
@@ -420,7 +420,7 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            state_v4 = frame.evaluate("window.agentcadViewer.debugState()")
+            state_v4 = frame.evaluate("window.evolveViewer.debugState()")
             assert state_v4["mode"] == "overlay"
             assert math.dist(state_v4["camera"]["position"], cam_v3["position"]) < 1e-2
             assert not errors
@@ -435,15 +435,15 @@ def test_reused_live_tab_preserves_handoff_mode_and_camera_but_keeps_incremental
 def test_live_tab_steering_via_viewer_configure_and_draft_protection(
     engine, runner, isolated_dir, monkeypatch
 ):
-    """PR 2 (#290): `agentcad viewer configure` steers the open live tab in place
+    """PR 2 (#290): `evolve viewer configure` steers the open live tab in place
     (mode, camera preset, parts isolate/ghost, comments panel, handoff banner),
     waits while a human has an unsent comment draft, and does not clobber user
     state on subsequent incremental builds."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "steer-live-smoke", "--no-agent-setup")
     (isolated_dir / "assembly.py").write_text(
         'show_object(Box(30, 20, 6), id="base", name="Base")\n'
@@ -487,12 +487,12 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             nonce1 = cfg1["viewer_config"]["config_nonce"]
 
             frame.wait_for_function(
-                "n => window.agentcadViewer?.debugState()?.viewer_config?.config_nonce === n",
+                "n => window.evolveViewer?.debugState()?.viewer_config?.config_nonce === n",
                 arg=nonce1,
                 timeout=30000,
             )
             assert frame.evaluate("window.__steerMarker") == "same-iframe"
-            state1 = frame.evaluate("window.agentcadViewer.debugState()")
+            state1 = frame.evaluate("window.evolveViewer.debugState()")
             assert state1["mode"] == "overlay"
             assert state1["comments_open"] is True
             # Bottom camera places camera below target in Three.js Y-up space.
@@ -523,16 +523,16 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
                 timeout=20000,
             )
             assert frame.locator("#comment-text").input_value() == "Unsent human draft in progress"
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-b"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-b"
 
             # 3. Once the human cancels the draft, the queued config applies automatically!
             frame.click("#cancel-comment-btn")
             frame.wait_for_function(
-                "n => window.agentcadViewer?.debugState()?.viewer_config?.config_nonce === n",
+                "n => window.evolveViewer?.debugState()?.viewer_config?.config_nonce === n",
                 arg=nonce2,
                 timeout=30000,
             )
-            state2 = frame.evaluate("window.agentcadViewer.debugState()")
+            state2 = frame.evaluate("window.evolveViewer.debugState()")
             assert state2["mode"] == "single-a"
             assert state2["comments_open"] is False
             assert state2["camera"]["position"][1] > state2["camera"]["target"][1]
@@ -550,11 +550,11 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             )
             nonce3 = cfg3["viewer_config"]["config_nonce"]
             frame.wait_for_function(
-                "n => window.agentcadViewer?.debugState()?.viewer_config?.config_nonce === n",
+                "n => window.evolveViewer?.debugState()?.viewer_config?.config_nonce === n",
                 arg=nonce3,
                 timeout=30000,
             )
-            state3 = frame.evaluate("window.agentcadViewer.debugState()")
+            state3 = frame.evaluate("window.evolveViewer.debugState()")
             assert state3["mode"] == "single-b"
             assert state3["ghost_rest"] is True
             assert {p["id"]: p for p in state3["parts"]}["lid"]["isolated"] is True
@@ -565,12 +565,12 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
             cfg4 = _invoke(runner, "viewer", "configure", "--camera", "top")
             nonce4 = cfg4["viewer_config"]["config_nonce"]
             frame.wait_for_function(
-                "n => window.agentcadViewer?.debugState()?.viewer_config?.config_nonce === n",
+                "n => window.evolveViewer?.debugState()?.viewer_config?.config_nonce === n",
                 arg=nonce4,
                 timeout=30000,
             )
             assert frame.evaluate("window.__steerMarker") == "same-iframe"
-            state4 = frame.evaluate("window.agentcadViewer.debugState()")
+            state4 = frame.evaluate("window.evolveViewer.debugState()")
             assert state4["ghost_rest"] is False
             assert {p["id"]: p for p in state4["parts"]}["lid"]["isolated"] is False
             assert frame.locator("#agent-handoff-banner").count() == 0
@@ -585,18 +585,18 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
                 "--label", "Temporary banner",
             )
             frame.wait_for_function(
-                "n => window.agentcadViewer?.debugState()?.viewer_config?.config_nonce === n",
+                "n => window.evolveViewer?.debugState()?.viewer_config?.config_nonce === n",
                 arg=cfg5["viewer_config"]["config_nonce"],
                 timeout=30000,
             )
             assert frame.locator("#agent-handoff-banner").is_visible()
             _invoke(runner, "viewer", "configure", "--reset-config")
             frame.wait_for_function(
-                "() => window.agentcadViewer?.debugState()?.viewer_config === null",
+                "() => window.evolveViewer?.debugState()?.viewer_config === null",
                 timeout=30000,
             )
             assert frame.evaluate("window.__steerMarker") == "same-iframe"
-            state_reset = frame.evaluate("window.agentcadViewer.debugState()")
+            state_reset = frame.evaluate("window.evolveViewer.debugState()")
             assert state_reset["ghost_rest"] is False
             assert {p["id"]: p for p in state_reset["parts"]}["lid"]["isolated"] is False
             assert state_reset["comments_open"] is False
@@ -616,7 +616,7 @@ def test_live_tab_steering_via_viewer_configure_and_draft_protection(
                 timeout=60000,
             )
             frame = _wait_for_active_frame(page)
-            cam = frame.evaluate("window.agentcadViewer.debugState().camera")
+            cam = frame.evaluate("window.evolveViewer.debugState().camera")
             assert cam["target"] == pytest.approx([0, 80, 0], abs=1)
             assert cam["position"] == pytest.approx([0, 80, 35], abs=1)
             # Verify the center pixel of the rendered WebGL canvas is model geometry, not background.

@@ -13,10 +13,10 @@ import json
 
 import pytest
 
-from agentcad.commands.instructions import install_instructions, instructions_status
-from agentcad.commands.skill import install_skill, skill_status
-from agentcad.viewer.snapshot import read_payload, write_snapshot
-from agentcad.project import ProjectError
+from evolve.commands.instructions import install_instructions, instructions_status
+from evolve.commands.skill import install_skill, skill_status
+from evolve.viewer.snapshot import read_payload, write_snapshot
+from evolve.project import ProjectError
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_instruction_files_are_written_as_utf8(tmp_path, cp1252_default):
 
 def test_skill_file_is_written_as_utf8(tmp_path, cp1252_default):
     install_skill(tmp_path)
-    data = (tmp_path / ".claude" / "skills" / "agentcad" / "SKILL.md").read_bytes()
+    data = (tmp_path / ".claude" / "skills" / "evolve" / "SKILL.md").read_bytes()
     data.decode("utf-8")
     assert "\u2014".encode("utf-8") in data
     assert skill_status(tmp_path)["state"] == "current"
@@ -80,7 +80,7 @@ def test_legacy_cp1252_instruction_file_is_healed(tmp_path, cp1252_default):
     install_instructions(tmp_path, "agents")
     text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
     assert "Notes \u2014 keep me" in text
-    assert "<!-- agentcad:start -->" in text
+    assert "<!-- evolve:start -->" in text
 
 
 def test_status_reports_legacy_cp1252_file_without_crashing(tmp_path, cp1252_default):
@@ -89,7 +89,7 @@ def test_status_reports_legacy_cp1252_file_without_crashing(tmp_path, cp1252_def
 
 
 def test_legacy_cp1252_skill_is_reported_stale_and_healed(tmp_path, cp1252_default):
-    path = tmp_path / ".claude" / "skills" / "agentcad" / "SKILL.md"
+    path = tmp_path / ".claude" / "skills" / "evolve" / "SKILL.md"
     path.parent.mkdir(parents=True)
     path.write_bytes("Old skill \u2014 reinstall me\n".encode("cp1252"))
     assert skill_status(tmp_path)["state"] == "stale"
@@ -116,7 +116,7 @@ def test_instruction_install_preserves_notes_in_legacy_locale(
 
     text = path.read_text(encoding="utf-8")
     assert text.startswith(notes + "\n")
-    assert "<!-- agentcad:start -->" in text
+    assert "<!-- evolve:start -->" in text
     assert instructions_status(tmp_path)["state"] == "current"
 
 
@@ -142,7 +142,7 @@ def test_undecodable_instructions_leave_all_targets_untouched(
     assert {path: path.read_bytes() for path in before} == before
     assert instructions_status(tmp_path)["state"] == "stale"
 
-    skill = tmp_path / ".claude" / "skills" / "agentcad" / "SKILL.md"
+    skill = tmp_path / ".claude" / "skills" / "evolve" / "SKILL.md"
     skill.parent.mkdir(parents=True)
     skill.write_bytes(invalid)
     assert skill_status(tmp_path)["state"] == "stale"
@@ -152,7 +152,7 @@ def test_undecodable_instructions_leave_all_targets_untouched(
 def test_install_reports_encoding_error_as_json_without_modifying_notes(
     runner, isolated_dir, legacy_default
 ):
-    from agentcad.cli import cli
+    from evolve.cli import cli
 
     legacy_default("cp1251")
     path = isolated_dir / "AGENTS.md"

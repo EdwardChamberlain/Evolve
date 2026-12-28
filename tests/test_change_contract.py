@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from agentcad import change_contract as contract
+from evolve import change_contract as contract
 
 BRACKET = b"""from build123d import *
 plate = Box(60, 30, 6) - Cylinder(6, 12)

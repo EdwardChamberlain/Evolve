@@ -2,7 +2,7 @@ import json
 
 from build123d import Box, Pos, Compound, export_step
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _make_step(directory, name="output.step"):
@@ -63,11 +63,11 @@ class TestInspectCommand:
         assert result.exit_code == 0, result.output
         parsed = json.loads(result.stdout)
         assert len(parsed["next_actions"]) == 2
-        assert parsed["next_actions"][0].startswith("agentcad import ")
+        assert parsed["next_actions"][0].startswith("evolve import ")
         assert "create edit.py" in parsed["next_actions"][0]
-        assert "agentcad inspect" in parsed["next_actions"][1]
+        assert "evolve inspect" in parsed["next_actions"][1]
         assert "--ids" in parsed["next_actions"][1]
-        assert parsed["more_at"] == "agentcad docs editing"
+        assert parsed["more_at"] == "evolve docs editing"
 
     def test_versioned_inspect_does_not_recommend_reimport(
         self, runner, isolated_dir
@@ -75,7 +75,7 @@ class TestInspectCommand:
         version_dir = isolated_dir / "v1_baseline"
         version_dir.mkdir()
         step = _make_step(version_dir)
-        (isolated_dir / "agentcad.json").write_text(json.dumps({
+        (isolated_dir / "evolve.json").write_text(json.dumps({
             "name": "project",
             "versions": [{"version": 1, "path": "v1_baseline/"}],
         }))
@@ -85,10 +85,10 @@ class TestInspectCommand:
         assert result.exit_code == 0, result.output
         parsed = json.loads(result.stdout)
         joined = " ".join(parsed["next_actions"])
-        assert "agentcad import" not in joined
-        assert "agentcad view" in joined
-        assert "agentcad measure" in joined
-        assert parsed["more_at"] == "agentcad docs inspect"
+        assert "evolve import" not in joined
+        assert "evolve view" in joined
+        assert "evolve measure" in joined
+        assert parsed["more_at"] == "evolve docs inspect"
 
     def test_versioned_inspect_ids_does_not_recommend_reimport(
         self, runner, isolated_dir
@@ -96,7 +96,7 @@ class TestInspectCommand:
         version_dir = isolated_dir / "v1_baseline"
         version_dir.mkdir()
         step = _make_step(version_dir)
-        (isolated_dir / "agentcad.json").write_text(json.dumps({
+        (isolated_dir / "evolve.json").write_text(json.dumps({
             "name": "project",
             "versions": [{"version": 1, "path": "v1_baseline/"}],
         }))
@@ -108,21 +108,21 @@ class TestInspectCommand:
         assert result.exit_code == 0, result.output
         parsed = json.loads(result.stdout)
         joined = " ".join(parsed["next_actions"])
-        assert "agentcad import" not in joined
-        assert "agentcad docs editing" in joined
+        assert "evolve import" not in joined
+        assert "evolve docs editing" in joined
 
     def test_malformed_manifest_does_not_break_inspect_guidance(
         self, runner, isolated_dir
     ):
         step = _make_step(isolated_dir, "input.step")
-        (isolated_dir / "agentcad.json").write_text("[]")
+        (isolated_dir / "evolve.json").write_text("[]")
 
         result = runner.invoke(cli, ["inspect", str(step), "--no-daemon"])
 
         assert result.exit_code == 0, result.output
         parsed = json.loads(result.stdout)
         assert parsed["status"] == "success"
-        assert parsed["next_actions"][0].startswith("agentcad import ")
+        assert parsed["next_actions"][0].startswith("evolve import ")
 
     def test_inspect_reports_solid_count(self, runner, isolated_dir):
         step = _make_step(isolated_dir)
@@ -290,12 +290,12 @@ class TestInspectEditRisk:
 # --- Daemon routing (#177) ---
 
 class TestInspectDaemonRouting:
-    """`agentcad inspect` routes through the daemon when one is running,
-    same contract as `agentcad run`. Without this, a workflow that runs
+    """`evolve inspect` routes through the daemon when one is running,
+    same contract as `evolve run`. Without this, a workflow that runs
     `run` → `inspect` pays the OCP startup cost twice."""
 
     def test_inspect_routes_through_daemon_when_available(self, runner, isolated_dir, monkeypatch):
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         daemon_output = json.dumps({
             "command": "inspect",
             "status": "success",
@@ -303,7 +303,7 @@ class TestInspectDaemonRouting:
             "face_count": 6, "edge_count": 12, "is_valid": True,
         })
         monkeypatch.setattr(
-            "agentcad.daemon.send_request",
+            "evolve.daemon.send_request",
             lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
         )
         result = runner.invoke(cli, ["inspect", "any.step"])
@@ -320,12 +320,12 @@ class TestInspectDaemonRouting:
 
     def test_inspect_no_daemon_flag_skips_routing(self, runner, isolated_dir, monkeypatch):
         step = _make_step(isolated_dir)
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         calls: list[tuple] = []
         def _track(*a, **kw):
             calls.append((a, kw))
             return None
-        monkeypatch.setattr("agentcad.daemon.send_request", _track)
+        monkeypatch.setattr("evolve.daemon.send_request", _track)
         result = runner.invoke(cli, ["inspect", str(step), "--no-daemon"])
         assert result.exit_code == 0, result.stdout
         parsed = json.loads(result.stdout)

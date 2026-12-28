@@ -2,8 +2,8 @@
 
 import pytest
 
-from agentcad.core_build import delivery_readiness
-from agentcad.validation import LAYERS
+from evolve.core_build import delivery_readiness
+from evolve.validation import LAYERS
 
 
 def passing_report():

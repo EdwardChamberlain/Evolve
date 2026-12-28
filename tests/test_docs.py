@@ -5,7 +5,7 @@ import shlex
 
 from build123d import Compound
 from click.testing import CliRunner
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 # Only the porting guide may show CadQuery code; anywhere else an agent could
@@ -80,9 +80,9 @@ def test_docs_recipes_section_indexes_the_pcb_enclosure(runner, isolated_dir):
     content = data["content"]
     assert "recipes/pcb_enclosure/" in content
     assert "cp -r recipes/pcb_enclosure" in content
-    assert "agentcad init --name pcb-enclosure" in content
-    assert "agentcad run example.py --label pcb_v1 --render iso" in content
-    assert "agentcad check-spec" in content
+    assert "evolve init --name pcb-enclosure" in content
+    assert "evolve run example.py --label pcb_v1 --render iso" in content
+    assert "evolve check-spec" in content
     assert "physical board fit" in content
     assert "screw length" in content
     assert "hardware selection" in content
@@ -121,8 +121,8 @@ def test_docs_recovery_section_is_explicit_and_non_destructive(runner):
     result = runner.invoke(cli, ["docs", "recovery"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
-    assert "agentcad context" in content
-    assert "agentcad recover v3_edit" in content
+    assert "evolve context" in content
+    assert "evolve recover v3_edit" in content
     assert "--make-current" in content
     assert "never deletes" in content
     assert "source files" in content
@@ -340,7 +340,7 @@ def test_docs_parts_mentions_review_viewers(runner):
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
 
-    assert "agentcad parts view" in content
+    assert "evolve parts view" in content
     assert "--isolate front_leg" in content
     assert "--isolate-group frame" in content
     assert "--ghost-rest" in content
@@ -356,7 +356,7 @@ def test_docs_parts_mentions_review_viewers(runner):
 
 
 def test_docs_works_without_project(runner, isolated_dir):
-    # No agentcad.json in isolated_dir
+    # No evolve.json in isolated_dir
     result = runner.invoke(cli, ["docs"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)
@@ -373,7 +373,7 @@ def test_docs_quickstart_section(runner):
     content = data["content"]
     assert "show_object" in content
     assert "Box(10, 20, 5)" in content
-    assert "agentcad init --name myproject" in content
+    assert "evolve init --name myproject" in content
 
 
 def test_docs_default_quickstart_uses_build123d_without_runtime_flag(runner):
@@ -381,7 +381,7 @@ def test_docs_default_quickstart_uses_build123d_without_runtime_flag(runner):
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
     assert "Quickstart (build123d)" in content
-    assert "agentcad init --name myproject" in content
+    assert "evolve init --name myproject" in content
     assert "--runtime build123d" not in content
     assert "Box(10, 20, 5)" in content
 
@@ -390,7 +390,7 @@ def test_docs_default_workflow_does_not_require_build123d_flag(runner):
     result = runner.invoke(cli, ["docs", "workflow"])
     assert result.exit_code == 0
     content = json.loads(result.stdout)["content"]
-    assert "agentcad init --name myproject" in content
+    assert "evolve init --name myproject" in content
     assert "--runtime build123d" not in content
 
 
@@ -454,7 +454,7 @@ def test_docs_commands_mentions_no_diff_fast_path(runner):
     content = json.loads(result.stdout)["content"]
     assert "--no-diff" in content
     assert "--no-preview --no-diff --no-view" in content
-    assert "agentcad diff" in content
+    assert "evolve diff" in content
     assert "meta.json" in content
 
 
@@ -480,7 +480,7 @@ def test_docs_schemas_explains_observable_comparison_phases(runner):
     assert "Source panels are captured once" in content
     assert "reuses those pixels" in content
     assert "independent of display material and lighting" in content
-    assert "AGENTCAD_DIFF_TIMEOUT_S" in content
+    assert "EVOLVE_DIFF_TIMEOUT_S" in content
     assert "terminable worker" in content
     assert "method=approximate_voxel_volume" in content
     assert "comparison_3d.exact_attempt" in content
@@ -501,7 +501,7 @@ def test_docs_commands_mentions_exact_comparison_budget(runner):
     content = json.loads(result.output)["content"]
 
     assert "30s default worker budget" in content
-    assert "AGENTCAD_DIFF_TIMEOUT_S" in content
+    assert "EVOLVE_DIFF_TIMEOUT_S" in content
 
 
 # --- M19: Colored GLB in export docs ---
@@ -614,7 +614,7 @@ def test_docs_daemon_section(runner):
     assert "exits 124" in lower_content
     assert "daemon_response_timeout" in lower_content
     assert "retry_safe=false" in lower_content
-    assert "agentcad context" in lower_content
+    assert "evolve context" in lower_content
     assert "before retrying" in lower_content
     assert "any daemon-routed" in lower_content
 
@@ -662,7 +662,7 @@ def test_docs_measure_section(runner):
     assert result.exit_code == 0
     data = json.loads(result.stdout)
     content = data["content"]
-    assert "agentcad measure" in content
+    assert "evolve measure" in content
     assert "diameter" in content
     assert "cylindrical_features" in content
     assert "not a manufacturing tolerance" in content
@@ -770,7 +770,7 @@ def test_docs_build123d_editing_starts_with_imported_part_contract(runner):
     assert "xc, yc, zc = bbox_point(base)" in content
     assert "xmax, ymax, zmax = bbox_point(base, 'max', 'max', 'max')" in content
     assert "xlen, ylen, zlen = bbox_size(base)" in content
-    assert "from agentcad.api import bbox_point, bbox_size" in content
+    assert "from evolve.api import bbox_point, bbox_size" in content
     assert "bounds.center().X" in content
     assert content.index("Imported-part contract") < content.index("1. Import the file")
 
@@ -799,7 +799,7 @@ def test_docs_patterns_wire_winding(runner):
 
 def test_docs_patterns_mixed_edge_wire(runner):
     """The hand-built wire in the patterns docs runs as written."""
-    from agentcad.runners.build123d import execute
+    from evolve.runners.build123d import execute
 
     content = json.loads(runner.invoke(cli, ["docs", "patterns"]).stdout)["content"]
     block = content.split("then make a face:\n", 1)[1].split("    make_face()", 1)[0]
@@ -842,7 +842,7 @@ def test_docs_example3_is_buildable(runner, isolated_dir):
     parsed = json.loads(result.stdout)
     # Subtractive cylinder-blank recipe, not the broken Face(Wire(involute)) path.
     assert "Cylinder(radius=tip_radius" in parsed["content"]
-    from agentcad.runners.build123d import execute
+    from evolve.runners.build123d import execute
 
     example = parsed["content"].split("Example 3", 1)[1].split("\n", 1)[1]
     result = execute(textwrap.dedent(example.split("  Run:", 1)[0]))

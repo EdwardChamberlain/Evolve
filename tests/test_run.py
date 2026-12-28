@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.viewer.snapshot import read_payload
-from agentcad.cli import cli
-from agentcad.manifest import MANIFEST_FILE
+from evolve.viewer.snapshot import read_payload
+from evolve.cli import cli
+from evolve.manifest import MANIFEST_FILE
 
 
 SIMPLE_BOX_SCRIPT = """\
@@ -106,7 +106,7 @@ def test_run_no_manifest_error(runner, isolated_dir):
     parsed = json.loads(result.stdout)
     assert parsed["command"] == "run"
     assert parsed["status"] == "error"
-    assert "agentcad.json" in parsed["message"]
+    assert "evolve.json" in parsed["message"]
 
 
 def test_run_script_not_found_error(runner, isolated_dir):
@@ -121,7 +121,7 @@ def test_run_script_not_found_error(runner, isolated_dir):
 
 def test_run_rejects_unsupported_export_format(runner, isolated_dir):
     """`run --export ply` must reject the unknown format the way
-    `agentcad export` does — before allocating a version or writing artifacts —
+    `evolve export` does — before allocating a version or writing artifacts —
     instead of succeeding with no ply output. Rejection happens before any
     CAD kernel import, so this runs without build123d installed."""
     _init_project(runner)
@@ -163,7 +163,7 @@ def test_run_reports_every_unsupported_export_format(runner, isolated_dir):
 def test_run_rejects_unsupported_export_format_for_cad_file_input(
     runner, isolated_dir
 ):
-    """CAD-file inputs suffix-dispatch to `agentcad import` before _run_impl,
+    """CAD-file inputs suffix-dispatch to `evolve import` before _run_impl,
     so --export validation must happen before that dispatch — otherwise
     `run model.step --export ply` silently imports instead of erroring."""
     _init_project(runner)
@@ -355,12 +355,12 @@ def test_run_timeout_during_script_execution_reports_phase(
     _init_project(runner)
     _write_script(isolated_dir)
 
-    from agentcad.runners import build123d as script_runner
+    from evolve.runners import build123d as script_runner
 
     def slow_execute(*_args, **_kwargs):
         time.sleep(1)
 
-    monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0.1")
+    monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "0.1")
     monkeypatch.setattr(script_runner, "validate", lambda _source: [])
     monkeypatch.setattr(script_runner, "execute", slow_execute)
 
@@ -389,18 +389,18 @@ def test_run_timeout_during_step_export_reports_completed_phases(
 
     # Warm the CAD imports and first version with the watchdog disabled so the
     # short test timeout below is only exercising the post-script export phase.
-    monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0")
+    monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "0")
     warmup = runner.invoke(
         cli, ["run", "script.py", "--output", "warmup", "--no-preview", "--no-daemon"]
     )
     assert warmup.exit_code == 0, warmup.output
 
-    from agentcad.runners import build123d as script_runner
+    from evolve.runners import build123d as script_runner
 
     def slow_export_step(*_args, **_kwargs):
         time.sleep(1)
 
-    monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0.1")
+    monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "0.1")
     monkeypatch.setattr(script_runner, "export_step", slow_export_step)
 
     result = runner.invoke(
@@ -437,7 +437,7 @@ def test_run_preview_failure_preserves_registered_core(
         raise RuntimeError("injected preview failure")
 
     monkeypatch.setattr(
-        "agentcad.render.render_preview_sheet",
+        "evolve.render.render_preview_sheet",
         fail_preview,
     )
 
@@ -468,20 +468,20 @@ def test_run_preview_timeout_preserves_registered_core(
 
     # Keep a prior version, then inject at the preview boundary. A tiny real
     # watchdog can expire during export/inventory on a busy machine instead.
-    monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0")
+    monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "0")
     warmup = runner.invoke(cli, [
         "run", "script.py", "--output", "warmup", "--no-preview",
         "--no-view", "--no-daemon",
     ])
     assert warmup.exit_code == 0, warmup.output
 
-    from agentcad.commands.run import _handle_run_timeout
+    from evolve.commands.run import _handle_run_timeout
 
     def timed_out_preview(*_args, **_kwargs):
         _handle_run_timeout(None, None)
 
     monkeypatch.setattr(
-        "agentcad.render.render_preview_sheet",
+        "evolve.render.render_preview_sheet",
         timed_out_preview,
     )
 
@@ -508,27 +508,27 @@ def test_run_preview_timeout_preserves_registered_core(
     [
         (
             "mesh_exports",
-            "agentcad.runners.build123d.export_stl",
+            "evolve.runners.build123d.export_stl",
             ["--export", "stl", "--no-preview"],
         ),
         (
             "renders",
-            "agentcad.render.render_shape",
+            "evolve.render.render_shape",
             ["--render", "front", "--no-preview"],
         ),
         (
             "preview",
-            "agentcad.render.render_preview_sheet",
+            "evolve.render.render_preview_sheet",
             [],
         ),
         (
             "viewer_glb",
-            "agentcad.export.export_glb",
+            "evolve.export.export_glb",
             ["--no-preview"],
         ),
         (
             "viewer",
-            "agentcad.viewer.snapshot.write_snapshot",
+            "evolve.viewer.snapshot.write_snapshot",
             ["--no-preview"],
         ),
     ],
@@ -562,8 +562,8 @@ def test_run_optional_phase_exception_never_reverses_core_success(
 @pytest.mark.parametrize(
     ("phase", "target"),
     [
-        ("diff", "agentcad.render.render_diff_side_by_side"),
-        ("viewer", "agentcad.viewer.snapshot.write_snapshot"),
+        ("diff", "evolve.render.render_diff_side_by_side"),
+        ("viewer", "evolve.viewer.snapshot.write_snapshot"),
     ],
 )
 def test_run_optional_phase_timeout_never_reverses_core_success(
@@ -577,7 +577,7 @@ def test_run_optional_phase_timeout_never_reverses_core_success(
     ])
     assert baseline.exit_code == 0, baseline.output
 
-    from agentcad.commands.run import _RunTimeout
+    from evolve.commands.run import _RunTimeout
 
     def injected_timeout(*_args, **_kwargs):
         raise _RunTimeout({
@@ -613,7 +613,7 @@ def test_run_comparison_timeout_is_attributed_to_active_subphase(
         "--no-view", "--no-daemon",
     ])
 
-    from agentcad.commands.run import _RunTimeout
+    from evolve.commands.run import _RunTimeout
 
     def injected_timeout(*_args, **_kwargs):
         raise _RunTimeout({
@@ -626,7 +626,7 @@ def test_run_comparison_timeout_is_attributed_to_active_subphase(
         })
 
     monkeypatch.setattr(
-        "agentcad.render.render_diff_side_by_side", injected_timeout
+        "evolve.render.render_diff_side_by_side", injected_timeout
     )
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "phase_timeout", "--no-preview",
@@ -679,7 +679,7 @@ result = Box(10, 10, 10)
 
 
 def test_run_render_custom_angle(runner, isolated_dir):
-    """agentcad run --render 45:30 should produce a custom-angle render."""
+    """evolve run --render 45:30 should produce a custom-angle render."""
     _init_project(runner)
     _write_script(isolated_dir)
     result = runner.invoke(cli, ["run", "script.py", "--output", "label", "--render", "45:30"])
@@ -690,7 +690,7 @@ def test_run_render_custom_angle(runner, isolated_dir):
 
 
 def test_run_render_mixed_named_and_angle(runner, isolated_dir):
-    """agentcad run --render front,45:30 should render both."""
+    """evolve run --render front,45:30 should render both."""
     _init_project(runner)
     _write_script(isolated_dir)
     result = runner.invoke(cli, ["run", "script.py", "--output", "label", "--render", "front,45:30"])
@@ -763,7 +763,7 @@ def test_run_without_render_no_renders_key(runner, isolated_dir):
 
 
 def test_run_invalid_render_spec_returns_clean_error(runner, isolated_dir):
-    """agentcad run --render <invalid> must fail fast with a clean JSON
+    """evolve run --render <invalid> must fail fast with a clean JSON
     error, not execute the script or leave an orphaned version directory."""
     _init_project(runner)
     _write_script(isolated_dir)
@@ -1298,9 +1298,9 @@ def test_run_exact_diff_failure_is_attributed_without_losing_projection(
         raise RuntimeError("injected exact comparison failure")
 
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_compare_solid_volumes", fail_exact
+        "evolve.solid_compare.bounded_compare_solid_volumes", fail_exact
     )
-    monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+    monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "second", "--no-preview",
         "--no-view", "--no-daemon",
@@ -1341,7 +1341,7 @@ def test_run_exact_worker_timeout_preserves_projection_and_version(
     assert baseline.exit_code == 0, baseline.output
 
     def exact_timeout(*_args, **_kwargs):
-        from agentcad.solid_compare import SolidComparison
+        from evolve.solid_compare import SolidComparison
 
         return SolidComparison({
             "method": "source_frame_boolean_volume",
@@ -1354,10 +1354,10 @@ def test_run_exact_worker_timeout_preserves_projection_and_version(
         })
 
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_compare_solid_volumes",
+        "evolve.solid_compare.bounded_compare_solid_volumes",
         exact_timeout,
     )
-    monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+    monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "bounded", "--no-preview",
         "--no-view", "--no-daemon",
@@ -1394,7 +1394,7 @@ def test_run_missing_side_by_side_does_not_prevent_viewer_generation(
         raise RuntimeError("injected side-by-side render failure")
 
     monkeypatch.setattr(
-        "agentcad.render.render_diff_side_by_side", fail_side_by_side
+        "evolve.render.render_diff_side_by_side", fail_side_by_side
     )
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "second", "--no-preview",
@@ -1426,7 +1426,7 @@ def test_run_comparison_viewer_failure_is_attributed_to_viewer_phase(
     def fail_viewer(*_args, **_kwargs):
         raise RuntimeError("injected comparison viewer failure")
 
-    monkeypatch.setattr("agentcad.viewer.snapshot.write_snapshot", fail_viewer)
+    monkeypatch.setattr("evolve.viewer.snapshot.write_snapshot", fail_viewer)
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "second", "--no-preview",
         "--no-view", "--no-daemon",
@@ -1456,7 +1456,7 @@ def test_run_failure_before_comparison_finalizes_pending_phase_states(
     def fail_glb(*_args, **_kwargs):
         raise RuntimeError("injected viewer GLB failure")
 
-    monkeypatch.setattr("agentcad.export.export_glb", fail_glb)
+    monkeypatch.setattr("evolve.export.export_glb", fail_glb)
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "second", "--no-preview",
         "--no-view", "--no-daemon",
@@ -1496,10 +1496,10 @@ def test_run_no_diff_skips_every_automatic_comparison_call(
         raise AssertionError("comparison work must not run with --no-diff")
 
     for target in (
-        "agentcad.render.render_diff_side_by_side",
-        "agentcad.render.render_diff_overlay",
-        "agentcad.solid_compare.bounded_compare_solid_volumes",
-        "agentcad.solid_compare.write_solid_comparison_artifacts",
+        "evolve.render.render_diff_side_by_side",
+        "evolve.render.render_diff_overlay",
+        "evolve.solid_compare.bounded_compare_solid_volumes",
+        "evolve.solid_compare.write_solid_comparison_artifacts",
     ):
         monkeypatch.setattr(target, forbidden)
 
@@ -1541,12 +1541,12 @@ def test_run_fast_path_writes_core_ids_and_explicit_exports_without_visuals(
 
     with monkeypatch.context() as fast_path_patches:
         for target in (
-            "agentcad.render.render_diff_side_by_side",
-            "agentcad.render.render_diff_overlay",
-            "agentcad.solid_compare.bounded_compare_solid_volumes",
-            "agentcad.solid_compare.write_solid_comparison_artifacts",
-            "agentcad.export.export_glb",
-            "agentcad.viewer.snapshot.write_snapshot",
+            "evolve.render.render_diff_side_by_side",
+            "evolve.render.render_diff_overlay",
+            "evolve.solid_compare.bounded_compare_solid_volumes",
+            "evolve.solid_compare.write_solid_comparison_artifacts",
+            "evolve.export.export_glb",
+            "evolve.viewer.snapshot.write_snapshot",
         ):
             fast_path_patches.setattr(target, forbidden)
 
@@ -1869,9 +1869,9 @@ def test_run_dry_run_no_disk_artifacts(runner, isolated_dir):
     _init_project(runner)
     _write_script(isolated_dir)
     runner.invoke(cli, ["run", "script.py", "--output", "v1", "--dry-run"])
-    # Only agentcad.json and script.py should exist
+    # Only evolve.json and script.py should exist
     files = [f.name for f in isolated_dir.iterdir()]
-    assert "agentcad.json" in files
+    assert "evolve.json" in files
     assert "script.py" in files
     assert not any(f.startswith("v1") for f in files)
 
@@ -1899,14 +1899,14 @@ def test_run_via_daemon_field_in_output(runner, isolated_dir, monkeypatch):
     _init_project(runner)
     _write_script(isolated_dir)
     # Enable daemon routing (undo the autouse _no_daemon fixture)
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     # Simulate daemon returning a successful result
     daemon_output = json.dumps({"command": "run", "status": "success", "version": 1})
     # Issue #177 routing helper extracted to commands/_daemon_routing.py.
     # Monkeypatch the underlying daemon.send_request so all commands that
     # call into the helper see the simulated daemon.
     monkeypatch.setattr(
-        "agentcad.daemon.send_request",
+        "evolve.daemon.send_request",
         lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
     )
     result = runner.invoke(cli, ["run", "script.py", "--output", "v1"])
@@ -1920,7 +1920,7 @@ def test_run_routes_no_diff_flag_through_daemon(
 ):
     _init_project(runner)
     _write_script(isolated_dir)
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     requests = []
 
     def fake_send_request(message, **_kwargs):
@@ -1931,7 +1931,7 @@ def test_run_routes_no_diff_flag_through_daemon(
             "output": json.dumps({"command": "run", "status": "success"}),
         }
 
-    monkeypatch.setattr("agentcad.daemon.send_request", fake_send_request)
+    monkeypatch.setattr("evolve.daemon.send_request", fake_send_request)
     result = runner.invoke(cli, [
         "run", "script.py", "--output", "fast", "--no-preview",
         "--no-diff", "--no-view",
@@ -1972,7 +1972,7 @@ def _fake_metrics_invalid(real_compute):
 
 def _force_kernel_invalid(monkeypatch):
     """Make the validator's kernel layer report an invalid shape."""
-    from agentcad import validation
+    from evolve import validation
 
     def failing_brep_check(shape, **_):
         return {"status": "fail", "errors": ["BRepCheck_InvalidToleranceValue"]}
@@ -2020,7 +2020,7 @@ def test_run_emits_json_error_on_unexpected_exception_after_script_start(
     def _raise_bnd_box_void(_, **_kwargs):
         raise RuntimeError("Bnd_Box is void")
 
-    monkeypatch.setattr("agentcad.metrics.compute_metrics", _raise_bnd_box_void)
+    monkeypatch.setattr("evolve.metrics.compute_metrics", _raise_bnd_box_void)
     result = runner.invoke(cli, ["run", "script.py", "--output", "boom"])
 
     assert result.exit_code != 0, "expected non-zero exit on unexpected exception"
@@ -2101,14 +2101,14 @@ def test_run_negative_volume_warning_surfaces(runner, isolated_dir, monkeypatch)
     """Negative volume warning from metrics should appear in top-level warnings."""
     _init_project(runner)
     _write_script(isolated_dir)
-    from agentcad import metrics
+    from evolve import metrics
     real = metrics.compute_metrics
     def fake(topo_shape, **kwargs):
         m = real(topo_shape, **kwargs)
         m["volume"] = -1000.0
         m["warnings"] = ["Negative volume detected — check winding order."]
         return m
-    monkeypatch.setattr("agentcad.metrics.compute_metrics", fake)
+    monkeypatch.setattr("evolve.metrics.compute_metrics", fake)
     result = runner.invoke(cli, ["run", "script.py", "--output", "neg"])
     parsed = json.loads(result.stdout)
     assert "warnings" in parsed
@@ -2538,7 +2538,7 @@ def test_run_viewer_embeds_part_groups(runner, isolated_dir):
 
 def test_snapshot_has_empty_parts_payload_when_none(isolated_dir):
     """No parts → embedded JSON is empty array, JS path will grey the button."""
-    from agentcad.viewer.snapshot import write_snapshot
+    from evolve.viewer.snapshot import write_snapshot
 
     glb = isolated_dir / "fake.glb"
     glb.write_bytes(b"")
@@ -2573,14 +2573,14 @@ def test_run_surfaces_script_warnings_in_json(runner, isolated_dir):
     _write_script(isolated_dir, content=(
         "import warnings\n"
         "from build123d import *\n"
-        "warnings.warn('AGENTCAD_SCRIPT_WARNING')\n"
+        "warnings.warn('EVOLVE_SCRIPT_WARNING')\n"
         "result = Box(10, 10, 10)\n"
         "show_object(result)\n"
     ))
     result = runner.invoke(cli, ["run", "script.py", "--output", "v1"])
     assert result.exit_code == 0, result.output
     parsed = json.loads(result.stdout)
-    assert "AGENTCAD_SCRIPT_WARNING" in (parsed.get("warnings") or [])
+    assert "EVOLVE_SCRIPT_WARNING" in (parsed.get("warnings") or [])
 
 
 def test_run_emits_progress_heartbeats_on_stderr(runner, isolated_dir):
@@ -2594,12 +2594,12 @@ def test_run_emits_progress_heartbeats_on_stderr(runner, isolated_dir):
     stderr = result.stderr
     # All phases must emit a heartbeat in order — text doesn't have to be
     # an exact match, just identifiable by phase keyword.
-    assert "[agentcad] running script" in stderr
-    assert "[agentcad] computing metrics" in stderr
-    assert "[agentcad] rendering preview" in stderr
+    assert "[evolve] running script" in stderr
+    assert "[evolve] computing metrics" in stderr
+    assert "[evolve] rendering preview" in stderr
     # Heartbeats stay out of the JSON on stdout (Click 8.3 result.output
     # interleaves stdout + stderr; result.stdout is stdout-only).
-    assert "[agentcad]" not in result.stdout
+    assert "[evolve]" not in result.stdout
     parsed = json.loads(result.stdout)
     assert parsed["status"] == "success"
 
@@ -2613,5 +2613,5 @@ def test_run_no_preview_skips_preview_heartbeats(runner, isolated_dir):
     result = runner.invoke(cli, ["run", "script.py", "--output", "v1", "--no-preview"])
     assert result.exit_code == 0
     stderr = result.stderr
-    assert "[agentcad] running script" in stderr
-    assert "[agentcad] rendering preview (4-view" not in stderr
+    assert "[evolve] running script" in stderr
+    assert "[evolve] rendering preview (4-view" not in stderr

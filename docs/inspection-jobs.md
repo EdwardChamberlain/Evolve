@@ -13,8 +13,8 @@ to the complete saved paths and hashes without repeating them in every response.
 For a large import, choose a background worker or a bounded inspection wait:
 
 ```sh
-agentcad import supplier.step --init --idempotency-key supplier-001 --inspection-background
-agentcad import supplier.step --init --idempotency-key supplier-001 --inspection-wait-timeout 2
+evolve import supplier.step --init --idempotency-key supplier-001 --inspection-background
+evolve import supplier.step --init --idempotency-key supplier-001 --inspection-wait-timeout 2
 ```
 
 These are alternative wait controls. They do not limit parsing, validation,
@@ -36,12 +36,12 @@ analysis or start another import.
 Both imported and script-generated baselines support the same job workflow:
 
 ```sh
-agentcad inspect v1_part/output.step --report --background
-agentcad inspect v1_part/output.step --report --wait-timeout 2
-agentcad inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action status
-agentcad inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action wait --wait-timeout 30
-agentcad inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action resume
-agentcad inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action cancel
+evolve inspect v1_part/output.step --report --background
+evolve inspect v1_part/output.step --report --wait-timeout 2
+evolve inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action status
+evolve inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action wait --wait-timeout 30
+evolve inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action resume
+evolve inspect v1_part/output.step --report --job inspection_RETURNED_ID --job-action cancel
 ```
 
 Copy the actual `inspection_job.actions` commands. They contain the complete

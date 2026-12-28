@@ -17,26 +17,26 @@ Its helpers and board format live in `enclosure.py`, ready to copy and change.
 | File | Purpose |
 | --- | --- |
 | `enclosure.py` | `BoardSpec`, tray and lid builders, and local geometry helpers |
-| `example.py` | A complete agentcad script using those helpers |
+| `example.py` | A complete evolve script using those helpers |
 | `board.json` | Example board dimensions, openings, hardware, and clearances |
 | `checks.json` | Assertions for the exported example STEP |
-| `agentcad.toml` | Keeps generated artifacts under `build/` |
+| `evolve.toml` | Keeps generated artifacts under `build/` |
 | `tests/` | Input validation, geometry, copying, and export checks |
 
 ## Copy and run
 
-Use Python 3.12 or newer with `agentcad` installed. Copy this entire directory into
+Use Python 3.12 or newer with `evolve` installed. Copy this entire directory into
 your project and run the commands **from the copied directory**:
 
 ```console
-agentcad init --name pcb-enclosure
-agentcad run example.py --label pcb_v1 --render iso
+evolve init --name pcb-enclosure
+evolve run example.py --label pcb_v1 --render iso
 ```
 
 The run reports the exported STEP as `outputs.step`. Pass that path to:
 
 ```console
-agentcad check-spec <outputs.step> checks.json
+evolve check-spec <outputs.step> checks.json
 ```
 
 The sample produces a tray measuring 32.77 × 55.91 × 15.2 mm and a lid measuring

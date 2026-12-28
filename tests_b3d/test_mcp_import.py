@@ -13,15 +13,15 @@ import pytest
 from PIL import Image
 from mcp.types import CallToolResult
 
-from agentcad.geometry_manifest import load_geometry, read_manifest
-from agentcad.mcp import server
+from evolve.geometry_manifest import load_geometry, read_manifest
+from evolve.mcp import server
 from tests_b3d.test_inspection_report import _distinct_parts
 from tests_b3d.test_step_assembly import _nested_step
 
 
 def _source(root, kind="nested"):
     if kind == "cadgenbench":
-        return Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
+        return Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_evolve.step"
     if kind == "brep":
         from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
         from nanocct.BRepTools import BRepTools
@@ -60,7 +60,7 @@ def _verify_images(result, cwd):
 def test_registered_import_applies_declared_checks_without_advancing_current(
     isolated_dir, initialize, deferred
 ):
-    from agentcad.change_checks import measure_geometry
+    from evolve.change_checks import measure_geometry
 
     source = _source(isolated_dir, "cadgenbench")
     project = isolated_dir / "checked project"
@@ -103,7 +103,7 @@ def test_registered_import_applies_declared_checks_without_advancing_current(
     assert receipt["validation_state"] == ("pending" if deferred else "invalid")
     row = next(r for r in receipt["checks"] if r["check_id"] == "length")
     assert row["state"] == ("pending" if deferred else "fail")
-    manifest = json.loads((build / "agentcad.json").read_text())
+    manifest = json.loads((build / "evolve.json").read_text())
     assert manifest.get("current") == (None if initialize else "accepted")
     assert len(manifest["versions"]) == (0 if initialize else 1)
     if baseline:
@@ -236,7 +236,7 @@ def test_attachment_failure_preserves_core_and_supplies_retry(isolated_dir, monk
     retried = server.inspect(file=str(step), cwd=str(isolated_dir), report=True, max_images=1, full_response=True)
     assert isinstance(retried, CallToolResult) and len(retried.content) == 2
     assert step.with_name("geometry_manifest.json").read_bytes() == registry
-    history = json.loads((isolated_dir / "agentcad.json").read_text())
+    history = json.loads((isolated_dir / "evolve.json").read_text())
     assert len(history["versions"]) == 1
 
 
@@ -244,7 +244,7 @@ def test_render_failure_remains_partial_import_success(isolated_dir, monkeypatch
     def broken(*args, **kwargs):
         raise RuntimeError("graphics unavailable")
 
-    monkeypatch.setattr("agentcad.render.render_geometry_sheet", broken)
+    monkeypatch.setattr("evolve.render.render_geometry_sheet", broken)
     source = _source(isolated_dir)
     result = server.import_cad(str(source), str(isolated_dir), initialize=True, view=False, diff=False, full_response=True)
     assert isinstance(result, dict)
@@ -282,6 +282,6 @@ def test_import_keeps_cli_errors_and_diagnostics(isolated_dir, error):
     elif error == "malformed":
         assert result["status"] == "malformed"
         assert result["change"]["revision_id"]
-        assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+        assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
     else:
-        assert not (isolated_dir / "agentcad.json").exists()
+        assert not (isolated_dir / "evolve.json").exists()

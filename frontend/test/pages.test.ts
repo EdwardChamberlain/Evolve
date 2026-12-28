@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
-const dist = new URL('../../src/agentcad/viewer/dist/', import.meta.url);
+const dist = new URL('../../src/evolve/viewer/dist/', import.meta.url);
 
 describe.each(['viewer.html', 'project.html', 'images.html'])('%s', name => {
   it('carries everything it needs in one file', async () => {

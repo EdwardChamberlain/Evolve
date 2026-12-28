@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 SIMPLE_BOX_SCRIPT = """\
@@ -19,7 +19,7 @@ def _init_project(runner):
 
 
 def _create_step(runner, isolated_dir):
-    """Create a version directory with a STEP file via agentcad run."""
+    """Create a version directory with a STEP file via evolve run."""
     _init_project(runner)
     path = isolated_dir / "script.py"
     path.write_text(SIMPLE_BOX_SCRIPT)
@@ -176,13 +176,13 @@ def test_export_all_three_formats(runner, isolated_dir):
 # --- Daemon routing (#177) ---
 
 def test_export_routes_through_daemon_when_available(runner, isolated_dir, monkeypatch):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     daemon_output = json.dumps({
         "command": "export", "status": "success",
         "outputs": {"stl": "v1/output.stl"},
     })
     monkeypatch.setattr(
-        "agentcad.daemon.send_request",
+        "evolve.daemon.send_request",
         lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
     )
     (isolated_dir / "any.step").write_text("daemon reads this file")
@@ -203,12 +203,12 @@ def test_export_direct_no_via_field(runner, isolated_dir):
 
 def test_export_no_daemon_flag_skips_routing(runner, isolated_dir, monkeypatch):
     step_path = _create_standalone_step(isolated_dir)
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     calls: list[tuple] = []
     def _track(*a, **kw):
         calls.append((a, kw))
         return None
-    monkeypatch.setattr("agentcad.daemon.send_request", _track)
+    monkeypatch.setattr("evolve.daemon.send_request", _track)
     result = runner.invoke(cli, ["export", str(step_path), "--format", "stl", "--no-daemon"])
     assert result.exit_code == 0, result.stdout
     parsed = json.loads(result.stdout)

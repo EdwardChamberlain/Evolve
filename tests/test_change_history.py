@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.change_store import ChangeStore
+from evolve.cli import cli
+from evolve.change_store import ChangeStore
 
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 
@@ -207,7 +207,7 @@ def test_compare_saved_measurements_checks_and_policy_without_claiming_geometry_
     assert mounts["baseline"] is None
     assert mounts["candidate"]["state"] == "fail"
     assert mounts["candidate"]["observed"]["max_displacement_mm"] == pytest.approx(3)
-    assert comparison["next_actions"][0].startswith("agentcad diff ")
+    assert comparison["next_actions"][0].startswith("evolve diff ")
     assert snapshot(isolated_dir) == before
 
 
@@ -226,7 +226,7 @@ def test_compare_no_output_failure_retains_evidence_without_using_accepted_geome
 def test_compare_aliases_remain_bound_if_another_caller_selects_newer_work(
     runner, isolated_dir, history, monkeypatch
 ):
-    from agentcad.change_history import ChangeHistory
+    from evolve.change_history import ChangeHistory
 
     base, failed = history
     original = ChangeHistory._show
@@ -261,8 +261,8 @@ def test_explicit_root_after_subcommand_bypasses_a_damaged_default_history(
     invoke(runner, ["init", "--name", "selected", "--build-dir", str(root)])
     broken = isolated_dir / "broken"
     broken.mkdir()
-    (broken / "agentcad.json").write_text("not valid JSON")
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "./broken"\n')
+    (broken / "evolve.json").write_text("not valid JSON")
+    (isolated_dir / "evolve.toml").write_text('build_dir = "./broken"\n')
     before = snapshot(isolated_dir)
     for args in (
         ["changes", "--experimental-changes", "list", "--build-dir", str(root)],
@@ -396,7 +396,7 @@ def test_empty_legacy_and_uninitialized_histories_are_read_only(runner, isolated
         == "working_change_unavailable"
     )
     assert snapshot(isolated_dir) == before
-    path = isolated_dir / "agentcad.json"
+    path = isolated_dir / "evolve.json"
     legacy = json.loads(path.read_text())
     legacy.update(
         current="old",
@@ -573,7 +573,7 @@ def test_pending_checks_and_automatic_intent_remain_pending_when_read(
 def test_registered_mcp_history_with_configured_root_rejects_unknown_options(
     runner, isolated_dir
 ):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     root = isolated_dir / "artifacts"
     invoke(runner, ["init", "--name", "configured", "--build-dir", str(root)])

@@ -1,4 +1,4 @@
-/* Generated from src/agentcad/viewer/payload.schema.json by `npm run types`. Do not edit. */
+/* Generated from src/evolve/viewer/payload.schema.json by `npm run types`. Do not edit. */
 
 /**
  * What the viewer shows. Model a is Previous when there are two models, otherwise Current.
@@ -109,7 +109,7 @@ export interface ReviewEvidence {
   };
 }
 /**
- * Part visibility an agent asked for with `agentcad parts view`.
+ * Part visibility an agent asked for with `evolve parts view`.
  */
 export interface PartReview {
   review_label?: string | null;
@@ -153,7 +153,7 @@ export interface ModelIdentity {
   [k: string]: unknown;
 }
 /**
- * View requested by an agent; validated by agentcad.viewer.config.
+ * View requested by an agent; validated by evolve.viewer.config.
  */
 export interface ViewerConfig {
   schema_version: 1;

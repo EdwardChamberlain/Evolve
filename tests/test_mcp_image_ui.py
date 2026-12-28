@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import pytest
 from mcp.types import CallToolResult, ImageContent, TextContent
 
-from agentcad.image_delivery import image_reference
-from agentcad.mcp import image_ui, server
+from evolve.image_delivery import image_reference
+from evolve.mcp import image_ui, server
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
 

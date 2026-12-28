@@ -1,8 +1,8 @@
 # Deliver local images to a chat workspace
 
-AgentCAD can return an image to an agent without the chat showing a usable image to the human. Local MCP workspace delivery copies the saved PNG into a directory supplied by the current client, so the agent can use that copy in its final reply. It preserves the original render and image bytes.
+Evolve can return an image to an agent without the chat showing a usable image to the human. Local MCP workspace delivery copies the saved PNG into a directory supplied by the current client, so the agent can use that copy in its final reply. It preserves the original render and image bytes.
 
-Available in AgentCAD 0.8.5 and later. Check MCP discovery after upgrading and restarting the client; earlier releases do not support these parameters. This implementation covers `inspect(image=True)`, `render`, and independent retries. `import_cad` and the CLI are unchanged.
+Available in Evolve 0.8.5 and later. Check MCP discovery after upgrading and restarting the client; earlier releases do not support these parameters. This implementation covers `inspect(image=True)`, `render`, and independent retries. `import_cad` and the CLI are unchanged.
 
 ## Prefer the built-in image viewer
 
@@ -14,7 +14,7 @@ The UI transport is bounded to nine images and 16 MiB of raw PNG bytes per resul
 
 ## Optional shared-filesystem fallback
 
-`delivery_dir` is an optional AgentCAD convention for an explicitly shared local filesystem, not automatic ChatGPT workspace injection or a portable MCP display guarantee. For a user-visible integration, OpenAI recommends [MCP Apps](https://developers.openai.com/plugins/build/chatgpt-ui), associating tools with a UI resource. Its [desktop file-opening extension](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#opening-local-files) is available to MCP Apps only when the host advertises the capability. Plain MCP servers cannot assume that UI bridge exists.
+`delivery_dir` is an optional Evolve convention for an explicitly shared local filesystem, not automatic ChatGPT workspace injection or a portable MCP display guarantee. For a user-visible integration, OpenAI recommends [MCP Apps](https://developers.openai.com/plugins/build/chatgpt-ui), associating tools with a UI resource. Its [desktop file-opening extension](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#opening-local-files) is available to MCP Apps only when the host advertises the capability. Plain MCP servers cannot assume that UI bridge exists.
 
 Workspace copy support can remain a fallback for clients with a proven file presentation path. It does not replace host-level UI testing.
 
@@ -26,7 +26,7 @@ The directory must already exist and be writable on the **MCP server's filesyste
 
 ## Inspect and deliver a highlighted face
 
-Use a baseline and version-local face ID actually returned by AgentCAD:
+Use a baseline and version-local face ID actually returned by Evolve:
 
 ```json
 {
@@ -47,7 +47,7 @@ The existing PNG attachment remains available to the model. The response also in
     "display_status": "not_verified",
     "files": [{
       "source_path": "/projects/holder/v1_original/inspection/face_....png",
-      "delivered_path": "/current-chat-workspace/agentcad-<full-image-sha256>.png",
+      "delivered_path": "/current-chat-workspace/evolve-<full-image-sha256>.png",
       "sha256": "<full-image-sha256>",
       "status": "copied"
     }]
@@ -94,7 +94,7 @@ Copies are published atomically, and existing destination files are never overwr
 - Inspection/render status describes the CAD/image operation.
 - `workspace_delivery.status` is `copied`, `partial`, `failed`, or `no_images`. Each file is `copied`, `reused`, or `failed`.
 - Failed files retain their source reference and, when a hash is known, a `retry` action for `deliver_image`. Fix the destination and retry the copy instead of rendering again.
-- `display_status: not_verified` means AgentCAD has not verified a final client link or inline display. Never interpret `copied` as `displayed`.
+- `display_status: not_verified` means Evolve has not verified a final client link or inline display. Never interpret `copied` as `displayed`.
 
 ## Validate in the actual client
 

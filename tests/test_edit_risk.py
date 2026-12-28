@@ -1,6 +1,6 @@
 """Edit-risk classification (issue #32)."""
 
-from agentcad.edit_risk import classify_edit_risk
+from evolve.edit_risk import classify_edit_risk
 
 
 class TestLowRisk:

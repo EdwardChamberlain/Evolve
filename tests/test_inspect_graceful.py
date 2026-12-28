@@ -14,7 +14,7 @@ from pathlib import Path
 import click
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 # --- input fixtures ---------------------------------------------------------
@@ -111,7 +111,7 @@ class TestTier0FullEdit:
     def test_unversioned_tier0_more_at_points_to_editing_docs(
         self, monkeypatch, capsys
     ):
-        import agentcad.commands.inspect_cmd as inspect_module
+        import evolve.commands.inspect_cmd as inspect_module
 
         def fake_topology_report(*args, **kwargs):
             return ({
@@ -139,7 +139,7 @@ class TestTier0FullEdit:
             )
 
         parsed = json.loads(capsys.readouterr().out)
-        assert parsed["more_at"] == "agentcad docs editing"
+        assert parsed["more_at"] == "evolve docs editing"
 
     def test_asymmetric_face_orientations_on_valid_solid_gets_note(
         self, runner, isolated_dir
@@ -483,14 +483,14 @@ class TestSubprocessContract:
     text onto stdout *before* our JSON unless we silence it explicitly."""
 
     @staticmethod
-    def _agentcad_bin() -> Path:
-        candidate = Path(sys.executable).parent / "agentcad"
-        assert candidate.exists(), f"agentcad CLI not found at {candidate}"
+    def _evolve_bin() -> Path:
+        candidate = Path(sys.executable).parent / "evolve"
+        assert candidate.exists(), f"evolve CLI not found at {candidate}"
         return candidate
 
     def _run(self, isolated_dir, *args):
         return subprocess.run(
-            [str(self._agentcad_bin()), *args],
+            [str(self._evolve_bin()), *args],
             capture_output=True, text=True, cwd=str(isolated_dir),
         )
 

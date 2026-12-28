@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from build123d import Box, export_step
 
-from agentcad.viewer import state as live
-from agentcad.cli import cli
+from evolve.viewer import state as live
+from evolve.cli import cli
 
 from .workbench import boxes_overlap, choose_view
 
@@ -25,7 +25,7 @@ def _invoke(runner, *args, code=0):
 def _wait_for_active_frame(page, timeout=60_000):
     page.wait_for_function(
         "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-        "return Boolean(f && f.contentWindow && f.contentWindow.agentcadViewer?.debugState()?.ready === true); }",
+        "return Boolean(f && f.contentWindow && f.contentWindow.evolveViewer?.debugState()?.ready === true); }",
         timeout=timeout,
     )
     handle = page.locator("#frames iframe:not(.pending)").element_handle()
@@ -41,11 +41,11 @@ def _wait_for_active_frame(page, timeout=60_000):
 def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatch):
     """#331: Overlay mode supports surface pinning with Previous/Current target selection,
     visibility rules, exact CAD coordinate binding, preserved comparison state, and Both scope."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "overlay-pin-smoke", "--no-agent-setup")
     (isolated_dir / "assembly.py").write_text(
         'show_object(Box(40, 30, 8), id="base", name="Base")\n'
@@ -75,38 +75,38 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
             cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
             page.mouse.click(cx, cy)
             frame.locator("#comment-composer.open").wait_for(timeout=10_000)
-            single_b_point = frame.evaluate("window.agentcadViewer.reviewDebugState().pending_anchor.point_mm")
+            single_b_point = frame.evaluate("window.evolveViewer.reviewDebugState().pending_anchor.point_mm")
             frame.click("#cancel-comment-btn")
 
             # Enter Overlay mode and customize opacity sliders.
             choose_view(frame, "#btn-overlay")
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
             frame.locator("#opacity-a").fill("45")
             frame.locator("#opacity-a").dispatch_event("input")
             frame.locator("#opacity-b").fill("85")
             frame.locator("#opacity-b").dispatch_event("input")
-            cam_before = frame.evaluate("window.agentcadViewer.debugState().camera")
+            cam_before = frame.evaluate("window.evolveViewer.debugState().camera")
 
             # 1. Both visible: default pin target is Current (b); exact point_mm matches single-b.
             frame.click("#new-comment-btn")
             frame.locator("#overlay-pin-target").wait_for(state="visible", timeout=5_000)
-            assert frame.evaluate("window.agentcadViewer.reviewDebugState().overlay_pin_target") == "b"
+            assert frame.evaluate("window.evolveViewer.reviewDebugState().overlay_pin_target") == "b"
             assert frame.locator("#overlay-target-a").text_content() == "Previous"
             assert frame.locator("#overlay-target-b").text_content() == "Current"
             page.mouse.click(cx, cy)
             frame.locator("#comment-composer.open").wait_for(timeout=10_000)
-            overlay_b_point = frame.evaluate("window.agentcadViewer.reviewDebugState().pending_anchor.point_mm")
+            overlay_b_point = frame.evaluate("window.evolveViewer.reviewDebugState().pending_anchor.point_mm")
             assert math.dist(single_b_point, overlay_b_point) < 0.05
 
             frame.fill("#comment-text", "Overlay current pin")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 1", timeout=10_000)
+            frame.wait_for_function("() => window.evolveViewer?.reviewDebugState().comments.length === 1", timeout=10_000)
             # Comparison context preserved after save.
-            assert frame.evaluate("window.agentcadViewer?.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer?.debugState().mode") == "overlay"
             assert frame.locator("#opacity-a").input_value() == "45"
             assert frame.locator("#opacity-b").input_value() == "85"
-            assert math.dist(frame.evaluate("window.agentcadViewer.debugState().camera").get("position"), cam_before["position"]) < 1e-2
-            c1 = frame.evaluate("window.agentcadViewer.reviewDebugState().comments[0]")
+            assert math.dist(frame.evaluate("window.evolveViewer.debugState().camera").get("position"), cam_before["position"]) < 1e-2
+            c1 = frame.evaluate("window.evolveViewer.reviewDebugState().comments[0]")
             assert c1["source_version"] == 2
             assert c1["target"]["source_model"] == "b"
             assert c1["view"]["mode"] == "overlay"
@@ -114,29 +114,29 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
             # 2. Switch target to Previous (a) before placing.
             frame.click("#new-comment-btn")
             frame.click("#overlay-target-a")
-            assert frame.evaluate("window.agentcadViewer.reviewDebugState().overlay_pin_target") == "a"
+            assert frame.evaluate("window.evolveViewer.reviewDebugState().overlay_pin_target") == "a"
             page.mouse.click(cx, cy)
             frame.locator("#comment-composer.open").wait_for(timeout=10_000)
             frame.fill("#comment-text", "Overlay previous pin")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 2", timeout=10_000)
-            c2 = frame.evaluate("window.agentcadViewer?.reviewDebugState().comments[1]")
+            frame.wait_for_function("() => window.evolveViewer?.reviewDebugState().comments.length === 2", timeout=10_000)
+            c2 = frame.evaluate("window.evolveViewer?.reviewDebugState().comments[1]")
             assert c2["source_version"] == 1
             assert c2["target"]["source_model"] == "a"
 
             # 3. Only Previous visible: auto-targets Previous and disables Current target button.
             frame.uncheck("#visible-b")
             frame.click("#new-comment-btn")
-            assert frame.evaluate("window.agentcadViewer.reviewDebugState().overlay_pin_target") == "a"
+            assert frame.evaluate("window.evolveViewer.reviewDebugState().overlay_pin_target") == "a"
             assert frame.locator("#overlay-target-b").is_disabled()
             page.keyboard.press("Escape")
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
             assert not frame.locator("#visible-b").is_checked()
 
             # 4. Both hidden: actionable status, does not open composer or mention A/B jargon.
             frame.uncheck("#visible-a")
             frame.click("#new-comment-btn")
-            assert frame.evaluate("window.agentcadViewer.reviewDebugState().overlay_pin_target") is None
+            assert frame.evaluate("window.evolveViewer.reviewDebugState().overlay_pin_target") is None
             page.mouse.click(cx, cy)
             assert frame.locator("#comment-composer.open").count() == 0
             status_text = frame.locator("#comment-placement-hint").text_content() or ""
@@ -154,8 +154,8 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
             frame.click('[data-comment-scope="both"]')
             frame.fill("#comment-text", "Compare lid height increase")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 3", timeout=10_000)
-            c3 = frame.evaluate("window.agentcadViewer?.reviewDebugState().comments[2]")
+            frame.wait_for_function("() => window.evolveViewer?.reviewDebugState().comments.length === 3", timeout=10_000)
+            c3 = frame.evaluate("window.evolveViewer?.reviewDebugState().comments[2]")
             assert c3["target"]["scope"] == "both"
             assert c3["target"]["model"] == "both"
             assert c3["target"]["source_model"] in {"a", "b"}
@@ -174,7 +174,7 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
             # Clicking C1 while Current is unchecked and at 0% opacity must restore Current & show pin.
             frame.uncheck("#visible-b")
             frame.locator('.comment-row[data-comment-id="C1"]').click()
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
             assert frame.locator("#visible-b").is_checked()
             assert int(frame.locator("#opacity-b").input_value()) > 0
             assert pin_c1.is_visible()
@@ -192,9 +192,9 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
 
             # Switching away and clicking saved Overlay comment C1 restores Overlay mode.
             choose_view(frame, "#btn-single-a")
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-a"
             frame.locator('.comment-row[data-comment-id="C1"]').click()
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
             assert not errors
         finally:
             browser.close()
@@ -207,11 +207,11 @@ def test_overlay_surface_pinning_matrix(engine, runner, isolated_dir, monkeypatc
 def test_panels_never_overlap_and_inspector_closes(engine, runner, isolated_dir, monkeypatch):
     """#330 + #329: tools, options, labels and the inspector never cover each other from desktop
     to half-screen widths, and the inspector closes and returns with its receipt and camera intact."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "ux-layout-smoke", "--no-agent-setup")
     (isolated_dir / "part.py").write_text(
         'show_object(Box(30, 20, 8), id="base", name="Base")\n'
@@ -244,7 +244,7 @@ def test_panels_never_overlap_and_inspector_closes(engine, runner, isolated_dir,
             frame.locator("#spec-panel").wait_for(state="visible", timeout=15_000)
 
             assert frame.locator("#tab-checks").get_attribute("aria-selected") == "true"
-            cam_open = frame.evaluate("window.agentcadViewer.debugState().camera")
+            cam_open = frame.evaluate("window.evolveViewer.debugState().camera")
             receipt_text = frame.locator("#spec-panel").inner_text()
 
             # The full revision stays readable and can be copied.
@@ -257,13 +257,13 @@ def test_panels_never_overlap_and_inspector_closes(engine, runner, isolated_dir,
             frame.get_by_role("button", name="Hide the inspector").click()
             assert frame.locator("#spec-panel").is_hidden()
             frame.wait_for_function("width => document.querySelector('#canvas').clientWidth > width", arg=before)
-            assert frame.evaluate("window.agentcadViewer.debugState().tab") is None
+            assert frame.evaluate("window.evolveViewer.debugState().tab") is None
 
             # Bringing it back shows the exact same receipt.
             frame.click("#open-inspector-btn")
             assert frame.locator("#spec-panel").inner_text() == receipt_text
             frame.wait_for_function("width => document.querySelector('#canvas').clientWidth === width", arg=before)
-            cam_after = frame.evaluate("window.agentcadViewer.debugState().camera")
+            cam_after = frame.evaluate("window.evolveViewer.debugState().camera")
             assert math.dist(cam_open["position"], cam_after["position"]) < 1e-3
 
             # Escape cancels placing a comment and leaves the checks open.
@@ -335,12 +335,12 @@ def test_overlay_unnamed_previous_and_two_file_spec_close(engine, runner, isolat
       leaves part_id=None instead of assigning a Current-only part_id that turns the pin Unplaced.
     - Closing #spec-panel on a 2-file --measure view stays on Model A (single-a) instead of
       swapping to Model B (single-b), and reopening preserves the selected review row."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from build123d import Cylinder, Pos
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "mismatched-parts-smoke", "--no-agent-setup")
     (isolated_dir / "named.py").write_text(
         'show_object(Box(36, 26, 8), id="base", name="Base")\n'
@@ -368,7 +368,7 @@ def test_overlay_unnamed_previous_and_two_file_spec_close(engine, runner, isolat
             # 1. Overlay with unnamed raw_a.step (Previous) vs named_v1 (Current).
             page.goto(overlay_view["url"])
             frame = _wait_for_active_frame(page)
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "overlay"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "overlay"
             frame.click("#tab-comments")
             frame.click("#new-comment-btn")
             frame.click("#overlay-target-a")
@@ -376,11 +376,11 @@ def test_overlay_unnamed_previous_and_two_file_spec_close(engine, runner, isolat
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             frame.locator("#comment-composer.open").wait_for(timeout=10_000)
             assert frame.locator("#comment-part-field").count() == 0
-            assert frame.evaluate("window.agentcadViewer.reviewDebugState().pending_anchor.part_id") is None
+            assert frame.evaluate("window.evolveViewer.reviewDebugState().pending_anchor.part_id") is None
             frame.fill("#comment-text", "Pin on unnamed Previous STEP")
             frame.click("#send-comment-btn")
-            frame.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 1", timeout=10_000)
-            c1 = frame.evaluate("window.agentcadViewer?.reviewDebugState().comments[0]")
+            frame.wait_for_function("() => window.evolveViewer?.reviewDebugState().comments.length === 1", timeout=10_000)
+            c1 = frame.evaluate("window.evolveViewer?.reviewDebugState().comments[0]")
             assert c1["target"]["part_id"] is None
             assert c1["target"]["source_model"] == "a"
             assert frame.locator(".comment-unplaced").count() == 0
@@ -391,7 +391,7 @@ def test_overlay_unnamed_previous_and_two_file_spec_close(engine, runner, isolat
             page.goto(measure_view["url"])
             frame = _wait_for_active_frame(page)
             frame.locator("#spec-panel").wait_for(state="visible", timeout=15_000)
-            assert frame.evaluate("window.agentcadViewer.debugState().tab") == "checks"
+            assert frame.evaluate("window.evolveViewer.debugState().tab") == "checks"
             rows = frame.locator("#spec-panel .review-row")
             assert rows.count() >= 2, f"Expected >= 2 measure rows, got {rows.count()}"
             rows.nth(1).click()
@@ -400,7 +400,7 @@ def test_overlay_unnamed_previous_and_two_file_spec_close(engine, runner, isolat
             # Closing #spec-panel must keep Model A (single-a), not swap to Model B (single-b).
             frame.click("#close-inspector-btn")
             assert frame.locator("#spec-panel").is_hidden()
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-a"
 
             # Reopening #spec-panel must preserve row 1's active selection.
             frame.click("#open-inspector-btn")

@@ -1,19 +1,19 @@
-"""Stable explicit-import contract for AgentCAD-authored script helpers."""
+"""Stable explicit-import contract for Evolve-authored script helpers."""
 
 import pytest
 
-from agentcad import api
-from agentcad.runners import build123d
-from agentcad.validate import _AGENTCAD_API_NAMES, validate_script
+from evolve import api
+from evolve.runners import build123d
+from evolve.validate import _EVOLVE_API_NAMES, validate_script
 
 
 def test_public_api_catalog_matches_validation_guidance():
-    assert set(api.__all__) == set(_AGENTCAD_API_NAMES)
+    assert set(api.__all__) == set(_EVOLVE_API_NAMES)
 
 
 def test_explicit_import_script_captures_output():
     result = build123d.execute(
-        "from agentcad.api import show_object, translate\n"
+        "from evolve.api import show_object, translate\n"
         "from build123d import Box, Compound\n"
         "moved = translate(Box(2, 3, 4), 5, 0, 0)\n"
         "show_object(Compound(moved))\n"
@@ -25,7 +25,7 @@ def test_explicit_import_script_captures_output():
 
 def test_module_qualified_show_object_is_recognized_and_captures():
     source = (
-        "import agentcad.api as ac\n"
+        "import evolve.api as ac\n"
         "from build123d import Box\n"
         "ac.show_object(Box(1, 2, 3))\n"
     )
@@ -37,10 +37,10 @@ def test_module_qualified_show_object_is_recognized_and_captures():
 @pytest.mark.parametrize(
     "source",
     [
-        "import agentcad.api\nagentcad.api.show_object(Box(1, 2, 3))\n",
-        "from agentcad import api\napi.show_object(Box(1, 2, 3))\n",
+        "import evolve.api\nevolve.api.show_object(Box(1, 2, 3))\n",
+        "from evolve import api\napi.show_object(Box(1, 2, 3))\n",
         (
-            "from agentcad.api import show_object as emit\n"
+            "from evolve.api import show_object as emit\n"
             "emit(Box(1, 2, 3))\n"
         ),
     ],
@@ -67,7 +67,7 @@ def test_unrelated_show_object_method_does_not_satisfy_capture_check():
 
 def test_injected_and_imported_names_are_the_same_callables():
     result = build123d.execute(
-        "import agentcad.api as ac\n"
+        "import evolve.api as ac\n"
         "for helper_name in ac.__all__:\n"
         "    assert globals()[helper_name] is getattr(ac, helper_name)\n"
         "show_object(Box(1, 2, 3))\n"
@@ -77,7 +77,7 @@ def test_injected_and_imported_names_are_the_same_callables():
 
 
 def test_show_object_outside_run_has_actionable_error():
-    with pytest.raises(RuntimeError, match="agentcad run"):
+    with pytest.raises(RuntimeError, match="evolve run"):
         api.show_object(object())
 
 
@@ -85,12 +85,12 @@ def test_show_object_outside_run_has_actionable_error():
     ("source", "expected"),
     [
         (
-            "from agentcad import load_step\nshow_object(Box(1, 2, 3))\n",
-            "from agentcad.api import load_step",
+            "from evolve import load_step\nshow_object(Box(1, 2, 3))\n",
+            "from evolve.api import load_step",
         ),
         (
             "from build123d import load_step\nshow_object(Box(1, 2, 3))\n",
-            "from agentcad.api import load_step",
+            "from evolve.api import load_step",
         ),
         (
             "from build123d import Vec\nshow_object(Box(1, 2, 3))\n",
@@ -98,11 +98,11 @@ def test_show_object_outside_run_has_actionable_error():
         ),
         (
             "from build123d.io import load_step\nshow_object(Box(1, 2, 3))\n",
-            "from agentcad.api import load_step",
+            "from evolve.api import load_step",
         ),
         (
             "from build123d import save_step\nshow_object(Box(1, 2, 3))\n",
-            "not part of the AgentCAD authoring workflow",
+            "not part of the Evolve authoring workflow",
         ),
     ],
 )
@@ -116,7 +116,7 @@ def test_known_wrong_imports_get_targeted_guidance(source, expected):
 
 def test_valid_explicit_api_import_passes_validation():
     source = (
-        "from agentcad.api import load_step, safe_cut, translate, show_object\n"
+        "from evolve.api import load_step, safe_cut, translate, show_object\n"
         "show_object(Box(1, 2, 3))\n"
     )
 

@@ -1,8 +1,8 @@
-"""Tests for the agentcad --help how-to guide and command reference."""
+"""Tests for the evolve --help how-to guide and command reference."""
 import json
 
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def test_help_mentions_json_output(runner):
@@ -16,16 +16,16 @@ def test_help_mentions_json_output(runner):
 def test_help_includes_quickstart_workflow(runner):
     result = runner.invoke(cli, ["--help"])
     output = result.output
-    assert "agentcad init" in output
-    assert "agentcad run" in output
+    assert "evolve init" in output
+    assert "evolve run" in output
     assert "show_object" in output
 
 
 def test_help_points_at_docs_for_preamble(runner):
-    """--help delegates the list of injected names to `agentcad docs preamble`."""
+    """--help delegates the list of injected names to `evolve docs preamble`."""
     result = runner.invoke(cli, ["--help"])
     output = result.output
-    assert "agentcad docs preamble" in output
+    assert "evolve docs preamble" in output
     assert "pre-injected" in output
 
 
@@ -37,10 +37,10 @@ def test_default_help_teaches_one_build123d_authoring_api(runner, isolated_dir):
     assert "BUILD123D AUTHORING" in output
     assert "box = Box(10, 20, 5)" in output
     assert "cq.Workplane" not in output
-    assert "agentcad docs porting" in output
+    assert "evolve docs porting" in output
     assert "\x08" not in output
-    assert "    $ agentcad docs preamble" in output
-    assert "    $ agentcad docs quickstart" in output
+    assert "    $ evolve docs preamble" in output
+    assert "    $ evolve docs quickstart" in output
 
 
 def test_preamble_docs_list_helpers(runner, isolated_dir):
@@ -64,14 +64,14 @@ def test_help_documents_all_commands(runner):
     for cmd in ["init", "run", "import", "render", "export", "measure",
                 "check-spec", "inspect", "parts", "diff", "context", "recover", "view",
                 "review", "docs", "skill"]:
-        assert f"agentcad {cmd}" in guide
+        assert f"evolve {cmd}" in guide
     assert "parts view" in output
     assert "--spec spec.json" in output
 
 
 def test_help_does_not_advertise_daemon(runner):
     """The daemon is automatic — fresh agents shouldn't be told about it
-    in --help. Power users can still invoke `agentcad daemon status` etc.,
+    in --help. Power users can still invoke `evolve daemon status` etc.,
     but the group is `hidden=True` on Click so it doesn't clutter the
     default help surface."""
     result = runner.invoke(cli, ["--help"])
@@ -93,7 +93,7 @@ def test_help_requires_five_stage_workflow(runner):
 def test_help_mentions_part_review_views(runner):
     result = runner.invoke(cli, ["--help"])
     output = result.output
-    assert "agentcad parts view" in output
+    assert "evolve parts view" in output
     assert "--isolate ID" in output
     assert "--isolate-group GROUP" in output
     assert "--label TEXT" in output
@@ -109,9 +109,9 @@ def test_help_preserves_docs_page_layout(runner):
     result = runner.invoke(cli, ["--help"])
     output = result.output
     assert "\x08" not in output
-    assert "    $ agentcad docs quickstart" in output
-    assert "    $ agentcad docs preamble" in output
-    assert "\n    {\"agentcad\": {\"command\": \"python\"" in output
+    assert "    $ evolve docs quickstart" in output
+    assert "    $ evolve docs preamble" in output
+    assert "\n    {\"evolve\": {\"command\": \"python\"" in output
 
 
 def test_help_documents_feature_flags_missing_from_old_guide(runner):
@@ -156,8 +156,8 @@ def test_help_mentions_spec_and_measurement_checks(runner):
     output = result.output
     assert "SPEC AND MEASUREMENT CHECKS" in output
     assert "explicit holes, bores, diameters, counts" in output
-    assert "agentcad measure" in output
-    assert "agentcad check-spec" in output
+    assert "evolve measure" in output
+    assert "evolve check-spec" in output
     assert "Revise before marking the model done" in output
 
 
@@ -190,16 +190,16 @@ def test_help_mentions_patterns(runner):
 
 
 def test_help_mentions_docs_command(runner):
-    """Agent should know agentcad docs exists for deep-dive."""
+    """Agent should know evolve docs exists for deep-dive."""
     result = runner.invoke(cli, ["--help"])
     output = result.output
-    assert "agentcad docs" in output
+    assert "evolve docs" in output
 
 
 def test_help_documents_explicit_interrupted_version_recovery(runner):
     output = runner.invoke(cli, ["--help"]).output
     normalized = " ".join(output.split())
-    assert "agentcad recover VERSION_DIR" in normalized
+    assert "evolve recover VERSION_DIR" in normalized
     assert "never deletes the directory" in normalized
     assert "source files" in normalized
     assert "does not change current" in normalized
@@ -284,7 +284,7 @@ def test_help_documents_no_diff_and_core_only_fast_path(runner):
     assert "--diff / --no-diff" in import_help
     assert "--no-preview --no-diff --no-view" in full_help
     assert "core-only fast path" in full_help
-    assert "agentcad diff" in full_help
+    assert "evolve diff" in full_help
     assert "remains available" in full_help
     assert "always generate regardless" not in run_help
     assert "GLB backing viewer.html (always)" not in full_help
@@ -297,7 +297,7 @@ def test_help_points_to_observable_comparison_phases(runner):
     assert "comparison_phases" in output
     assert "exact_3d_comparison" in output
     assert "duration_ms" in output
-    assert "AGENTCAD_DIFF_TIMEOUT_S" in output
+    assert "EVOLVE_DIFF_TIMEOUT_S" in output
     assert "30s default budget" in output
     assert "approximate_3d_comparison" in output
     assert "Exact diagnostics remain in exact_attempt" in output
@@ -310,7 +310,7 @@ def test_diff_help_explains_exact_result_recovery(runner):
     assert "comparison_3d.exact_attempt" in output
     assert "approximate voxel comparison" in output
     assert "exact_attempt.kernel" in output
-    assert "AGENTCAD_DIFF_TIMEOUT_S" in output
+    assert "EVOLVE_DIFF_TIMEOUT_S" in output
     assert "do not rerun the CAD build or import" in output
 
 
@@ -341,7 +341,7 @@ def test_help_example_uses_default_build123d_init(runner, isolated_dir):
     example_block = output.split("EXAMPLE SESSION", 1)[1].split(
         "VERSION OUTPUTS", 1
     )[0]
-    assert "agentcad init" in example_block
+    assert "evolve init" in example_block
     assert "--runtime" not in example_block
     assert '"runtime": "build123d"' in example_block
 
@@ -350,4 +350,4 @@ def test_import_help_exits_cleanly_without_an_error_response(runner, isolated_di
     result = runner.invoke(cli, ["import", "--help"])
     assert result.exit_code == 0, result.stdout
     assert "Usage:" in result.stdout and "Internal error" not in result.stdout
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()

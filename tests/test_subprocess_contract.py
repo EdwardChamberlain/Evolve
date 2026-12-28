@@ -31,16 +31,16 @@ from build123d import Box, export_step
 import pytest
 
 
-def _agentcad_bin() -> Path:
-    candidate = Path(sys.executable).parent / "agentcad"
+def _evolve_bin() -> Path:
+    candidate = Path(sys.executable).parent / "evolve"
     if not candidate.exists():
-        pytest.skip(f"agentcad CLI not found at {candidate}")
+        pytest.skip(f"evolve CLI not found at {candidate}")
     return candidate
 
 
 def _run(*args, cwd=None):
     return subprocess.run(
-        [str(_agentcad_bin()), *args],
+        [str(_evolve_bin()), *args],
         capture_output=True, text=True, cwd=str(cwd) if cwd else None,
     )
 
@@ -60,7 +60,7 @@ def truncated_step(tmp_path):
 
 @pytest.fixture
 def initialized_dir(tmp_path):
-    """A directory with an initialized agentcad project — required by
+    """A directory with an initialized evolve project — required by
     commands like `import` and `run` that need a manifest to write into."""
     result = _run("init", cwd=tmp_path)
     assert result.returncode == 0, f"init failed: {result.stdout} {result.stderr}"

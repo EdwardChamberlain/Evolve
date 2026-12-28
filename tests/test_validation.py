@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from agentcad import validation
-from agentcad.step_io import load_cad_shape
+from evolve import validation
+from evolve.step_io import load_cad_shape
 
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "validation"
@@ -180,7 +180,7 @@ def test_advisory_layer_reports_fragility_without_gating():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["pump_manifold.step", "cadgenbench_101_agentcad.step"])
+@pytest.mark.parametrize("name", ["pump_manifold.step", "cadgenbench_101_evolve.step"])
 def test_real_world_parts_are_deliverable(name):
     report = validation.validate_shape(load_cad_shape(REAL_WORLD / name), in_process=True)
     assert report["is_valid"] is True, report.get("message")

@@ -6,8 +6,8 @@ import click
 from click.testing import CliRunner
 import pytest
 
-from agentcad.inspection_delivery import delivery_options, forward_options
-from agentcad.experimental_inspect import option
+from evolve.inspection_delivery import delivery_options, forward_options
+from evolve.experimental_inspect import option
 
 
 def command(name):
@@ -69,8 +69,8 @@ def test_default_does_not_replace_the_commands_file_diagnostics():
 def test_default_snapshot_hashing_does_not_copy_the_input_file(tmp_path, monkeypatch):
     import hashlib
     from pathlib import Path
-    from agentcad.inspection_delivery import read_snapshot, save_snapshot
-    from agentcad.project import ProjectLayout
+    from evolve.inspection_delivery import read_snapshot, save_snapshot
+    from evolve.project import ProjectLayout
 
     baseline = tmp_path / 'output.step'
     content = b'original immutable baseline\n' * 100000

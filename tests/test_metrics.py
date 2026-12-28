@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from agentcad.metrics import compute_metrics
+from evolve.metrics import compute_metrics
 
 
 def _compound(*shapes):
@@ -36,8 +36,8 @@ def test_contained_member_does_not_move_center_of_mass():
 
 
 def test_imported_compound_duplicate_counts_once_and_preserves_source(real_world_step):
-    from agentcad.helpers import copy_shape
-    from agentcad.step_io import load_cad_shape
+    from evolve.helpers import copy_shape
+    from evolve.step_io import load_cad_shape
     from nanocct.TopAbs import TopAbs_SOLID
     from nanocct.TopExp import TopExp_Explorer
     source_bytes = real_world_step.read_bytes()
@@ -59,13 +59,13 @@ def test_imported_compound_duplicate_counts_once_and_preserves_source(real_world
 def test_failed_occupied_volume_is_explicit_fallback(monkeypatch):
     def fail(*args, **kwargs):
         raise ValueError("CAD kernel could not partition the members")
-    monkeypatch.setattr("agentcad.helpers._canonical_occupied_shape", fail)
+    monkeypatch.setattr("evolve.helpers._canonical_occupied_shape", fail)
     metrics = compute_metrics(_compound(_make_box(), _make_box()))
     assert metrics["volume"] == pytest.approx(2000)
     assert metrics["volume_measurement"]["status"] == "fallback"
     assert metrics["volume_measurement"]["basis"] == "sum_of_members"
     assert any("double-counted" in w for w in metrics["warnings"])
-    from agentcad.core_build import apply_validation
+    from evolve.core_build import apply_validation
     report = {"is_valid": True, "layers": {
         "structure": {"solid_count": 2}, "shell_closure": {"status": "pass"},
     }}
@@ -284,7 +284,7 @@ class TestPerSolidBBoxNotInflatedByPoles:
     top-level dimensions — not the inflated NURBS pole extents."""
 
     def test_solid_entry_bbox_is_tight(self):
-        from agentcad import topo_ids
+        from evolve import topo_ids
 
         shape = _make_bspline_circle_prism(radius=180.0, height=134.0)
         entry = topo_ids.solid_entries(shape)[0]

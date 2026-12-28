@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.output_contract import output_candidates
-from agentcad.validate import validate_script
+from evolve.cli import cli
+from evolve.output_contract import output_candidates
+from evolve.validate import validate_script
 
 
 @pytest.mark.parametrize(("source", "candidates"), [
@@ -37,14 +37,14 @@ def test_missing_capture_does_not_import_modules(monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail("Missing capture must fail before import resolution")
 
-    monkeypatch.setattr("agentcad.validate._can_import", forbidden)
+    monkeypatch.setattr("evolve.validate._can_import", forbidden)
     check, = validate_script("import build123d\nplate = Box(1, 2, 3)\n")
     assert check["repair_snippets"] == ["show_object(plate)"]
 
 
 @pytest.mark.parametrize("count", [0, 1, 2])
 def test_missing_capture_candidates(count):
-    from agentcad.runners import build123d as runner
+    from evolve.runners import build123d as runner
 
     names = ["plate", "pin"][:count]
     source = "".join(f"{name} = Box(1, 2, 3)\n" for name in names)
@@ -66,7 +66,7 @@ def test_missing_capture_candidates(count):
 
 
 def test_builder_runtime_repair():
-    from agentcad.runners import build123d
+    from evolve.runners import build123d
 
     source = "with BuildPart() as bracket:\n    Box(1, 2, 3)\n"
     result = build123d.execute(source)
@@ -76,8 +76,8 @@ def test_builder_runtime_repair():
 
 @pytest.mark.parametrize("no_daemon", [False, True])
 def test_cli_missing_capture_precedes_runtime_and_daemon(runner, isolated_dir, monkeypatch, no_daemon):
-    from agentcad.commands import run as run_mod
-    from agentcad.runners import build123d
+    from evolve.commands import run as run_mod
+    from evolve.runners import build123d
 
     initialized = runner.invoke(cli, ["init", "--name", "capture"])
     assert initialized.exit_code == 0, initialized.output
@@ -115,8 +115,8 @@ def test_cli_missing_capture_precedes_runtime_and_daemon(runner, isolated_dir, m
 def test_uncalled_capture_fails_before_routing_and_execution(
     runner, isolated_dir, monkeypatch, source,
 ):
-    from agentcad.commands import run as run_mod
-    from agentcad.runners import build123d
+    from evolve.commands import run as run_mod
+    from evolve.runners import build123d
 
     assert runner.invoke(cli, ["init", "--name", "capture"]).exit_code == 0
     script = isolated_dir / "plate.py"
@@ -180,8 +180,8 @@ def test_resolvable_capture_reaches_execution(runner, isolated_dir, source):
 def test_deferred_or_dead_capture_fails_before_routing(
     runner, isolated_dir, monkeypatch, source,
 ):
-    from agentcad.commands import run as run_mod
-    from agentcad.runners import build123d
+    from evolve.commands import run as run_mod
+    from evolve.runners import build123d
 
     assert runner.invoke(cli, ["init", "--name", "capture"]).exit_code == 0
     script = isolated_dir / "capture.py"
@@ -272,7 +272,7 @@ def test_invoked_methods_and_constructors_count_as_capture(source):
 
 @pytest.mark.parametrize("guard", ["__name__ == '__main__'", "'__main__' == __name__"])
 def test_main_guard_repair(guard):
-    from agentcad.runners import build123d
+    from evolve.runners import build123d
 
     source = "def main():\n    bracket = Box(1, 2, 3)\n    show_object(bracket)\n"
     guarded_source = source + f"if {guard}:\n    main()\n"

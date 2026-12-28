@@ -3,7 +3,7 @@
 Default-budget tests invoke the real CLI/MCP without this compatibility option.
 """
 
-from agentcad.inspection_delivery import OPTIONS
+from evolve.inspection_delivery import OPTIONS
 from pathlib import Path
 
 
@@ -26,7 +26,7 @@ def full_response_args(args):
 
 def snapshot_path(response):
     """Locate stored bytes for integrity assertions, even if inline path is omitted."""
-    return Path(response['build_root']) / '.agentcad/inspection_delivery' / (response['response_snapshot']['id'] + '.json')
+    return Path(response['build_root']) / '.evolve/inspection_delivery' / (response['response_snapshot']['id'] + '.json')
 
 
 def core_import_args(args):

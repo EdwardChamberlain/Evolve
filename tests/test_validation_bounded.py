@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from agentcad import validation
-from agentcad.cli import cli
-from agentcad.validation import bounded_validate_file, validate_file
+from evolve import validation
+from evolve.cli import cli
+from evolve.validation import bounded_validate_file, validate_file
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
 
@@ -162,7 +162,7 @@ def test_run_saves_the_version_when_delivered_validation_times_out(runner, isola
     assert data["validation"]["is_valid"] is None
     assert data["metrics"]["is_valid"] is None
     assert data["validation"]["timed_out_layer"] == "shell_closure"
-    assert any("9s budget" in w and "AGENTCAD_VALIDATION_TIMEOUT_S" in w for w in data["warnings"]), data["warnings"]
+    assert any("9s budget" in w and "EVOLVE_VALIDATION_TIMEOUT_S" in w for w in data["warnings"]), data["warnings"]
     assert "delivered_validation_ms" in data["timings"]
     assert (isolated_dir / "v1_slow" / "output.step").exists()
 

@@ -4,20 +4,20 @@ Three properties matter:
 
 1. Every surface (skill, instructions block) renders the same canonical body,
    so they cannot drift from each other.
-2. `agentcad init` installs the guide by default — a user who runs only
-   `pip install agentcad` + `agentcad init` gets an AGENTS.md block that
+2. `evolve init` installs the guide by default — a user who runs only
+   Installing Evolve + `evolve init` gets an AGENTS.md block that
    harnesses load unconditionally, plus the Claude Code skill.
-3. `agentcad context` detects missing/stale installs and suggests the repair
+3. `evolve context` detects missing/stale installs and suggests the repair
    without mutating anything.
 """
 
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
-from agentcad.commands.init import _bootstrap_manifest
-from agentcad.commands.instructions import END_MARKER, START_MARKER
-from agentcad.guide import GUIDE_BODY, guide_fingerprint
+from evolve.cli import cli
+from evolve.commands.init import _bootstrap_manifest
+from evolve.commands.instructions import END_MARKER, START_MARKER
+from evolve.guide import GUIDE_BODY, guide_fingerprint
 
 
 def _invoke(runner, args):
@@ -89,7 +89,7 @@ def test_init_installs_instructions_and_skill(runner, isolated_dir):
     assert guide_fingerprint() in agents
     assert GUIDE_BODY.rstrip() in agents
 
-    skill_file = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
+    skill_file = isolated_dir / ".claude" / "skills" / "evolve" / "SKILL.md"
     assert skill_file.read_text(encoding="utf-8").endswith(GUIDE_BODY)
 
 
@@ -121,7 +121,7 @@ def test_import_bootstrap_installs_guide(runner, isolated_dir, monkeypatch):
 
     assert (isolated_dir / "AGENTS.md").exists()
     assert (
-        isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
+        isolated_dir / ".claude" / "skills" / "evolve" / "SKILL.md"
     ).exists()
 
 
@@ -163,7 +163,7 @@ def test_context_reports_stale_setup_after_content_change(
         agents.read_text(encoding="utf-8").replace(guide_fingerprint(), "0" * 12),
         encoding="utf-8",
     )
-    skill_file = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
+    skill_file = isolated_dir / ".claude" / "skills" / "evolve" / "SKILL.md"
     skill_file.write_text(
         skill_file.read_text(encoding="utf-8") + "\nlocal edit\n", encoding="utf-8"
     )

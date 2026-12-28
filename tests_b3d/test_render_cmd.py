@@ -1,4 +1,4 @@
-"""`agentcad render` against STEPs produced by the build123d runtime.
+"""`evolve render` against STEPs produced by the build123d runtime.
 
 The render pipeline is OCP-based and runtime-agnostic — it reads
 a STEP file and rasterizes via VTK. This file verifies that a STEP
@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 B3D_BOX = "from build123d import Box\nshow_object(Box(20, 30, 10))\n"

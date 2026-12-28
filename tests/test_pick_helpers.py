@@ -1,6 +1,6 @@
 """Tests for `pick_face` / `pick_edge` — Phase 3 build123d preamble helpers.
 
-The agent's perspective: they ran `agentcad inspect part.step --ids`,
+The agent's perspective: they ran `evolve inspect part.step --ids`,
 spotted face_id=5 as the one to fillet, and now write an edit script
 that calls `pick_face(base, 5)` to get the b3d Face — no fragile
 selector queries, no guessing.
@@ -11,7 +11,7 @@ from pathlib import Path
 from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:

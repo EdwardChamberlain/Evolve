@@ -15,11 +15,11 @@ and lid share one frame and can be assembled directly.
 
 Quick start from this recipe's directory::
 
-    agentcad run example.py --label pcb_v1
+    evolve run example.py --label pcb_v1
 
 Copy this directory into your project and adapt the code and dimensions.
 The helpers and JSON format belong to this recipe; see the sibling README.md.
-Based on Santiago Ariza's contribution in agentcad PR #271.
+Based on Santiago Ariza's contribution in evolve PR #271.
 """
 
 from __future__ import annotations

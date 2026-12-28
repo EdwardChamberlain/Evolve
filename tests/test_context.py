@@ -1,8 +1,8 @@
 import json
 
 from click.testing import CliRunner
-from agentcad import __version__
-from agentcad.cli import cli
+from evolve import __version__
+from evolve.cli import cli
 
 
 def test_context_no_manifest_error(runner, isolated_dir):
@@ -33,13 +33,13 @@ def test_context_empty_project(runner, isolated_dir):
 def test_context_with_versions(runner, isolated_dir):
     runner.invoke(cli, ["init", "--name", "proj"])
     # Write manifest with 2 versions
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     manifest["versions"] = [
         {"version": 1, "label": "box", "status": "success", "path": "v1_box/"},
         {"version": 2, "label": "cyl", "status": "success", "path": "v2_cyl/"},
     ]
     manifest["current"] = "cyl"
-    (isolated_dir / "agentcad.json").write_text(json.dumps(manifest, indent=2))
+    (isolated_dir / "evolve.json").write_text(json.dumps(manifest, indent=2))
 
     result = runner.invoke(cli, ["context"])
     assert result.exit_code == 0
@@ -50,13 +50,13 @@ def test_context_with_versions(runner, isolated_dir):
 
 def test_context_includes_versions_summary(runner, isolated_dir):
     runner.invoke(cli, ["init", "--name", "proj"])
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     manifest["versions"] = [
         {"version": 1, "label": "box", "status": "success", "path": "v1_box/"},
         {"version": 2, "label": "cyl", "status": "failed", "path": "v2_cyl_failed/"},
     ]
     manifest["current"] = "box"
-    (isolated_dir / "agentcad.json").write_text(json.dumps(manifest, indent=2))
+    (isolated_dir / "evolve.json").write_text(json.dumps(manifest, indent=2))
 
     result = runner.invoke(cli, ["context"])
     data = json.loads(result.stdout)
@@ -72,12 +72,12 @@ def test_context_includes_versions_summary(runner, isolated_dir):
 
 def test_context_versions_include_path(runner, isolated_dir):
     runner.invoke(cli, ["init", "--name", "proj"])
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     manifest["versions"] = [
         {"version": 1, "label": "box", "status": "success", "path": "v1_box/"},
     ]
     manifest["current"] = "box"
-    (isolated_dir / "agentcad.json").write_text(json.dumps(manifest, indent=2))
+    (isolated_dir / "evolve.json").write_text(json.dumps(manifest, indent=2))
 
     result = runner.invoke(cli, ["context"])
     data = json.loads(result.stdout)
@@ -101,7 +101,7 @@ def test_context_reports_unregistered_core_step_as_recoverable(
     orphan = isolated_dir / "v1_interrupted_box"
     orphan.mkdir()
     export_step(Box(10, 10, 10), str(orphan / "output.step"))
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest_before = manifest_path.read_bytes()
     step_before = (orphan / "output.step").read_bytes()
 
@@ -119,7 +119,7 @@ def test_context_reports_unregistered_core_step_as_recoverable(
         "step": "v1_interrupted_box/output.step",
         "issues": ["missing_manifest_entry", "missing_metadata"],
         "recoverable": True,
-        "recovery_command": "agentcad recover v1_interrupted_box",
+        "recovery_command": "evolve recover v1_interrupted_box",
     }]
     assert manifest_path.read_bytes() == manifest_before
     assert (orphan / "output.step").read_bytes() == step_before
@@ -157,7 +157,7 @@ def test_context_reports_registered_version_with_missing_metadata(
         Box(10, 10, 10),
         str(version_dir / "output.step"),
     )
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [{
         "version": 1,
@@ -177,7 +177,7 @@ def test_context_does_not_flag_recorded_failure_diagnostics_for_recovery(
     runner, isolated_dir
 ):
     runner.invoke(cli, ["init", "--name", "proj"])
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [
         {

@@ -138,7 +138,7 @@ export function reportActivity() {
   const open = state.reviewComments.filter(comment => comment.status !== 'resolved');
   const drafts = open.filter(comment => comment.status === 'draft').length;
   const forEngineer = open.filter(waitsForEngineer).length;
-  tellProject('agentcad:activity', {
+  tellProject('evolve:activity', {
     drafts, forEngineer, forClaude: open.length - drafts - forEngineer, exporting: state.exporting,
     unseen: state.reviewListening ? 0 : open.filter(comment => comment.status === 'open' && comment.seen === false).length,
     comparedVersion: hasB ? sourceForRole('a').version : null,
@@ -148,7 +148,7 @@ export function reportActivity() {
 export function listenToHost() {
   window.addEventListener('message', event => {
     if (event.source !== parent || parent === window || event.origin !== location.origin) return;
-    if (event.data?.type === 'agentcad:connection') {
+    if (event.data?.type === 'evolve:connection') {
       const prev = state.hostConnectionState;
       state.hostConnectionState = event.data.state || 'live';
       if (state.hostConnectionState === 'live' && prev !== 'live' && state.viewerReady && reviewEnabled) {
@@ -158,20 +158,20 @@ export function listenToHost() {
       return;
     }
     if (!state.viewerReady) return;
-    if (event.data?.type === 'agentcad:export-gif') { exportGif(); return; }
-    if (event.data?.type === 'agentcad:key') { onKey(event.data.key); return; }
-    if (event.data?.type === 'agentcad:capture') {
+    if (event.data?.type === 'evolve:export-gif') { exportGif(); return; }
+    if (event.data?.type === 'evolve:key') { onKey(event.data.key); return; }
+    if (event.data?.type === 'evolve:capture') {
       const commentBusy = reviewBusy();
-      tellProject('agentcad:state', {state:captureLiveState(), busy:Boolean(state.exporting) || commentBusy,
+      tellProject('evolve:state', {state:captureLiveState(), busy:Boolean(state.exporting) || commentBusy,
         busyReason: commentBusy ? 'Finish or save your comment to show the latest build' : 'Waiting for GIF export'});
-    } else if (event.data?.type === 'agentcad:restore') {
+    } else if (event.data?.type === 'evolve:restore') {
       const fallback = restoreLiveState(event.data.state, { handoff: Boolean(event.data.handoff) });
       renderFrame();
-      tellProject('agentcad:restored', {fallback});
-    } else if (event.data?.type === 'agentcad:configure') {
+      tellProject('evolve:restored', {fallback});
+    } else if (event.data?.type === 'evolve:configure') {
       const commentBusy = reviewBusy();
       if (Boolean(state.exporting) || commentBusy) {
-        tellProject('agentcad:configured', {
+        tellProject('evolve:configured', {
           applied: false,
           busy: true,
           busyReason: commentBusy ? 'Finish or save your comment to apply viewer update' : 'Waiting for GIF export',
@@ -181,7 +181,7 @@ export function listenToHost() {
       const isReset = Boolean(event.data.reset) || event.data.config === null;
       const warnings = applyViewerConfig(event.data.config, { reset: isReset });
       renderFrame();
-      tellProject('agentcad:configured', {
+      tellProject('evolve:configured', {
         applied: true,
         reset: isReset,
         nonce: isReset ? null : (event.data.config?.config_nonce || null),

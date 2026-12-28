@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.native_io import silence_native_stdout
-from agentcad.step_assembly import read_step_assembly
-from agentcad.step_io import load_cad_shape, write_step_shape
-from agentcad.topo_ids import face_entries, edge_entries
+from evolve.native_io import silence_native_stdout
+from evolve.step_assembly import read_step_assembly
+from evolve.step_io import load_cad_shape, write_step_shape
+from evolve.topo_ids import face_entries, edge_entries
 
 
 def _nested_step(path, *, coincident=False, tilted=False):
@@ -99,7 +99,7 @@ def test_repeated_definition_keeps_distinct_nested_occurrences(tmp_path):
 
 def test_source_members_match_inspection_then_normalized_reload_and_edit(tmp_path):
     from build123d import Part
-    from agentcad.runners.build123d import _fillet_edges, _load_step, _pick_face, _pick_edge
+    from evolve.runners.build123d import _fillet_edges, _load_step, _pick_face, _pick_edge
 
     source = _nested_step(tmp_path / "assembly.step")
     document = read_step_assembly(source)
@@ -134,7 +134,7 @@ def test_source_members_match_inspection_then_normalized_reload_and_edit(tmp_pat
     # Independent occupied-space checks protect the other instance, including
     # differences that equal volume or bounding boxes alone would miss.
     from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from agentcad.topo_ids import _solid_volume
+    from evolve.topo_ids import _solid_volume
 
     removed = BRepAlgoAPI_Cut(before[1].wrapped, after[1].wrapped).Shape()
     added = BRepAlgoAPI_Cut(after[1].wrapped, before[1].wrapped).Shape()
@@ -171,9 +171,9 @@ def test_child_and_parent_rotations_compose_in_assembly_order(tmp_path):
         assert 0 - 1e-6 <= point["z"] <= 20 + 1e-6
 
 
-@pytest.mark.parametrize("name", ["cadgenbench_101_agentcad.step", "pump_manifold.step"])
+@pytest.mark.parametrize("name", ["cadgenbench_101_evolve.step", "pump_manifold.step"])
 def test_real_import_geometry_and_numeric_selectors_agree(name):
-    from agentcad.runners.build123d import _load_step
+    from evolve.runners.build123d import _load_step
 
     path = Path(__file__).parents[1] / "tests" / "fixtures" / "real_world" / name
     document = read_step_assembly(path)
@@ -230,7 +230,7 @@ def test_flat_step_labels_are_not_claimed_as_supplier_hierarchy(tmp_path):
 
 def test_source_units_are_preserved_while_geometry_uses_millimeters(tmp_path):
     from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from agentcad.topo_ids import solid_entries
+    from evolve.topo_ids import solid_entries
 
     path = tmp_path / "meters.step"
     write_step_shape(BRepPrimAPI_MakeBox(1, 2, 3).Shape(), path)
@@ -250,7 +250,7 @@ def test_geometry_and_nested_placements_ignore_ambient_target_units(tmp_path, am
     from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
     from nanocct.Interface import Interface_Static
     from nanocct.STEPCAFControl import STEPCAFControl_Controller
-    from agentcad.topo_ids import solid_entries
+    from evolve.topo_ids import solid_entries
 
     STEPCAFControl_Controller.Init_s()
     original = Interface_Static.CVal_s("xstep.cascade.unit")

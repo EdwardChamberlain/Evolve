@@ -34,14 +34,14 @@ def _peak_rss_bytes():
 def _request(mode, step, object_id):
     """Prepare entry points before timing; every call still verifies the files."""
     if mode == "verified_path":
-        from agentcad.geometry_manifest import read_manifest, record, summary
+        from evolve.geometry_manifest import read_manifest, record, summary
 
         def request():
             saved = read_manifest(step)
             return {"entity": record(saved, object_id), "geometry_manifest": summary(step, saved)}
 
     elif mode == "cli_dispatch":
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
         def request():
             output = io.StringIO()
@@ -50,7 +50,7 @@ def _request(mode, step, object_id):
             return json.loads(output.getvalue())
 
     elif mode == "mcp_tool":
-        from agentcad.mcp.server import inspect
+        from evolve.mcp.server import inspect
 
         def request():
             result = inspect(file=str(step), cwd=str(step.parent), entity_id=object_id)
@@ -92,7 +92,7 @@ def _measure(step, saved, repeats):
     env = {
         **os.environ,
         "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src") + os.pathsep + os.environ.get("PYTHONPATH", ""),
-        "AGENTCAD_DAEMON": "1", "AGENTCAD_NO_LOG": "1",
+        "EVOLVE_DAEMON": "1", "EVOLVE_NO_LOG": "1",
     }
     modes = {}
     for mode in ("verified_path", "cli_dispatch", "mcp_tool"):
@@ -108,7 +108,7 @@ def _measure(step, saved, repeats):
     for _ in range(repeats + 1):
         start = perf_counter()
         result = subprocess.run([
-            sys.executable, "-m", "agentcad", "inspect", str(step),
+            sys.executable, "-m", "evolve", "inspect", str(step),
             "--id", object_id, "--no-daemon",
         ], cwd=step.parent, env=env, capture_output=True, text=True, encoding="utf-8", check=True, timeout=120)
         samples.append(perf_counter() - start)
@@ -138,14 +138,14 @@ def main():
         return
 
     from benchmark_step_assembly import _generated_fixture
-    from agentcad.geometry_manifest import create_manifest
-    from agentcad.step_assembly import read_step_assembly, write_step_assembly
+    from evolve.geometry_manifest import create_manifest
+    from evolve.step_assembly import read_step_assembly, write_step_assembly
 
-    with tempfile.TemporaryDirectory(prefix="agentcad-lookup-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-lookup-") as temp:
         root = Path(temp)
         fixtures = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "real_world"
         paths = [p.resolve() for p in args.files] if args.files else [
-            fixtures / "cadgenbench_101_agentcad.step",
+            fixtures / "cadgenbench_101_evolve.step",
             fixtures / "pump_manifold.step",
             _generated_fixture(root / "repeated_100.step", repeated=True),
             _generated_fixture(root / "repeated_1000.step", repeated=True, count=1000),

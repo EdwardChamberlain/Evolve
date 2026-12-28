@@ -6,11 +6,11 @@ import shlex
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.geometry_manifest import create_manifest, load_geometry, read_manifest
-from agentcad.geometry_query import parse_query
-from agentcad.geometry_search_index import evaluate
-from agentcad.step_assembly import read_step_assembly, write_step_assembly
+from evolve.cli import cli
+from evolve.geometry_manifest import create_manifest, load_geometry, read_manifest
+from evolve.geometry_query import parse_query
+from evolve.geometry_search_index import evaluate
+from evolve.step_assembly import read_step_assembly, write_step_assembly
 
 FLAG = "--experimental-geometry-search"
 
@@ -64,14 +64,14 @@ def test_box_exact_sets_units_orientation_and_boolean_filters(box, runner):
 
 
 def test_all_pages_and_mcp_manifest_chunks_are_equivalent(box, runner, isolated_dir, monkeypatch):
-    from agentcad.mcp.server import inspect as mcp_inspect
+    from evolve.mcp.server import inspect as mcp_inspect
     before = {p: p.read_bytes() for p in (box, box.with_name("geometry_manifest.json"))}
     first = invoke(runner, box, {"kind": "edge"})
     expected = sorted(i for i, e in read_manifest(box)["entities"].items() if e["kind"] == "edge")
     assert first["match_count"] == 12 and first["page"]["has_more"]
     ids, page = [], first
-    monkeypatch.setattr("agentcad.geometry_search_index.evaluate", lambda *a: pytest.fail("Re-evaluated retained query"))
-    monkeypatch.setattr("agentcad.geometry_manifest.BaselineGeometry", lambda *a: pytest.fail("Loaded CAD on replay"))
+    monkeypatch.setattr("evolve.geometry_search_index.evaluate", lambda *a: pytest.fail("Re-evaluated retained query"))
+    monkeypatch.setattr("evolve.geometry_manifest.BaselineGeometry", lambda *a: pytest.fail("Loaded CAD on replay"))
     while True:
         ids.extend(r["id"] for r in page["results"])
         if not page["page"]["next"]:
@@ -161,7 +161,7 @@ def test_rotated_repeated_instances_filter_before_grouping(runner, isolated_dir)
     unchanged_before = min(before.solids(), key=lambda solid: solid.center().Y)
     unchanged_after = min(edited.solids(), key=lambda solid: solid.center().Y)
     from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from agentcad.topo_ids import _solid_volume
+    from evolve.topo_ids import _solid_volume
     for left, other in ((unchanged_before, unchanged_after), (unchanged_after, unchanged_before)):
         assert _solid_volume(BRepAlgoAPI_Cut(left.wrapped, other.wrapped).Shape()) == pytest.approx(0, abs=1e-6)
 
@@ -178,14 +178,14 @@ def test_zero_matches_unknown_ids_and_invalid_filters(box, runner):
 
 def test_expiry_eviction_corruption_and_wrong_baseline(box, runner, isolated_dir, monkeypatch):
     now = [1000.0]
-    monkeypatch.setattr("agentcad.geometry_search_store._now", lambda: now[0])
-    (isolated_dir / "agentcad.toml").write_text("[inspection.search]\nmax_age_seconds = 2\n")
+    monkeypatch.setattr("evolve.geometry_search_store._now", lambda: now[0])
+    (isolated_dir / "evolve.toml").write_text("[inspection.search]\nmax_age_seconds = 2\n")
     first = invoke(runner, box, {"kind": "face"})
     snapshot = first["search_snapshot"]["id"]
-    path = isolated_dir / ".agentcad/geometry_search" / (snapshot + ".json")
+    path = isolated_dir / ".evolve/geometry_search" / (snapshot + ".json")
     original = path.read_bytes()
     # Keep enough for one manifest but not two; a fresh query evicts the oldest.
-    (isolated_dir / "agentcad.toml").write_text(f"[inspection.search]\nmax_age_seconds = 2\nmax_bytes = {len(original) + 1000}\n")
+    (isolated_dir / "evolve.toml").write_text(f"[inspection.search]\nmax_age_seconds = 2\nmax_bytes = {len(original) + 1000}\n")
     now[0] += .1
     second = invoke(runner, box, {"kind": "face"})
     assert not path.exists()
@@ -197,12 +197,12 @@ def test_expiry_eviction_corruption_and_wrong_baseline(box, runner, isolated_dir
     assert expired["reason"] == "search_snapshot_expired"
     assert expired["restart"]["mcp"]["arguments"]["query"]["kind"] == "face"
     assert expired["restart"]["mcp"]["arguments"]["experimental_geometry_search"] is True
-    (isolated_dir / "agentcad.toml").write_text("[inspection.search]\nmax_bytes = 1000000\n")
+    (isolated_dir / "evolve.toml").write_text("[inspection.search]\nmax_bytes = 1000000\n")
     third = invoke(runner, box, {"kind": "face"})
     other = baseline(isolated_dir / "other")
     wrong = invoke(runner, other, None, "--search-snapshot", third["search_snapshot"]["id"], code=1)
     assert "another baseline" in wrong["message"]
-    path = isolated_dir / ".agentcad/geometry_search" / (third["search_snapshot"]["id"] + ".json")
+    path = isolated_dir / ".evolve/geometry_search" / (third["search_snapshot"]["id"] + ".json")
     data = json.loads(path.read_bytes())
     data["results"][0]["id"] = "face_v1_99999"
     path.write_text(json.dumps(data))
@@ -211,7 +211,7 @@ def test_expiry_eviction_corruption_and_wrong_baseline(box, runner, isolated_dir
 
 
 def test_text_budget_and_partial_filter_coverage(box, runner, monkeypatch):
-    from agentcad.geometry_search_index import ExactIndex
+    from evolve.geometry_search_index import ExactIndex
     original = ExactIndex.matches
     def failed(self, object_id, where):
         if object_id == "face_v1_1":
@@ -223,7 +223,7 @@ def test_text_budget_and_partial_filter_coverage(box, runner, monkeypatch):
     assert response["filter_coverage"]["failed"] == 1
     assert response["filter_coverage"]["evaluated"] == 5
     assert len(response["results"]) <= 5
-    from agentcad.inspection_delivery import estimate, RESERVE
+    from evolve.inspection_delivery import estimate, RESERVE
     assert estimate({**response, "_exit_code": 0}) + RESERVE <= 2000
 
 
@@ -240,7 +240,7 @@ def test_real_manifold_results_select_the_measured_target(isolated_dir):
 
 
 def test_local_mcp_images_and_replay_never_regenerate(box, runner, isolated_dir, monkeypatch):
-    from agentcad.mcp.server import inspect as mcp_inspect
+    from evolve.mcp.server import inspect as mcp_inspect
     from mcp.types import CallToolResult
     query = {"kind": "face", "where": {"area": {"value": 200, "units": "mm2"}}}
     response = mcp_inspect(file=str(box), cwd=str(isolated_dir), experimental_geometry_search=True,
@@ -255,8 +255,8 @@ def test_local_mcp_images_and_replay_never_regenerate(box, runner, isolated_dir,
         assert hashlib.sha256(png).hexdigest() == item["sha256"]
     def forbidden(*a, **k):
         pytest.fail("Retained search regenerated geometry/image evidence")
-    monkeypatch.setattr("agentcad.geometry_images.geometry_image", forbidden)
-    monkeypatch.setattr("agentcad.geometry_manifest.BaselineGeometry", forbidden)
+    monkeypatch.setattr("evolve.geometry_images.geometry_image", forbidden)
+    monkeypatch.setattr("evolve.geometry_manifest.BaselineGeometry", forbidden)
     snapshot = data["search_snapshot"]["id"]
     replay = mcp_inspect(file=str(box), cwd=str(isolated_dir), experimental_geometry_search=True,
                          search_snapshot=snapshot)
@@ -274,8 +274,8 @@ def test_local_mcp_images_and_replay_never_regenerate(box, runner, isolated_dir,
 def test_bounded_pages_keep_membership_and_cursors_when_images_disappear(
     box, runner, isolated_dir, monkeypatch, image_change,
 ):
-    from agentcad.inspection_delivery import estimate, RESERVE
-    from agentcad.mcp.server import inspect as mcp_inspect
+    from evolve.inspection_delivery import estimate, RESERVE
+    from evolve.mcp.server import inspect as mcp_inspect
 
     # Exercise actual default media and the 2,000-token projection. Full-response
     # replay cannot expose changes to boundaries caused by media diagnostics.
@@ -284,7 +284,7 @@ def test_bounded_pages_keep_membership_and_cursors_when_images_disappear(
     first = json.loads(result.stdout)
     assert first["page"]["has_more"] and first["page"]["returned"] > 0
     snapshot = first["search_snapshot"]["id"]
-    saved = json.loads((isolated_dir / ".agentcad/geometry_search" / (snapshot + ".json")).read_bytes())
+    saved = json.loads((isolated_dir / ".evolve/geometry_search" / (snapshot + ".json")).read_bytes())
     assert saved["media"]
 
     def pages(start):
@@ -302,7 +302,7 @@ def test_bounded_pages_keep_membership_and_cursors_when_images_disappear(
     before = pages(first)
     if image_change == "expired":
         import time
-        monkeypatch.setattr("agentcad.inspection_cache._now", lambda: time.time() + 40 * 86400)
+        monkeypatch.setattr("evolve.inspection_cache._now", lambda: time.time() + 40 * 86400)
     else:
         for item in saved["media"]:
             path = Path(item["png"])
@@ -310,7 +310,7 @@ def test_bounded_pages_keep_membership_and_cursors_when_images_disappear(
                 path.unlink()
             else:
                 path.write_bytes(b"corrupt historical image")
-    monkeypatch.setattr("agentcad.geometry_images.geometry_image", lambda *a, **k: pytest.fail("Regenerated a retained image"))
+    monkeypatch.setattr("evolve.geometry_images.geometry_image", lambda *a, **k: pytest.fail("Regenerated a retained image"))
     replay = invoke(runner, box, None, "--search-snapshot", snapshot)
     after = pages(replay)
     assert len(after) == len(before)
@@ -331,7 +331,7 @@ def test_bounded_pages_keep_membership_and_cursors_when_images_disappear(
 
 def test_mcp_image_free_text_uses_the_budgeted_serialization(box, isolated_dir):
     import math
-    from agentcad.mcp.server import inspect as mcp_inspect
+    from evolve.mcp.server import inspect as mcp_inspect
     from mcp.types import CallToolResult
     response = mcp_inspect(file=str(box), cwd=str(isolated_dir), experimental_geometry_search=True,
                           query={"kind": "edge"}, search_images=0)
@@ -343,7 +343,7 @@ def test_mcp_image_free_text_uses_the_budgeted_serialization(box, isolated_dir):
 
 
 def test_image_failure_preserves_search_matches_and_vision_limits(box, runner, monkeypatch):
-    monkeypatch.setattr("agentcad.geometry_images.geometry_image", lambda *a, **k: (_ for _ in ()).throw(ValueError("renderer unavailable")))
+    monkeypatch.setattr("evolve.geometry_images.geometry_image", lambda *a, **k: (_ for _ in ()).throw(ValueError("renderer unavailable")))
     query = {"kind": "face", "where": {"area": {"value": 200, "units": "mm2"}}}
     result = runner.invoke(cli, ["inspect", str(box), FLAG, "--query", json.dumps(query), "--no-daemon"])
     assert result.exit_code == 0, result.stdout
@@ -388,7 +388,7 @@ def test_saved_pages_are_stable_after_new_queries_and_settings(box, runner, isol
     first = invoke(runner, box, {"kind": "edge"}, "--page-size", "2")
     expected = first["results"]
     invoke(runner, box, {"kind": "edge", "where": {"length": {"min": 15, "units": "mm"}}})
-    (isolated_dir / "agentcad.toml").write_text("[inspection.search]\nmax_bytes = 1000000\n")
+    (isolated_dir / "evolve.toml").write_text("[inspection.search]\nmax_bytes = 1000000\n")
     replay = invoke(runner, box, None, "--search-snapshot", first["search_snapshot"]["id"])
     assert replay["results"] == expected
     assert replay["page"]["next"] == first["page"]["next"]
@@ -398,7 +398,7 @@ def test_saved_pages_are_stable_after_new_queries_and_settings(box, runner, isol
 
 
 def test_search_manifest_rejects_unpinned_changed_expiry_and_wrong_hash(box, runner, isolated_dir):
-    from agentcad.mcp.server import inspect as mcp_inspect
+    from evolve.mcp.server import inspect as mcp_inspect
     response = invoke(runner, box, {"kind": "edge"})
     args = response["candidate_manifest"]["retrieve"]["mcp"]["arguments"]
     first = mcp_inspect(**args, artifact_bytes=128)
@@ -407,16 +407,16 @@ def test_search_manifest_rejects_unpinned_changed_expiry_and_wrong_hash(box, run
     assert bad["_exit_code"] == 1 and "hash" in bad["message"]
     bad = mcp_inspect(**{**continuation, "artifact_expires_at": None})
     assert bad["_exit_code"] == 1 and "artifact_expires_at" in bad["message"]
-    (isolated_dir / "agentcad.toml").write_text("[inspection.search]\nmax_age_seconds = 1\n")
+    (isolated_dir / "evolve.toml").write_text("[inspection.search]\nmax_age_seconds = 1\n")
     bad = mcp_inspect(**continuation)
     assert bad["_exit_code"] == 1 and "expiry" in bad["message"]
 
 
 def test_oversized_snapshot_does_not_evict_existing_evidence(box, runner, isolated_dir):
     first = invoke(runner, box, {"kind": "face", "where": {"id": "face_v1_1"}})
-    path = isolated_dir / ".agentcad/geometry_search" / (first["search_snapshot"]["id"] + ".json")
+    path = isolated_dir / ".evolve/geometry_search" / (first["search_snapshot"]["id"] + ".json")
     original = path.read_bytes()
-    (isolated_dir / "agentcad.toml").write_text(f"[inspection.search]\nmax_bytes = {len(original) + 10}\n")
+    (isolated_dir / "evolve.toml").write_text(f"[inspection.search]\nmax_bytes = {len(original) + 10}\n")
     too_big = invoke(runner, box, {"kind": "edge"}, code=1)
     assert too_big["reason"] == "search_resource_limit"
     assert path.read_bytes() == original

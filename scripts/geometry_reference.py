@@ -4,7 +4,7 @@
     python scripts/geometry_reference.py capture --output REFERENCE.json
     python scripts/geometry_reference.py check REFERENCE.json
 
-Only agentcad's own API and build123d scripts are used, never the kernel
+Only evolve's own API and build123d scripts are used, never the kernel
 binding directly, so the same file measures the stack on either side of an
 upgrade. ``check`` exits 1 and lists every value outside tolerance.
 """
@@ -65,9 +65,9 @@ def _run_script(script: Path, work: Path, *, project: Path | None = None) -> Pat
     """Run one script through the real CLI and return its STEP output."""
     from click.testing import CliRunner
 
-    from agentcad.cli import cli
+    from evolve.cli import cli
 
-    os.environ["AGENTCAD_VIEWER_HOME"] = str(work / "viewer")
+    os.environ["EVOLVE_VIEWER_HOME"] = str(work / "viewer")
     if project is not None:
         work = project
     os.chdir(work)
@@ -92,8 +92,8 @@ def measure(item: tuple[str, tuple[str, str]]) -> tuple[str, dict]:
 
 def _measure(item: tuple[str, tuple[str, str]], work: Path) -> tuple[str, dict]:
     name, (kind, value) = item
-    from agentcad.metrics import compute_metrics
-    from agentcad.step_io import load_cad_shape
+    from evolve.metrics import compute_metrics
+    from evolve.step_io import load_cad_shape
 
     try:
         if kind == "source":

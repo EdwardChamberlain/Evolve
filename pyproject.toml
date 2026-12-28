@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agentcad"
+name = "evolve-cad"
 version = "0.8.5"
 description = "CLI CAD tool for AI agents. Write build123d scripts and get STEP files, renders, and metrics."
 readme = "README.md"
@@ -22,7 +22,7 @@ classifiers = [
 dependencies = [
     "click>=8.0",
     "build123d>=0.15,<0.16",
-    # agentcad calls OpenCascade directly (metrics, render, export, step_io), so
+    # evolve calls OpenCascade directly (metrics, render, export, step_io), so
     # declare the binding it is tested with instead of relying on build123d's
     # range. nanocct patch releases can change signatures: 8.0.2.2 changed 324.
     # Raise the upper bound only with a full test run on the new release.
@@ -43,13 +43,13 @@ Upstream = "https://github.com/jdilla1277/agentcad"
 
 
 [project.scripts]
-agentcad = "agentcad.cli:cli"
+evolve = "evolve.cli:cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"agentcad.viewer" = ["dist/*", "payload.schema.json"]
+"evolve.viewer" = ["dist/*", "payload.schema.json"]
 
 [tool.pytest.ini_options]
 # Both suites are part of "running the tests": `tests_b3d/` is the primary

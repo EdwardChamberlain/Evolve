@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.geometry_manifest import _digest
-from agentcad.inspection_cache import cache_lease, CacheResourceLimit, CacheUnavailable
-from agentcad.project import ProjectLayout
-from agentcad.versioning import atomic_write_json
+from evolve.geometry_manifest import _digest
+from evolve.inspection_cache import cache_lease, CacheResourceLimit, CacheUnavailable
+from evolve.project import ProjectLayout
+from evolve.versioning import atomic_write_json
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 1000)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 1000)
     return ProjectLayout(tmp_path, tmp_path), tmp_path / "v1_part"
 
 
@@ -22,7 +22,7 @@ def _report(root, number=1):
 
 
 def _config(layout, **settings):
-    (layout.project_root / "agentcad.toml").write_text('[inspection.cache]\n' + '\n'.join(f'{key} = {json.dumps(value)}' for key, value in settings.items()))
+    (layout.project_root / "evolve.toml").write_text('[inspection.cache]\n' + '\n'.join(f'{key} = {json.dumps(value)}' for key, value in settings.items()))
 
 
 def _job(root, paths, status="stopped"):
@@ -41,12 +41,12 @@ def test_age_does_not_renew_and_fresh_publication_gets_new_lifetime(project, mon
         cache.publish_json(path, {"original": True})
         before = cache.reference()
     original = path.read_bytes()
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 1009)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 1009)
     with cache_lease(root, layout=layout, protect=[path]) as cache:
         cache.validate([path])
         assert cache.reference()["expires_at"] == before["expires_at"]
         assert path.read_bytes() == original
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 1010)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 1010)
     with cache_lease(root, layout=layout):
         assert not path.exists()
     with cache_lease(root, layout=layout) as cache:
@@ -61,7 +61,7 @@ def test_global_quota_counts_other_version_caches_and_evicts_oldest(project, mon
         cache.publish_json(_report(root), {"data": "x" * 1000})
     size = _report(root).stat().st_size
     _config(layout, max_bytes=size + 10)
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 1001)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 1001)
     with cache_lease(other, layout=layout) as cache:
         cache.publish_json(_report(other), {"data": "y" * 1000})
     assert not _report(root).exists() and _report(other).exists()
@@ -75,7 +75,7 @@ def test_resumable_checkpoints_survive_age_and_quota_and_release_once(project, m
     directory, state = _job(root, [path])
     before = path.read_bytes()
     _config(layout, max_age_seconds=1, max_bytes=2000)
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 2000)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 2000)
     with cache_lease(root, layout=layout, protect=[path]) as cache:
         assert path.exists()
         assert cache.reference()["state"] == "protected"
@@ -90,7 +90,7 @@ def test_resumable_checkpoints_survive_age_and_quota_and_release_once(project, m
     with cache_lease(root, layout=layout, protect=[path]) as cache:
         released = cache.reference()
         assert released["state"] == "retained" and released["protected_bytes"] == 0
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 2001)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 2001)
     with cache_lease(root, layout=layout):
         assert not path.exists()
 
@@ -166,7 +166,7 @@ def test_external_standalone_cache_is_explicitly_unmanaged(project, tmp_path):
     with cache_lease(outside, layout=layout) as cache:
         cache.publish_json(_report(outside), {"external": True})
         assert cache.reference()["state"] == "unmanaged"
-    assert not (layout.build_root / '.agentcad/inspection_cache/index.json').exists()
+    assert not (layout.build_root / '.evolve/inspection_cache/index.json').exists()
 
 
 def test_existing_capture_deadline_cannot_be_extended_by_regeneration(project, monkeypatch):
@@ -176,7 +176,7 @@ def test_existing_capture_deadline_cannot_be_extended_by_regeneration(project, m
     with cache_lease(root, layout=layout) as cache:
         cache.publish_json(path, {"old": True})
         old = cache.reference()
-    monkeypatch.setattr('agentcad.inspection_cache._now', lambda: 1001)
+    monkeypatch.setattr('evolve.inspection_cache._now', lambda: 1001)
     with cache_lease(root, layout=layout) as cache:
         cache.publish_json(path, {"old": True})
         with pytest.raises(CacheUnavailable, match="expired"):
@@ -255,7 +255,7 @@ def test_source_side_protected_json_reuse_is_a_byte_identical_noop(project, tmp_
     with cache_lease(root, layout=ProjectLayout(foreign, foreign)) as cache:
         assert not cache.managed
         with monkeypatch.context() as phase:
-            phase.setattr('agentcad.inspection_cache.atomic_write_json',
+            phase.setattr('evolve.inspection_cache.atomic_write_json',
                           lambda *a, **kw: pytest.fail('Reused checkpoint was rewritten'))
             cache.publish_json(path, body)
         assert path.read_bytes() == before
@@ -282,8 +282,8 @@ def test_abandoned_scratch_is_removed_without_touching_foreign_names(project):
 
 
 def _reader(root, ready, release, result):
-    from agentcad.inspection_cache import cache_lease
-    from agentcad.project import ProjectLayout
+    from evolve.inspection_cache import cache_lease
+    from evolve.project import ProjectLayout
     layout = ProjectLayout(Path(root), Path(root))
     path = _report(Path(root) / 'v1_part')
     with cache_lease(path.parent.parent, layout=layout, protect=[path]) as cache:
@@ -405,6 +405,6 @@ def test_delayed_first_read_does_not_renew_a_completed_jobs_lifetime(project, mo
     atomic_write_json(directory / 'state.json', {**state, 'checksum': _digest(state)})
     # The worker might die after committing completion but before refreshing
     # the cache index. A later reader must use the original completion time.
-    monkeypatch.setattr('agentcad.inspection_cache._now', lambda: 5000)
+    monkeypatch.setattr('evolve.inspection_cache._now', lambda: 5000)
     with cache_lease(root, layout=layout):
         assert not path.exists()

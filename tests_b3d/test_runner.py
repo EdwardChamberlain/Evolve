@@ -1,7 +1,7 @@
 """build123d runner — CQGI-replacement contract tests.
 
 Port of the Phase 0 spike tests (`spike_build123d/test_runner.py`) onto
-the production module path (`agentcad.runners.build123d`). Each test
+the production module path (`evolve.runners.build123d`). Each test
 maps to one question the runner must answer for the migration to be safe:
 
   1. Does basic script execution work?
@@ -20,9 +20,9 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.metrics import compute_metrics
-from agentcad.runners import build123d as b3d_runner
-from agentcad.runners.build123d import discover_parameters
+from evolve.metrics import compute_metrics
+from evolve.runners import build123d as b3d_runner
+from evolve.runners.build123d import discover_parameters
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -178,7 +178,7 @@ show_object(compound)
 
 def test_show_object_accepts_raw_topods_compound_and_exports_step(tmp_path):
     """Raw OCCT compounds are the recovery path for fragile STEP edits."""
-    from agentcad.step_io import load_cad_shape
+    from evolve.step_io import load_cad_shape
 
     result = b3d_runner.execute(_RAW_TOPODS_COMPOUND_SCRIPT)
     assert result.success, result.exception
@@ -281,7 +281,7 @@ def test_show_assembly_accepts_multi_element_shapelist(tmp_path):
     from build123d import export_step
     from nanocct.TopAbs import TopAbs_SOLID
     from nanocct.TopExp import TopExp_Explorer
-    from agentcad.step_io import load_cad_shape
+    from evolve.step_io import load_cad_shape
 
     result = b3d_runner.execute(_ASSEMBLY_SHAPELIST_SCRIPT)
     assert result.success, result.exception

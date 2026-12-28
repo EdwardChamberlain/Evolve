@@ -8,9 +8,9 @@ import os
 import pytest
 from PIL import Image
 
-from agentcad import reviews
-from agentcad.cli import cli
-from agentcad.viewer import state as live
+from evolve import reviews
+from evolve.cli import cli
+from evolve.viewer import state as live
 
 from .workbench import boxes_overlap, choose_view, part_action
 
@@ -28,9 +28,9 @@ VERSIONS = (
 
 @pytest.fixture
 def project(runner, isolated_dir, monkeypatch):
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1 to run browser smoke tests")
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1 to run browser smoke tests")
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     assert runner.invoke(cli, ["init", "--name", "workbench", "--no-agent-setup"]).exit_code == 0
     for label, source in VERSIONS:
         (isolated_dir / "part.py").write_text(source)
@@ -71,7 +71,7 @@ def showing(page, number):
 
 
 def state(frame):
-    return frame.evaluate("window.agentcadViewer.debugState()")
+    return frame.evaluate("window.evolveViewer.debugState()")
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
@@ -341,18 +341,18 @@ def test_export_offers_the_step_file_and_a_single_page(open_page, project):
     page.click("#export-btn")
     with page.context.expect_page() as opened:
         page.click("#snapshot")
-    opened.value.wait_for_function("window.agentcadViewer?.debugState().ready", timeout=60_000)
+    opened.value.wait_for_function("window.evolveViewer?.debugState().ready", timeout=60_000)
 
 
 def test_shortcuts_work_wherever_the_focus_is(open_page):
     page, frame = open_page()
     page.locator("#theme-btn").focus()
     page.keyboard.press("1")
-    frame.wait_for_function("window.agentcadViewer.debugState().tab === 'parts'")
+    frame.wait_for_function("window.evolveViewer.debugState().tab === 'parts'")
     page.keyboard.press("s")
-    frame.wait_for_function("window.agentcadViewer.debugState().section.enabled")
+    frame.wait_for_function("window.evolveViewer.debugState().section.enabled")
     page.keyboard.press("v")
-    frame.wait_for_function("window.agentcadViewer.debugState().mode === 'side-by-side'")
+    frame.wait_for_function("window.evolveViewer.debugState().mode === 'side-by-side'")
     # Letters typed into a comment are text, not commands.
     page.keyboard.press("v")
     frame.click("#new-comment-btn")

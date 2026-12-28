@@ -1,4 +1,4 @@
-/** Review comments as the local service stores them (see agentcad/reviews.py). */
+/** Review comments as the local service stores them (see evolve/reviews.py). */
 import type { Vector3 } from 'three';
 import type { ModelRole, ViewerMode } from './payload';
 

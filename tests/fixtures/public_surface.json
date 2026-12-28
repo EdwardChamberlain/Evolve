@@ -11,6 +11,7 @@
     "inspect",
     "instructions",
     "measure",
+    "migrate",
     "parts",
     "promote",
     "recover",

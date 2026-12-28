@@ -1,12 +1,12 @@
-"""Tests for agentcad MCP server."""
+"""Tests for evolve MCP server."""
 
 import json
 import os
 
 import pytest
 
-from agentcad.mcp import server
-from agentcad.mcp.server import (
+from evolve.mcp import server
+from evolve.mcp.server import (
     mcp,
     _invoke,
     _format_result,
@@ -64,12 +64,12 @@ def test_invoke_error_returns_exit_code():
 
 def test_invoke_cwd_parameter(tmp_path, monkeypatch):
     """cwd parameter should change the working directory for the command."""
-    from agentcad.cli import cli
+    from evolve.cli import cli
     from click.testing import CliRunner
 
     runner = CliRunner()
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AGENTCAD_DAEMON", "1")
+    monkeypatch.setenv("EVOLVE_DAEMON", "1")
     runner.invoke(cli, ["init", "--name", "test_project"])
 
     # Call from a different directory using cwd
@@ -199,12 +199,12 @@ def test_context_tool_error_without_manifest():
 
 
 def test_context_tool_success_with_project(tmp_path, monkeypatch):
-    from agentcad.cli import cli
+    from evolve.cli import cli
     from click.testing import CliRunner
 
     runner = CliRunner()
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AGENTCAD_DAEMON", "1")
+    monkeypatch.setenv("EVOLVE_DAEMON", "1")
     runner.invoke(cli, ["init", "--name", "test_project"])
 
     result = _invoke(["context"], cwd=str(tmp_path))
@@ -230,12 +230,12 @@ def test_recover_tool_passes_explicit_current_choice(monkeypatch):
 
 
 def test_run_tool_missing_script_error(tmp_path, monkeypatch):
-    from agentcad.cli import cli
+    from evolve.cli import cli
     from click.testing import CliRunner
 
     runner = CliRunner()
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AGENTCAD_DAEMON", "1")
+    monkeypatch.setenv("EVOLVE_DAEMON", "1")
     runner.invoke(cli, ["init", "--name", "test_project"])
 
     result = _invoke(["run", "nonexistent.py", "--output", "v1"], cwd=str(tmp_path))
@@ -255,7 +255,7 @@ def test_measure_tool_missing_file_error():
 
 
 def test_check_spec_tool_missing_file_error(tmp_path):
-    """The check_spec MCP tool routes to `agentcad check-spec` and surfaces
+    """The check_spec MCP tool routes to `evolve check-spec` and surfaces
     its structured error for a missing STEP file (a valid spec is present, so
     this reaches the file check rather than a spec-load error)."""
     spec = tmp_path / "spec.json"
@@ -300,7 +300,7 @@ def test_docs_mcp_section():
     result = _invoke(["docs", "mcp"])
     assert result["status"] == "success"
     assert ".mcp.json" in result["content"]
-    assert "agentcad.mcp" in result["content"]
+    assert "evolve.mcp" in result["content"]
     assert "measure" in result["content"]
 
 
@@ -335,7 +335,7 @@ def _delivery_png(tmp_path):
 
 
 def test_render_returns_hash_pinned_images_and_delivers_all_views(tmp_path, monkeypatch):
-    from agentcad.image_delivery import image_reference
+    from evolve.image_delivery import image_reference
     p = _delivery_png(tmp_path)
     second = tmp_path / 'second.png'; second.write_bytes(p.read_bytes() + b'different view')
     workspace = tmp_path / 'chat workspace'; workspace.mkdir()
@@ -372,18 +372,18 @@ def test_render_failure_to_copy_preserves_render_and_retry_reference(tmp_path, m
 
 
 def test_independent_delivery_rejects_changed_hash_and_preserves_files(tmp_path):
-    from agentcad.image_delivery import image_reference
+    from evolve.image_delivery import image_reference
     p = _delivery_png(tmp_path)
     ref = image_reference(p)
     p.write_bytes(p.read_bytes() + b'changed')
     result = server.deliver_image(file=str(p), sha256=ref['sha256'], delivery_dir=str(tmp_path), cwd=str(tmp_path))
     assert result['status'] == 'error'
     assert result['workspace_delivery']['status'] == 'failed'
-    assert not list(tmp_path.glob('agentcad-*.png'))
+    assert not list(tmp_path.glob('evolve-*.png'))
 
 
 def test_inspect_keeps_attachment_when_workspace_is_unavailable(tmp_path, monkeypatch):
-    from agentcad.image_delivery import image_reference
+    from evolve.image_delivery import image_reference
     from mcp.types import CallToolResult
     p = _delivery_png(tmp_path); ref = image_reference(p)
     payload = {'command': 'inspect', 'status': 'success', 'image': {
@@ -460,7 +460,7 @@ def test_every_mcp_tool_declares_explicit_annotations():
 def test_view_tools_forward_options_and_reference_the_sheet(monkeypatch, tmp_path, call, expected):
     from PIL import Image
 
-    from agentcad.mcp import server
+    from evolve.mcp import server
 
     for name in ("sheet.png", "front.png"):
         Image.new("RGB", (8, 8)).save(tmp_path / name)

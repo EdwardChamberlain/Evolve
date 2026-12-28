@@ -24,12 +24,12 @@ export async function readPayload(): Promise<ViewerPayload> {
 
 function reportMissingData(error: unknown): never {
   if (parent !== window && location.protocol !== 'file:') {
-    parent.postMessage({ type: 'agentcad:load-error' }, location.origin);
+    parent.postMessage({ type: 'evolve:load-error' }, location.origin);
   }
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
   message.style.cssText = 'position:fixed;inset:40% 0 auto;text-align:center';
-  message.textContent = 'This model could not be loaded. Reopen it with `agentcad viewer open`.';
+  message.textContent = 'This model could not be loaded. Reopen it with `evolve viewer open`.';
   document.body.append(message);
   throw error;
 }

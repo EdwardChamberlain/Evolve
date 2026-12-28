@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.change_store import ChangeStore
+from evolve.cli import cli
+from evolve.change_store import ChangeStore
 
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 BRACKET = """from build123d import *
@@ -39,7 +39,7 @@ def run(runner, label="bracket", **kwargs):
 
 @pytest.mark.parametrize("command", ["run", "import"])
 def test_success_commits_durable_promotion_receipt(runner, isolated_dir, command):
-    from agentcad.change_promotion import PromotionStore
+    from evolve.change_promotion import PromotionStore
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -63,7 +63,7 @@ def test_success_commits_durable_promotion_receipt(runner, isolated_dir, command
 
 
 def test_late_build_cannot_replace_a_newer_working_selection(runner, isolated_dir, monkeypatch):
-    from agentcad.change_promotion import PromotionStore
+    from evolve.change_promotion import PromotionStore
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -84,7 +84,7 @@ def test_late_build_cannot_replace_a_newer_working_selection(runner, isolated_di
     assert payload["outputs"]["step"] is None
     assert payload["current_advanced"] is False
     assert Path(payload["change"]["geometry"]).is_file()
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert manifest["current"] == "accepted"
     assert len(manifest["versions"]) == 1
     assert Path(baseline["outputs"]["step"]).read_bytes() == before
@@ -99,7 +99,7 @@ Path('ready').touch()
 while not Path('continue').exists():
     time.sleep(0.01)
 """ + BRACKET.replace("60, 30, 6", "80, 30, 6"))
-    child = subprocess.Popen([sys.executable, "-m", "agentcad", "run", "--experimental-changes", str(slow),
+    child = subprocess.Popen([sys.executable, "-m", "evolve", "run", "--experimental-changes", str(slow),
                               "--label", "slow", *QUIET], cwd=isolated_dir,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
@@ -121,7 +121,7 @@ while not Path('continue').exists():
         assert older["promotion"]["validation_state"] == "valid"
         assert older["outputs"]["step"] is None
         assert Path(older["change"]["geometry"]).is_file()
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["current"] == "newer"
         assert len(manifest["versions"]) == 1
         assert Path(newer["outputs"]["step"]).read_bytes() == accepted_bytes
@@ -133,7 +133,7 @@ while not Path('continue').exists():
 
 
 def test_recover_cannot_accept_a_superseded_interrupted_promotion(runner, isolated_dir, monkeypatch):
-    import agentcad.change_promotion as module
+    import evolve.change_promotion as module
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -141,7 +141,7 @@ def test_recover_cannot_accept_a_superseded_interrupted_promotion(runner, isolat
     assert result.exit_code == 0, result.output
     original = module.atomic_write_json
     def interrupt_acceptance(path, payload, **kwargs):
-        if path.name == "agentcad.json" and payload.get("current") == "interrupted":
+        if path.name == "evolve.json" and payload.get("current") == "interrupted":
             raise OSError("interrupted before acceptance")
         return original(path, payload, **kwargs)
     with monkeypatch.context() as patch:
@@ -159,7 +159,7 @@ def test_recover_cannot_accept_a_superseded_interrupted_promotion(runner, isolat
     payload = json.loads(result.stdout)
     assert payload["status"] == "not_promoted"
     assert "selection_changed" in payload["promotion"]["reason_codes"]
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert manifest["current"] == "newer"
     assert len(manifest["versions"]) == 2
 
@@ -171,7 +171,7 @@ def test_blocked_checks_follow_candidate_without_replacing_accepted_delivery(
 ):
     from urllib.request import urlopen
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
     accepted = runner.invoke(
@@ -185,7 +185,7 @@ def test_blocked_checks_follow_candidate_without_replacing_accepted_delivery(
     assert before["attempt"]["status"] == "success"
     accepted_step = Path(accepted["outputs"]["step"])
     accepted_bytes = accepted_step.read_bytes()
-    accepted_manifest = (isolated_dir / "agentcad.json").read_bytes()
+    accepted_manifest = (isolated_dir / "evolve.json").read_bytes()
     check = {
         "check_id": "length",
         "kind": "dimension",
@@ -214,15 +214,15 @@ def test_blocked_checks_follow_candidate_without_replacing_accepted_delivery(
     assert after["accepted"]["revision_id"] == accepted["change"]["revision_id"]
     assert after["latest"] != before["latest"]
     assert accepted_step.read_bytes() == accepted_bytes
-    current_manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    current_manifest = json.loads((isolated_dir / "evolve.json").read_text())
     previous = json.loads(accepted_manifest)
     assert current_manifest["versions"] == previous["versions"]
     assert current_manifest["promotion_state"]["targets"] == previous["promotion_state"]["targets"]
     if status == "checks_pending":
         assert json.loads(blocked.stdout)["promotion"]["lifecycle"] == "pending"
     else:
-        assert (isolated_dir / "agentcad.json").read_bytes() == accepted_manifest
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == "accepted"
+        assert (isolated_dir / "evolve.json").read_bytes() == accepted_manifest
+    assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == "accepted"
     if status == "checks_pending":
         completed = runner.invoke(cli, ["check-spec", "--experimental-changes", json.loads(blocked.stdout)["change"]["revision_id"], "--complete"])
         assert completed.exit_code == 0, completed.output
@@ -248,7 +248,7 @@ def test_success_returns_retained_inputs_without_changing_normal_current(
     saved = ChangeStore(isolated_dir).read(ref["revision_id"])
     assert saved["receipt"]["validation_state"] == "valid"
     assert saved["outcome"]["response"]["version"] == payload["version"]
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert manifest["current"] == "bracket"
     meta = json.loads((Path(payload["outputs"]["step"]).parent / "meta.json").read_text())
     assert meta["change"]["revision_id"] == ref["revision_id"]
@@ -280,7 +280,7 @@ def test_static_failure_and_execution_failure_are_retained_without_losing_last_s
         assert saved["receipt"]["validation_state"] == "invalid"
         assert saved["outcome"]["response"]["status"] == expected
         assert failed["outputs"]["step"] is None
-        assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == "accepted"
+        assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == "accepted"
     assert len(ChangeStore(isolated_dir).list_attempts()) == 3
     script.write_text(BRACKET.replace("60, 30, 6", "70, 30, 6"))
     result, repaired = run(runner, "repaired")
@@ -292,7 +292,7 @@ def test_static_failure_and_execution_failure_are_retained_without_losing_last_s
         [
             sys.executable,
             "-c",
-            "import json; from agentcad.change_store import ChangeStore; "
+            "import json; from evolve.change_store import ChangeStore; "
             f"print(json.dumps(ChangeStore({str(isolated_dir)!r}).read({failed['change']['revision_id']!r})['outcome']['response']['status']))",
         ],
         text=True,
@@ -317,7 +317,7 @@ def test_invalid_step_is_retained_for_repair_but_not_exposed_as_accepted_output(
     assert saved["receipt"]["validation_state"] == "invalid"
     assert saved["outcome"]["response"]["message"] == payload["message"]
     assert saved["outcome"]["response"]["notes"] == payload["notes"]
-    assert json.loads((isolated_dir / "agentcad.json").read_text()).get("current") is None
+    assert json.loads((isolated_dir / "evolve.json").read_text()).get("current") is None
 
 
 def test_executed_source_is_retained_even_if_script_rewrites_itself(runner, isolated_dir):
@@ -338,12 +338,12 @@ def test_dry_run_and_uninitialized_run_do_not_create_change_history(runner, isol
     (isolated_dir / "script.py").write_text(BRACKET)
     result, _ = run(runner)
     assert result.exit_code == 1
-    assert not (isolated_dir / ".agentcad" / "changes").exists()
+    assert not (isolated_dir / ".evolve" / "changes").exists()
     init(runner)
     result = runner.invoke(cli, ["run", "--experimental-changes", "script.py", "--dry-run", *QUIET])
     assert result.exit_code == 0, result.output
     assert "change" not in json.loads(result.stdout)
-    assert not (isolated_dir / ".agentcad" / "changes").exists()
+    assert not (isolated_dir / ".evolve" / "changes").exists()
 
 
 def test_configured_build_root_owns_the_retained_failure(runner, isolated_dir):
@@ -353,7 +353,7 @@ def test_configured_build_root_owns_the_retained_failure(runner, isolated_dir):
     result, payload = run(runner, build_dir=build)
     assert result.exit_code == 1
     assert Path(payload["change"]["source"]).is_relative_to(build)
-    assert not (isolated_dir / ".agentcad" / "changes").exists()
+    assert not (isolated_dir / ".evolve" / "changes").exists()
 
 
 def test_import_retains_malformed_input_without_consuming_a_legacy_version(runner, isolated_dir):
@@ -366,7 +366,7 @@ def test_import_retains_malformed_input_without_consuming_a_legacy_version(runne
     payload = json.loads(result.stdout)
     assert payload["status"] == "malformed"
     assert Path(payload["change"]["source"]).read_bytes() == source
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
     assert (
         ChangeStore(isolated_dir).read(payload["change"]["revision_id"])["outcome"]["response"][
             "status"
@@ -383,7 +383,7 @@ def test_import_uses_pinned_source_even_if_original_is_replaced(runner, isolated
     original = isolated_dir / "lab.step"
     original.write_bytes(Path(built["outputs"]["step"]).read_bytes())
     expected = original.read_bytes()
-    from agentcad import step_assembly
+    from evolve import step_assembly
 
     load = step_assembly.read_step_assembly
 
@@ -407,7 +407,7 @@ def test_import_uses_pinned_source_even_if_original_is_replaced(runner, isolated
 
 
 def test_local_mcp_returns_the_same_durable_attempt(runner, isolated_dir):
-    from agentcad.mcp import server
+    from evolve.mcp import server
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -427,7 +427,7 @@ def test_local_mcp_returns_the_same_durable_attempt(runner, isolated_dir):
 
 
 def test_core_retention_failure_does_not_accept_a_new_result(runner, isolated_dir, monkeypatch):
-    from agentcad.change_store import Attempt
+    from evolve.change_store import Attempt
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -443,13 +443,13 @@ def test_core_retention_failure_does_not_accept_a_new_result(runner, isolated_di
     assert payload["reason"] == "change_retention_failed"
     assert payload["change"]["status"] == "incomplete"
     assert Path(payload["change"]["request"]).is_file()
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == "accepted"
     assert Path(good["outputs"]["step"]).is_file()
     assert not list(isolated_dir.glob("v2_*"))
 
 
 def test_final_diagnostics_failure_is_explicit_after_acceptance(runner, isolated_dir, monkeypatch):
-    from agentcad.change_store import Attempt
+    from evolve.change_store import Attempt
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -464,14 +464,14 @@ def test_final_diagnostics_failure_is_explicit_after_acceptance(runner, isolated
     assert payload["change"]["status"] == "incomplete"
     assert "diagnostics disk failure" in payload["change"]["message"]
     assert payload["warnings"]
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == "bracket"
+    assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == "bracket"
     saved = ChangeStore(isolated_dir).read(payload["change"]["revision_id"])
     assert saved["candidate"] is not None
     assert saved["outcome"] is None
 
 
 def test_partial_step_survives_an_export_exception(runner, isolated_dir, monkeypatch):
-    from agentcad.runners import build123d as build123d_runner
+    from evolve.runners import build123d as build123d_runner
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -487,7 +487,7 @@ def test_partial_step_survives_an_export_exception(runner, isolated_dir, monkeyp
     assert Path(payload["change"]["geometry"]).read_bytes() == b"partial STEP bytes"
     saved = ChangeStore(isolated_dir).read(payload["change"]["revision_id"])
     assert saved["receipt"]["promotion_ready"] is False
-    assert json.loads((isolated_dir / "agentcad.json").read_text()).get("current") is None
+    assert json.loads((isolated_dir / "evolve.json").read_text()).get("current") is None
 
 
 def test_import_internal_exception_keeps_source_and_structured_diagnostics(
@@ -498,7 +498,7 @@ def test_import_internal_exception_keeps_source_and_structured_diagnostics(
     def fail_metrics(*args, **kwargs):
         raise RuntimeError("metrics interrupted")
 
-    monkeypatch.setattr("agentcad.metrics.compute_metrics", fail_metrics)
+    monkeypatch.setattr("evolve.metrics.compute_metrics", fail_metrics)
     result = runner.invoke(
         cli, ["import", "--experimental-changes", str(real_world_step), "--no-view", "--no-diff", "--no-daemon"]
     )
@@ -509,7 +509,7 @@ def test_import_internal_exception_keeps_source_and_structured_diagnostics(
     assert Path(payload["change"]["source"]).read_bytes() == real_world_step.read_bytes()
     saved = ChangeStore(isolated_dir).read(payload["change"]["revision_id"])
     assert saved["outcome"]["response"]["status"] == "error"
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
 
 
 def test_daemon_forwarding_preserves_worker_reference_without_duplicate_attempt(
@@ -519,9 +519,9 @@ def test_daemon_forwarding_preserves_worker_reference_without_duplicate_attempt(
     (isolated_dir / "script.py").write_text(BRACKET)
     result, worker = run(runner)
     assert result.exit_code == 0, result.output
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     monkeypatch.setattr(
-        "agentcad.daemon.send_request",
+        "evolve.daemon.send_request",
         lambda *a, **kw: {
             "type": "result",
             "exit_code": 0,
@@ -549,7 +549,7 @@ def test_undecodable_script_still_retains_its_exact_bytes(runner, isolated_dir):
 def test_import_core_retention_failure_cleans_unaccepted_version(
     runner, isolated_dir, real_world_step, monkeypatch
 ):
-    from agentcad.change_store import Attempt
+    from evolve.change_store import Attempt
 
     init(runner)
 
@@ -565,7 +565,7 @@ def test_import_core_retention_failure_cleans_unaccepted_version(
     assert payload["reason"] == "change_retention_failed"
     assert payload["change"]["status"] == "incomplete"
     assert not list(isolated_dir.glob("v1_*"))
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
 
 
 def test_declared_failure_preserves_current_and_repair_inherits_checks(runner, isolated_dir):
@@ -597,16 +597,16 @@ def test_declared_failure_preserves_current_and_repair_inherits_checks(runner, i
     assert Path(payload["change"]["geometry"]).is_file()
     checked = payload["change"]["validation_checks"]
     assert checked["blockers"][0]["check_id"] == "length"
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == "accepted"
     script.write_text(BRACKET.replace("60, 30, 6", "80, 30, 6"))
     result, repaired = run(runner, "repaired")
     assert result.exit_code == 0, result.output
     assert repaired["change"]["validation_checks"]["promotion_ready"] is True
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == "repaired"
+    assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == "repaired"
 
 
 def test_deferred_check_cli_accepts_current_intent_and_mcp_reads_receipt(runner, isolated_dir):
-    from agentcad.mcp import server
+    from evolve.mcp import server
 
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
@@ -644,7 +644,7 @@ def test_deferred_check_cli_accepts_current_intent_and_mcp_reads_receipt(runner,
     assert json.loads(completed.stdout)["validation_state"] == "valid"
     assert json.loads(completed.stdout)["current_advanced"] is True
     assert json.loads(completed.stdout)["promotion"]["outcome"] == "promoted"
-    assert json.loads((isolated_dir / "agentcad.json").read_text()).get("current") == "later"
+    assert json.loads((isolated_dir / "evolve.json").read_text()).get("current") == "later"
     result = server.check_spec(revision, None, str(isolated_dir), experimental_changes=True)
     assert result["validation_state"] == "valid"
     assert result["current_advanced"] is False
@@ -700,13 +700,13 @@ def test_import_checks_measure_and_deliver_the_same_normalized_bytes(
     else:
         assert payload["status"] == "checks_failed"
         assert payload["outputs"]["step"] is None
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == (
+    assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == (
         "checked-import" if passed else "accepted"
     )
 
 
 def test_failed_revision_opens_viewer_with_the_same_receipt(runner, isolated_dir, monkeypatch):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     init(runner)
     (isolated_dir / "script.py").write_text(BRACKET)
     (isolated_dir / "checks.json").write_text(
@@ -733,7 +733,7 @@ def test_failed_revision_opens_viewer_with_the_same_receipt(runner, isolated_dir
     assert '"change_receipt"' in html
     assert '"expected_mm": 80' in html
     assert '"validation_state": "invalid"' in html
-    assert json.loads((isolated_dir / "agentcad.json").read_text()).get("current") is None
+    assert json.loads((isolated_dir / "evolve.json").read_text()).get("current") is None
 
 
 def test_wrong_bore_and_preserved_mounts_have_independent_pinned_results(runner, isolated_dir):

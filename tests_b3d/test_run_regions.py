@@ -1,4 +1,4 @@
-"""`agentcad run` with show_regions(): region maps and sketch-only runs."""
+"""`evolve run` with show_regions(): region maps and sketch-only runs."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 SKETCH = """\
 regions = sketch_regions(Rectangle(40, 20), Circle(6), Pos(15, 0) * Circle(6),
@@ -46,7 +46,7 @@ def _run(runner, project, source, label, *extra, name="s.py"):
 
 
 def _manifest(project):
-    return json.loads((project / "agentcad.json").read_text())
+    return json.loads((project / "evolve.json").read_text())
 
 
 def test_sketch_only_run_writes_map_without_step_or_current(runner, project):
@@ -168,7 +168,7 @@ def test_map_render_failure_does_not_fail_the_run(runner, project, monkeypatch):
     def broken(*_args, **_kwargs):
         raise RuntimeError("no renderer")
 
-    monkeypatch.setattr("agentcad.region_map.render_region_map", broken)
+    monkeypatch.setattr("evolve.region_map.render_region_map", broken)
     result, data = _run(runner, project, PART, "broken", "--no-preview", "--no-diff")
     assert result.exit_code == 0, result.output
     assert data["status"] == "success"
@@ -232,7 +232,7 @@ def test_staged_sketch_only_run_is_refused_before_writing_anything(runner, proje
     import shlex
 
     args = shlex.split(action)
-    assert args[:5] == ["agentcad", "run", "s.py", "--label", "layout"]
+    assert args[:5] == ["evolve", "run", "s.py", "--label", "layout"]
     assert "--experimental-changes" in args and "--stage" not in args
     assert "--no-view" in args and "--no-daemon" in args
     rerun = runner.invoke(cli, args[1:])
@@ -359,7 +359,7 @@ show_regions(regions, name="u")
 
 
 def test_map_labels_are_placed_at_the_reported_interior_points(runner, project, monkeypatch):
-    from agentcad import region_map
+    from evolve import region_map
 
     calls = []
     real = region_map.render_region_map
@@ -386,7 +386,7 @@ def test_followup_preserves_headless_execution_controls(runner, project):
     import shlex
 
     _, data = _run(runner, project, SKETCH, 'map', '--no-preview', '--no-diff')
-    followup = next(action for action in data['next_actions'] if action.startswith('agentcad run '))
+    followup = next(action for action in data['next_actions'] if action.startswith('evolve run '))
     args = shlex.split(followup.split(' — ', 1)[0])
     assert '--no-view' in args and '--no-daemon' in args
     args[args.index('--label') + 1] = 'solid'
@@ -438,7 +438,7 @@ def test_map_recovery_preserves_parameterized_invocation(runner, project, mode):
     else:
         assert initial.exit_code == 1, initial.output
         assert data['reason'] == 'sketch_only_not_retainable'
-    assert json.loads((history / 'agentcad.json').read_text())['versions'] == []
+    assert json.loads((history / 'evolve.json').read_text())['versions'] == []
 
     followup = shlex.split(data['next_actions'][0])
     for flag in ('--no-view', '--no-preview', '--no-diff', '--no-daemon'):
@@ -460,5 +460,5 @@ def test_map_recovery_preserves_parameterized_invocation(runner, project, mode):
     listing = json.loads(listing_path.read_text())
     assert listing['dimensions']['width'] == pytest.approx(40)
     assert listing['regions'][0]['area'] == pytest.approx(400)
-    assert json.loads((project / 'agentcad.json').read_text())['versions'] == []
-    assert json.loads((history / 'agentcad.json').read_text()).get('current') is None
+    assert json.loads((project / 'evolve.json').read_text())['versions'] == []
+    assert json.loads((history / 'evolve.json').read_text()).get('current') is None

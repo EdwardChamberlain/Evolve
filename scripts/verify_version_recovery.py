@@ -10,11 +10,11 @@ from pathlib import Path
 from build123d import Box, export_step
 from click.testing import CliRunner
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="agentcad-recovery-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-recovery-") as temp:
         runner = CliRunner()
         with runner.isolated_filesystem(temp_dir=temp):
             project = Path.cwd()
@@ -41,7 +41,7 @@ def main() -> int:
             inspected = json.loads(runner.invoke(cli, [
                 "inspect", str(step_path), "--no-daemon",
             ]).stdout)
-            manifest = json.loads((project / "agentcad.json").read_text())
+            manifest = json.loads((project / "evolve.json").read_text())
             meta = json.loads((orphan / "meta.json").read_text())
 
             checks = {
@@ -49,7 +49,7 @@ def main() -> int:
                 "candidate_recoverable": candidate["recoverable"] is True,
                 "explicit_command_provided": (
                     candidate.get("recovery_command")
-                    == "agentcad recover v1_interrupted_box"
+                    == "evolve recover v1_interrupted_box"
                 ),
                 "recover_exit_zero": recover_result.exit_code == 0,
                 "recover_success": recovered.get("status") == "success",

@@ -9,10 +9,10 @@ from urllib.request import ProxyHandler, Request, build_opener
 import pytest
 from build123d import Box, export_step
 
-from agentcad.viewer import state as live
-from agentcad.cli import cli
-from agentcad.mcp import server
-from agentcad.viewer.config import (
+from evolve.viewer import state as live
+from evolve.cli import cli
+from evolve.mcp import server
+from evolve.viewer.config import (
     SCHEMA_VERSION,
     build_viewer_config,
     normalize_viewer_config,
@@ -83,7 +83,7 @@ def test_viewer_config_normalization_and_validation():
 
 
 def test_cli_viewer_configure_and_view_embed_viewer_config(runner, isolated_dir, monkeypatch):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     monkeypatch.setattr("webbrowser.open", lambda url: True)
     try:
         assert runner.invoke(cli, ["init", "--name", "cfg-cli", "--no-agent-setup"]).exit_code == 0
@@ -104,7 +104,7 @@ def test_cli_viewer_configure_and_view_embed_viewer_config(runner, isolated_dir,
         assert run_data["context"]["version"] == 1
         assert run_data["context"]["project_root"] == str(isolated_dir.resolve())
 
-        # `agentcad viewer configure` persists viewer_config and exposes it on /state and `viewer status`.
+        # `evolve viewer configure` persists viewer_config and exposes it on /state and `viewer status`.
         cfg_res = runner.invoke(
             cli,
             [
@@ -150,7 +150,7 @@ def test_cli_viewer_configure_and_view_embed_viewer_config(runner, isolated_dir,
         assert reset_res.exit_code == 0, reset_res.output
         assert json.loads(reset_res.stdout)["viewer_config"] is None
 
-        # `agentcad view <step> --camera ...` embeds VIEWER_CONFIG in the HTML and reports context.
+        # `evolve view <step> --camera ...` embeds VIEWER_CONFIG in the HTML and reports context.
         step_path = run_data["outputs"]["step"]
         view_res = runner.invoke(
             cli,
@@ -171,7 +171,7 @@ def test_cli_viewer_configure_and_view_embed_viewer_config(runner, isolated_dir,
         assert view_data["viewer_config"]["config_nonce"] in html
         assert '"preset": "lower_iso"' in html
 
-        # `agentcad parts view ... --camera ...` embeds VIEWER_CONFIG too.
+        # `evolve parts view ... --camera ...` embeds VIEWER_CONFIG too.
         parts_res = runner.invoke(
             cli,
             ["parts", "view", "v1", "--isolate", "lid", "--ghost-rest", "--camera", "top", "--no-open"],
@@ -181,7 +181,7 @@ def test_cli_viewer_configure_and_view_embed_viewer_config(runner, isolated_dir,
         assert parts_data["viewer_config"]["camera"] == {"preset": "top"}
         assert parts_data["viewer_config"]["parts"]["isolated"] == ["lid"]
 
-        # `agentcad inspect` includes context + direct canonical viewer_handoff.
+        # `evolve inspect` includes context + direct canonical viewer_handoff.
         inspect_res = runner.invoke(cli, ["inspect", step_path])
         assert inspect_res.exit_code == 0, inspect_res.output
         inspect_data = json.loads(inspect_res.stdout)
@@ -205,7 +205,7 @@ def test_mcp_review_and_viewer_config_tools_closed_contracts_and_roundtrip(
 ):
     """All 7 local MCP review_* tools plus viewer/view config work end-to-end,
     including with explicit build_dir, and enforce closed additionalProperties."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     monkeypatch.setattr("webbrowser.open", lambda url: True)
 
     tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
@@ -362,7 +362,7 @@ def test_retained_revision_viewer_config_is_scoped_and_no_open_keeps_live_url(
 ):
     """PR 2 review #3: view r_<id> --experimental-changes scopes viewer_config strictly
     to that pinned revision (no project-wide leak) and --no-open returns a live HTTP URL."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     monkeypatch.setattr("webbrowser.open", lambda url: True)
     try:
         assert runner.invoke(cli, ["init", "--name", "scoped-rev", "--no-agent-setup"]).exit_code == 0
@@ -430,7 +430,7 @@ def test_inspect_entity_handoff_from_subdirectory_is_callable_in_mcp_view(
 ):
     """PR 2 review #4: inspect --id invoked from a subdirectory emits an MCP view
     handoff whose `file` resolves cleanly relative to `cwd` (`project_root`)."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     monkeypatch.setattr("webbrowser.open", lambda url: True)
     try:
         assert runner.invoke(cli, ["init", "--name", "subdir-handoff", "--no-agent-setup"]).exit_code == 0
@@ -460,8 +460,8 @@ def test_inspect_entity_handoff_from_subdirectory_is_callable_in_mcp_view(
 
 def test_configure_refuses_a_mode_the_view_cannot_show(runner, isolated_dir, monkeypatch):
     """Reporting success for a mode nobody sees would leave the agent sure it was shown."""
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
-    from agentcad.viewer import state as live
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
+    from evolve.viewer import state as live
 
     assert runner.invoke(cli, ["init", "--name", "modes", "--no-agent-setup"]).exit_code == 0
     (isolated_dir / "part.py").write_text('show_object(Box(10, 10, 10), id="cube")\n')

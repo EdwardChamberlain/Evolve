@@ -14,9 +14,9 @@ import nanocct.TopoDS as TopoDS
 from nanocct.TopoDS import TopoDS_Shape
 from nanocct.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Vec
 
-from agentcad.kernel import box_limits
-from agentcad.api import assemble
-from agentcad.helpers import (
+from evolve.kernel import box_limits
+from evolve.api import assemble
+from evolve.helpers import (
     annular_boss,
     bbox_point,
     copy_shape,

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from agentcad import file_detect
-from agentcad.cli import cli
+from evolve import file_detect
+from evolve.cli import cli
 
 
 def _init(runner):
@@ -19,7 +19,7 @@ def _assert_no_artifact_recovery(payload, *, script, label):
     assert payload["outputs"]["step"] is None
     assert "No STEP was created" in payload["message"]
     assert payload["next_actions"] == [
-        f"agentcad run {script} --label {label} --no-daemon"
+        f"evolve run {script} --label {label} --no-daemon"
     ]
 
 
@@ -71,9 +71,9 @@ def test_guessed_edit_command_routes_to_script_workflow(
     assert result.exit_code == 2
     payload = json.loads(result.stdout)
     assert payload["error_kind"] == "unknown_command"
-    assert "not a top-level AgentCAD command" in payload["message"]
+    assert "not a top-level Evolve command" in payload["message"]
     assert "Python script" in payload["message"]
-    assert payload["next_actions"] == ["agentcad docs editing"]
+    assert payload["next_actions"] == ["evolve docs editing"]
 
 
 def test_guessed_shipped_helper_says_it_belongs_inside_edit_py(
@@ -86,7 +86,7 @@ def test_guessed_shipped_helper_says_it_belongs_inside_edit_py(
     assert payload["error_kind"] == "unknown_command"
     assert "script helper" in payload["message"]
     assert "inside edit.py" in payload["message"]
-    assert payload["next_actions"] == ["agentcad docs editing"]
+    assert payload["next_actions"] == ["evolve docs editing"]
 
 
 def test_unknown_command_uses_existing_edit_script_as_recovery(
@@ -98,8 +98,8 @@ def test_unknown_command_uses_existing_edit_script_as_recovery(
 
     payload = json.loads(result.stdout)
     assert payload["next_actions"] == [
-        "agentcad init --name recovered && "
-        "agentcad run edit.py --label recovered-edit"
+        "evolve init --name recovered && "
+        "evolve run edit.py --label recovered-edit"
     ]
 
 
@@ -119,7 +119,7 @@ def test_mislabeled_step_rejects_text_repair_and_has_one_recovery(
     assert "STEP" in payload["message"]
     assert "text" in payload["message"]
     assert "suggestion" not in payload
-    assert payload["next_actions"] == ["agentcad docs quickstart"]
+    assert payload["next_actions"] == ["evolve docs quickstart"]
 
 
 def test_parser_failure_removes_native_ansi_and_duplicate_prose(
@@ -142,7 +142,7 @@ def test_parser_failure_removes_native_ansi_and_duplicate_prose(
         raise ValueError("\x1b[31mSTEP parse failed\x1b[0m: incomplete")
 
     monkeypatch.setattr(
-        "agentcad.commands.inspect_cmd._topology_report", _fail
+        "evolve.commands.inspect_cmd._topology_report", _fail
     )
 
     result = runner.invoke(cli, ["inspect", str(path), "--no-daemon"])
@@ -167,8 +167,8 @@ def test_malformed_step_can_initialize_and_run_existing_edit_script(
 
     payload = json.loads(result.stdout)
     assert payload["next_actions"] == [
-        "agentcad init --name recovered && "
-        "agentcad run edit.py --label recovered"
+        "evolve init --name recovered && "
+        "evolve run edit.py --label recovered"
     ]
 
 

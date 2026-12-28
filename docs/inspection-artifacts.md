@@ -6,14 +6,14 @@ are available by default through the CLI and local MCP. No opt-in is required. T
 Retained retry keys replay their original inspection settings; use a new key
 for an intentional import with different report/image options.
 
-An inspection path names a file on the AgentCAD server. A calling agent can
+An inspection path names a file on the Evolve server. A calling agent can
 retrieve its bytes through the existing `inspect` tool without opening that
 path on its own machine. No storage service or database is required.
 
 Start with the complete geometry inventory:
 
 ```sh
-agentcad inspect /server/project/v1_import/output.step --artifact manifest
+evolve inspect /server/project/v1_import/output.step --artifact manifest
 ```
 
 The equivalent MCP call is:
@@ -105,7 +105,7 @@ or extend their lifetime. Expired, evicted, corrupt or changed evidence returns
 an explicit error. Request a fresh report/image for new evidence; retrieval
 never regenerates an old reference or repeats CAD work.
 
-This works over a tool connection to the process running AgentCAD, including
+This works over a tool connection to the process running Evolve, including
 stdio forwarded to another machine.
 
 ## Older face-normal measurements

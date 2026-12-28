@@ -2,8 +2,8 @@
 """Generate SKILL.md for the public jdilla1277/agentcad-skill repo.
 
 Source of truth:
-- Body: GUIDE_BODY in src/agentcad/guide.py
-- Base frontmatter: _FRONTMATTER in src/agentcad/commands/skill.py
+- Body: GUIDE_BODY in src/evolve/guide.py
+- Base frontmatter: _FRONTMATTER in src/evolve/commands/skill.py
 - Version: project.version in pyproject.toml
 
 Adds marketplace-only fields (version, metadata.openclaw) so the result
@@ -49,11 +49,11 @@ def main() -> int:
 
     try:
         frontmatter_source = _read_string_constant(
-            ROOT / "src" / "agentcad" / "commands" / "skill.py",
+            ROOT / "src" / "evolve" / "commands" / "skill.py",
             "_FRONTMATTER",
         )
         body = _read_string_constant(
-            ROOT / "src" / "agentcad" / "guide.py",
+            ROOT / "src" / "evolve" / "guide.py",
             "GUIDE_BODY",
         )
     except (SyntaxError, ValueError) as exc:
@@ -71,7 +71,7 @@ def main() -> int:
     frontmatter["metadata"] = {
         "openclaw": {
             "requires": {
-                "bins": ["agentcad"],
+                "bins": ["evolve"],
                 "anyBins": ["python3.13", "python3.12"],
             }
         }

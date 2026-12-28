@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mcp.types import CallToolResult
 
-from agentcad.mcp import server
+from evolve.mcp import server
 
 REAL = Path(__file__).resolve().parents[1] / 'tests/fixtures/real_world/pump_manifold.step'
 
@@ -57,4 +57,4 @@ def test_real_inspect_and_four_renders_deliver_to_two_chat_workspaces(tmp_path, 
     assert retry['status'] == 'success', retry
     assert Path(retry['workspace_delivery']['files'][0]['delivered_path']).read_bytes() == copied.read_bytes()
     assert source.stat().st_mtime_ns == before
-    assert len(json.loads((project / 'agentcad.json').read_text())['versions']) == 1
+    assert len(json.loads((project / 'evolve.json').read_text())['versions']) == 1

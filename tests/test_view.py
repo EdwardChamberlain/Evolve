@@ -4,9 +4,9 @@ from pathlib import Path
 from build123d import Box, Cylinder, Pos, export_step
 import pytest
 
-from agentcad.viewer.snapshot import read_payload
-from agentcad.cli import cli
-from agentcad.export import export_glb
+from evolve.viewer.snapshot import read_payload
+from evolve.cli import cli
+from evolve.export import export_glb
 
 
 def _make_glb(directory):
@@ -91,7 +91,7 @@ def test_view_html_embeds_glb_data(runner, isolated_dir, monkeypatch):
 
 
 def test_view_relative_path(runner, isolated_dir, monkeypatch):
-    """agentcad view should work with relative paths."""
+    """evolve view should work with relative paths."""
     subdir = isolated_dir / "subdir"
     subdir.mkdir()
     glb_path = _make_glb(subdir)
@@ -266,9 +266,9 @@ def test_view_exact_exception_is_attributed_and_projection_survives(
         raise RuntimeError("injected view exact failure")
 
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_compare_solid_volumes", fail_exact
+        "evolve.solid_compare.bounded_compare_solid_volumes", fail_exact
     )
-    monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+    monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
     result = runner.invoke(cli, ["view", str(a_step), str(b_step)])
 
     assert result.exit_code == 0, result.output
@@ -298,7 +298,7 @@ def test_view_exact_timeout_preserves_projection(
     export_step(Box(20, 20, 20), str(b_step))
 
     def exact_timeout(*_args, **_kwargs):
-        from agentcad.solid_compare import SolidComparison
+        from evolve.solid_compare import SolidComparison
 
         return SolidComparison({
             "method": "source_frame_boolean_volume",
@@ -311,10 +311,10 @@ def test_view_exact_timeout_preserves_projection(
         })
 
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_compare_solid_volumes",
+        "evolve.solid_compare.bounded_compare_solid_volumes",
         exact_timeout,
     )
-    monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+    monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
     result = runner.invoke(cli, ["view", str(a_step), str(b_step)])
 
     assert result.exit_code == 0, result.output
@@ -370,7 +370,7 @@ def test_view_single_file_still_works(runner, isolated_dir, monkeypatch):
 
 
 def test_render_unified_embeds_review_payload(isolated_dir):
-    from agentcad.viewer.snapshot import write_snapshot
+    from evolve.viewer.snapshot import write_snapshot
 
     glb = isolated_dir / "fake.glb"
     glb.write_bytes(b"")
@@ -547,7 +547,7 @@ def test_view_missing_spec_returns_json_error(runner, isolated_dir, monkeypatch)
     assert "Spec file" in parsed["message"]
 
 
-# --- M58: agentcad diff --visual wiring ---
+# --- M58: evolve diff --visual wiring ---
 
 
 def _init_project_with_two_runs(runner, isolated_dir):
@@ -573,7 +573,7 @@ def _init_project_with_two_runs(runner, isolated_dir):
 
 
 def test_diff_visual_flag_produces_diff_html_and_png(runner, isolated_dir, monkeypatch):
-    """agentcad diff v1 v2 --visual produces diff HTML (human) + side-by-side PNG (agent)."""
+    """evolve diff v1 v2 --visual produces diff HTML (human) + side-by-side PNG (agent)."""
     _init_project_with_two_runs(runner, isolated_dir)
     monkeypatch.setattr("webbrowser.open", lambda url: None)
 
@@ -618,7 +618,7 @@ def test_diff_visual_flag_produces_diff_html_and_png(runner, isolated_dir, monke
 
 
 def test_diff_visual_with_overlay(runner, isolated_dir, monkeypatch):
-    """agentcad diff v1 v2 --visual --overlay produces overlay mode."""
+    """evolve diff v1 v2 --visual --overlay produces overlay mode."""
     _init_project_with_two_runs(runner, isolated_dir)
     monkeypatch.setattr("webbrowser.open", lambda url: None)
 

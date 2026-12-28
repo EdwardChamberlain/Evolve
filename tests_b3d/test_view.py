@@ -1,4 +1,4 @@
-"""`agentcad view` against GLBs/STEPs from the build123d runtime.
+"""`evolve view` against GLBs/STEPs from the build123d runtime.
 
 `view` produces an HTML viewer embedding the model. The file produced
 must exist, be non-empty, and mention the source file. The autouse
@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 B3D_BOX = "from build123d import Box\nshow_object(Box(10, 10, 10))\n"

@@ -15,12 +15,12 @@ from click.testing import CliRunner
 
 def _short_sock_path(name):
     """Return a short /tmp socket path to avoid AF_UNIX length limits."""
-    return f"/tmp/agentcad-test-{name}-{os.getpid()}.sock"
+    return f"/tmp/evolve-test-{name}-{os.getpid()}.sock"
 
 
 def _short_pid_path(name):
     """Return a short /tmp PID path matching the socket."""
-    return f"/tmp/agentcad-test-{name}-{os.getpid()}.pid"
+    return f"/tmp/evolve-test-{name}-{os.getpid()}.pid"
 
 
 def _leave_stale_socket(path):
@@ -32,7 +32,7 @@ def _leave_stale_socket(path):
 
 def _start_slow_request_server(name, delay_s=0.15):
     """Accept one daemon frame, record its side effect, then stay silent."""
-    from agentcad.daemon import _read_one_message
+    from evolve.daemon import _read_one_message
 
     sock_path = _short_sock_path(name)
     if os.path.exists(sock_path):
@@ -68,7 +68,7 @@ def _start_slow_request_server(name, delay_s=0.15):
 
 def _start_progress_response_server(name, *, interval_s, count):
     """Send progress often enough to outlive one response-idle deadline."""
-    from agentcad.daemon import _read_one_message, encode_message
+    from evolve.daemon import _read_one_message, encode_message
 
     sock_path = _short_sock_path(name)
     if os.path.exists(sock_path):
@@ -122,7 +122,7 @@ def _start_unresponsive_daemon(sock_path, pid_path, *, ignore_sigterm=False):
 import signal
 import sys
 import time
-from agentcad.daemon import DaemonServer
+from evolve.daemon import DaemonServer
 
 if sys.argv[3] == "ignore-sigterm":
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -157,7 +157,7 @@ UnresponsiveDaemon(socket_path=sys.argv[1], pid_path=sys.argv[2]).serve()
 
 class TestProtocol:
     def test_encode_message(self):
-        from agentcad.daemon import encode_message
+        from evolve.daemon import encode_message
 
         msg = {"type": "ping"}
         encoded = encode_message(msg)
@@ -166,7 +166,7 @@ class TestProtocol:
         assert encoded == struct.pack("!I", len(payload)) + payload
 
     def test_decode_message(self):
-        from agentcad.daemon import decode_message
+        from evolve.daemon import decode_message
 
         msg = {"type": "pong"}
         payload = json.dumps(msg).encode("utf-8")
@@ -176,7 +176,7 @@ class TestProtocol:
         assert remainder == b""
 
     def test_decode_message_with_remainder(self):
-        from agentcad.daemon import decode_message
+        from evolve.daemon import decode_message
 
         msg = {"type": "pong"}
         payload = json.dumps(msg).encode("utf-8")
@@ -187,14 +187,14 @@ class TestProtocol:
         assert remainder == extra
 
     def test_decode_message_incomplete_header(self):
-        from agentcad.daemon import decode_message
+        from evolve.daemon import decode_message
 
         decoded, remainder = decode_message(b"\x00\x00")
         assert decoded is None
         assert remainder == b"\x00\x00"
 
     def test_decode_message_incomplete_payload(self):
-        from agentcad.daemon import decode_message
+        from evolve.daemon import decode_message
 
         data = struct.pack("!I", 100) + b"short"
         decoded, remainder = decode_message(data)
@@ -202,7 +202,7 @@ class TestProtocol:
         assert remainder == data
 
     def test_roundtrip(self):
-        from agentcad.daemon import decode_message, encode_message
+        from evolve.daemon import decode_message, encode_message
 
         original = {"command": "run", "args": {"script": "box.py", "output": "v1"}}
         encoded = encode_message(original)
@@ -211,7 +211,7 @@ class TestProtocol:
         assert remainder == b""
 
     def test_read_deadline_is_absolute_for_incomplete_header(self):
-        from agentcad.daemon import _read_one_message
+        from evolve.daemon import _read_one_message
 
         reader, writer = socket.socketpair()
         try:
@@ -225,7 +225,7 @@ class TestProtocol:
             writer.close()
 
     def test_oversized_declared_payload_is_rejected_before_body_read(self):
-        from agentcad.daemon import (
+        from evolve.daemon import (
             DaemonProtocolError,
             _MAX_REQUEST_PAYLOAD_BYTES,
             _read_one_message,
@@ -249,14 +249,14 @@ class TestProtocol:
 
 class TestSendRequest:
     def test_send_request_returns_none_when_no_socket(self, tmp_path):
-        from agentcad.daemon import send_request
+        from evolve.daemon import send_request
 
         sock_path = str(tmp_path / "nonexistent.sock")
         result = send_request({"type": "ping"}, socket_path=sock_path)
         assert result is None
 
     def test_send_request_returns_none_on_connection_refused(self, tmp_path):
-        from agentcad.daemon import send_request
+        from evolve.daemon import send_request
 
         # Create a socket file but nothing is listening
         sock_path = _short_sock_path("dead")
@@ -277,7 +277,7 @@ class TestSendRequest:
         The server has already observed the request side effect, so returning
         ``None`` here would cause the CLI to repeat non-idempotent work.
         """
-        from agentcad.daemon import send_request
+        from evolve.daemon import send_request
 
         sock_path, thread, submissions, errors = _start_slow_request_server(
             "uncertain-timeout"
@@ -306,7 +306,7 @@ class TestSendRequest:
 
     def test_progress_frames_extend_response_idle_deadline(self):
         """Progress keeps a command alive beyond one inactivity timeout."""
-        from agentcad.daemon import send_request
+        from evolve.daemon import send_request
 
         interval_s, count, response_timeout_s = 0.05, 8, 0.2
         # Leave 150 ms of scheduler margin per heartbeat instead of 10 ms,
@@ -344,7 +344,7 @@ class TestSendRequest:
     def test_run_eof_after_submission_returns_unknown_outcome(self):
         """A daemon disconnect after reading the request is also unsafe to
         retry because the child may have completed its side effects."""
-        from agentcad.daemon import send_request
+        from evolve.daemon import send_request
 
         sock_path, thread, submissions, errors = _start_slow_request_server(
             "uncertain-eof", delay_s=0
@@ -376,13 +376,13 @@ class TestSendRequest:
 
 def _bare_server():
     """Build a DaemonServer without invoking __init__, but with _version stamped
-    to the currently-imported agentcad version so handle_request's version
+    to the currently-imported evolve version so handle_request's version
     check lets matching client requests through."""
-    import agentcad
-    from agentcad.daemon import DaemonServer
+    import evolve
+    from evolve.daemon import DaemonServer
 
     server = DaemonServer.__new__(DaemonServer)
-    server._version = agentcad.__version__
+    server._version = evolve.__version__
     server._instance_id = "test-instance-id"
     return server
 
@@ -408,8 +408,8 @@ class TestDaemonServer:
         assert server._running is False
 
     def test_handles_run(self, isolated_dir):
-        # Set up a agentcad project
-        from agentcad.cli import cli
+        # Set up a evolve project
+        from evolve.cli import cli
         runner = CliRunner()
         runner.invoke(cli, ["init", "--name", "test"])
 
@@ -429,7 +429,7 @@ class TestDaemonServer:
         assert output["label"] == "box"
 
     def test_run_child_emits_progress_until_final_result(self, monkeypatch):
-        from agentcad.daemon import (
+        from evolve.daemon import (
             _read_one_message,
             _run_in_child,
         )
@@ -447,7 +447,7 @@ class TestDaemonServer:
                     "stderr": "",
                 }
 
-        monkeypatch.setattr("agentcad.daemon._PROGRESS_INTERVAL_S", 0.02)
+        monkeypatch.setattr("evolve.daemon._PROGRESS_INTERVAL_S", 0.02)
         reader, writer = socket.socketpair()
         thread = threading.Thread(
             target=_run_in_child,
@@ -473,11 +473,11 @@ class TestDaemonServer:
         assert messages[-1]["type"] == "result"
 
     def test_run_child_reports_progress_monitor_fork_failure(self, monkeypatch):
-        from agentcad.daemon import _read_one_message, _run_in_child
+        from evolve.daemon import _read_one_message, _run_in_child
 
         server = _bare_server()
         monkeypatch.setattr(
-            "agentcad.daemon.os.fork",
+            "evolve.daemon.os.fork",
             lambda: (_ for _ in ()).throw(OSError("process limit")),
         )
         reader, writer = socket.socketpair()
@@ -546,7 +546,7 @@ class TestDaemonServer:
         project_dir = isolated_dir / "proj"
         project_dir.mkdir()
 
-        from agentcad.cli import cli
+        from evolve.cli import cli
         runner = CliRunner()
         old_cwd = os.getcwd()
         os.chdir(project_dir)
@@ -572,8 +572,8 @@ def daemon_paths():
     """Provide short socket/PID paths and clean up after test."""
     import random
     tag = f"{os.getpid()}-{random.randint(0, 999999)}"
-    sock = f"/tmp/agentcad-test-{tag}.sock"
-    pid = f"/tmp/agentcad-test-{tag}.pid"
+    sock = f"/tmp/evolve-test-{tag}.sock"
+    pid = f"/tmp/evolve-test-{tag}.pid"
     yield sock, pid
     for p in (sock, pid):
         if os.path.exists(p):
@@ -583,7 +583,7 @@ def daemon_paths():
 class TestLifecycle:
     def test_server_creates_socket_and_pid(self, daemon_paths):
         """serve() creates socket and PID file, removed on shutdown."""
-        from agentcad.daemon import DaemonServer, send_request
+        from evolve.daemon import DaemonServer, send_request
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -625,7 +625,7 @@ class TestLifecycle:
         assert not os.path.exists(pid_path)
 
     def test_daemon_status_running(self, daemon_paths):
-        from agentcad.daemon import DaemonServer, daemon_status, send_request
+        from evolve.daemon import DaemonServer, daemon_status, send_request
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -644,7 +644,7 @@ class TestLifecycle:
         t.join(timeout=5)
 
     def test_daemon_status_not_running(self, daemon_paths):
-        from agentcad.daemon import daemon_status
+        from evolve.daemon import daemon_status
 
         sock_path, pid_path = daemon_paths
         status = daemon_status(socket_path=sock_path, pid_path=pid_path)
@@ -652,7 +652,7 @@ class TestLifecycle:
 
     def test_stale_socket_cleanup(self, daemon_paths):
         """If PID file exists but process is dead, start_daemon cleans up."""
-        from agentcad.daemon import daemon_status
+        from evolve.daemon import daemon_status
 
         sock_path, pid_path = daemon_paths
 
@@ -669,12 +669,12 @@ class TestLifecycle:
 
     def test_pid_alive_but_no_listener_reports_not_running(self, daemon_paths):
         """Issue #190: a PID file pointing at an alive process that ISN'T
-        a daemon (e.g., the pytest runner itself, a leftover ``agentcad
+        a daemon (e.g., the pytest runner itself, a leftover ``evolve
         render`` from another shell, or a PID recycled after the original
         daemon was SIGKILLed) must NOT cause daemon_status to falsely
         report running=true. The whole daemon-spawn fork path depends on
         this check being accurate."""
-        from agentcad.daemon import daemon_status
+        from evolve.daemon import daemon_status
 
         sock_path, pid_path = daemon_paths
         # Alive PID — the pytest runner itself. Definitely not a daemon.
@@ -697,7 +697,7 @@ class TestLifecycle:
         """PID file alive but socket file never bound (daemon died before
         binding, or fork failed mid-bind). Status must report not-running
         and clean up the stale PID file."""
-        from agentcad.daemon import daemon_status
+        from evolve.daemon import daemon_status
 
         sock_path, pid_path = daemon_paths
         with open(pid_path, "w") as f:
@@ -711,7 +711,7 @@ class TestLifecycle:
         assert not os.path.exists(pid_path)
 
     def test_stop_daemon_sends_shutdown(self, daemon_paths):
-        from agentcad.daemon import DaemonServer, send_request, stop_daemon
+        from evolve.daemon import DaemonServer, send_request, stop_daemon
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -728,14 +728,14 @@ class TestLifecycle:
         assert not t.is_alive()
 
     def test_stop_daemon_not_running(self, daemon_paths):
-        from agentcad.daemon import stop_daemon
+        from evolve.daemon import stop_daemon
 
         sock_path, pid_path = daemon_paths
         result = stop_daemon(socket_path=sock_path, pid_path=pid_path)
         assert result["stopped"] is False
 
     def test_start_daemon_creates_process(self, daemon_paths):
-        from agentcad.daemon import start_daemon, stop_daemon, send_request
+        from evolve.daemon import start_daemon, stop_daemon, send_request
 
         sock_path, pid_path = daemon_paths
         result = start_daemon(socket_path=sock_path, pid_path=pid_path)
@@ -760,7 +760,7 @@ class TestLifecycle:
             time.sleep(0.1)
 
     def test_start_daemon_already_running(self, daemon_paths):
-        from agentcad.daemon import DaemonServer, send_request, start_daemon
+        from evolve.daemon import DaemonServer, send_request, start_daemon
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -783,9 +783,9 @@ class TestLifecycle:
 class TestBoundedServerReads:
     @staticmethod
     def _start_server(sock_path, pid_path, monkeypatch):
-        from agentcad.daemon import DaemonServer
+        from evolve.daemon import DaemonServer
 
-        monkeypatch.setattr("agentcad.daemon._REQUEST_READ_TIMEOUT_S", 0.05)
+        monkeypatch.setattr("evolve.daemon._REQUEST_READ_TIMEOUT_S", 0.05)
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
         thread = threading.Thread(target=server.serve)
         thread.start()
@@ -807,7 +807,7 @@ class TestBoundedServerReads:
     def test_partial_frame_cannot_block_ping(
         self, daemon_paths, monkeypatch, partial_frame
     ):
-        from agentcad.daemon import send_request
+        from evolve.daemon import send_request
 
         sock_path, pid_path = daemon_paths
         thread = self._start_server(sock_path, pid_path, monkeypatch)
@@ -835,7 +835,7 @@ class TestBoundedServerReads:
     def test_oversized_frame_is_rejected_and_server_recovers(
         self, daemon_paths, monkeypatch
     ):
-        from agentcad.daemon import (
+        from evolve.daemon import (
             _MAX_REQUEST_PAYLOAD_BYTES,
             send_request,
         )
@@ -863,7 +863,7 @@ class TestBoundedServerReads:
     def test_status_preserves_live_state_after_response_timeout(
         self, monkeypatch
     ):
-        from agentcad.daemon import daemon_status
+        from evolve.daemon import daemon_status
 
         sock_path, thread, submissions, errors = _start_slow_request_server(
             "status-timeout", delay_s=0.15
@@ -872,7 +872,7 @@ class TestBoundedServerReads:
         with open(pid_path, "w") as f:
             f.write(str(os.getpid()))
         os.chmod(pid_path, 0o600)
-        monkeypatch.setattr("agentcad.daemon._STATUS_PING_TIMEOUT_S", 0.03)
+        monkeypatch.setattr("evolve.daemon._STATUS_PING_TIMEOUT_S", 0.03)
         try:
             result = daemon_status(
                 socket_path=sock_path,
@@ -897,12 +897,12 @@ class TestBoundedServerReads:
 
 class TestDaemonCLI:
     def test_daemon_status_cli_not_running(self, runner, monkeypatch):
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
-        monkeypatch.setattr("agentcad.commands.daemon_cmd._socket_path",
-                            lambda: "/tmp/agentcad-test-nonexistent.sock")
-        monkeypatch.setattr("agentcad.commands.daemon_cmd._pid_path",
-                            lambda: "/tmp/agentcad-test-nonexistent.pid")
+        monkeypatch.setattr("evolve.commands.daemon_cmd._socket_path",
+                            lambda: "/tmp/evolve-test-nonexistent.sock")
+        monkeypatch.setattr("evolve.commands.daemon_cmd._pid_path",
+                            lambda: "/tmp/evolve-test-nonexistent.pid")
         result = runner.invoke(cli, ["daemon", "status"])
         assert result.exit_code == 0
         output = json.loads(result.stdout)
@@ -911,13 +911,13 @@ class TestDaemonCLI:
         assert output["running"] is False
 
     def test_daemon_start_cli(self, runner, daemon_paths, monkeypatch):
-        from agentcad.cli import cli
-        from agentcad.daemon import stop_daemon
+        from evolve.cli import cli
+        from evolve.daemon import stop_daemon
 
         sock_path, pid_path = daemon_paths
-        monkeypatch.setattr("agentcad.commands.daemon_cmd._socket_path",
+        monkeypatch.setattr("evolve.commands.daemon_cmd._socket_path",
                             lambda: sock_path)
-        monkeypatch.setattr("agentcad.commands.daemon_cmd._pid_path",
+        monkeypatch.setattr("evolve.commands.daemon_cmd._pid_path",
                             lambda: pid_path)
 
         result = runner.invoke(cli, ["daemon", "start"])
@@ -935,12 +935,12 @@ class TestDaemonCLI:
             time.sleep(0.1)
 
     def test_daemon_stop_cli_not_running(self, runner, monkeypatch):
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
-        monkeypatch.setattr("agentcad.commands.daemon_cmd._socket_path",
-                            lambda: "/tmp/agentcad-test-nonexistent.sock")
-        monkeypatch.setattr("agentcad.commands.daemon_cmd._pid_path",
-                            lambda: "/tmp/agentcad-test-nonexistent.pid")
+        monkeypatch.setattr("evolve.commands.daemon_cmd._socket_path",
+                            lambda: "/tmp/evolve-test-nonexistent.sock")
+        monkeypatch.setattr("evolve.commands.daemon_cmd._pid_path",
+                            lambda: "/tmp/evolve-test-nonexistent.pid")
         result = runner.invoke(cli, ["daemon", "stop"])
         assert result.exit_code == 0
         output = json.loads(result.stdout)
@@ -950,19 +950,19 @@ class TestDaemonCLI:
 
     def test_daemon_start_cli_fail_reports_error(self, runner, monkeypatch):
         """CLI reports status=error when daemon fails to start."""
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._socket_path",
-            lambda: "/tmp/agentcad-test-nonexistent.sock",
+            "evolve.commands.daemon_cmd._socket_path",
+            lambda: "/tmp/evolve-test-nonexistent.sock",
         )
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._pid_path",
-            lambda: "/tmp/agentcad-test-nonexistent.pid",
+            "evolve.commands.daemon_cmd._pid_path",
+            lambda: "/tmp/evolve-test-nonexistent.pid",
         )
         # Monkeypatch start_daemon to simulate failure
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd.start_daemon",
+            "evolve.commands.daemon_cmd.start_daemon",
             lambda **kw: {"started": False, "message": "Daemon failed to start: ImportError"},
         )
         result = runner.invoke(cli, ["daemon", "start"])
@@ -975,18 +975,18 @@ class TestDaemonCLI:
 
     def test_daemon_start_cli_already_running_is_success(self, runner, monkeypatch):
         """CLI reports status=success when daemon is already running."""
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._socket_path",
-            lambda: "/tmp/agentcad-test-nonexistent.sock",
+            "evolve.commands.daemon_cmd._socket_path",
+            lambda: "/tmp/evolve-test-nonexistent.sock",
         )
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._pid_path",
-            lambda: "/tmp/agentcad-test-nonexistent.pid",
+            "evolve.commands.daemon_cmd._pid_path",
+            lambda: "/tmp/evolve-test-nonexistent.pid",
         )
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd.start_daemon",
+            "evolve.commands.daemon_cmd.start_daemon",
             lambda **kw: {"started": False, "message": "Daemon already running", "pid": 12345},
         )
         result = runner.invoke(cli, ["daemon", "start"])
@@ -1001,8 +1001,8 @@ class TestDaemonCLI:
 class TestRunRouting:
     def test_run_via_daemon_returns_same_output(self, isolated_dir, daemon_paths):
         """Run via daemon produces the same output as direct run."""
-        from agentcad.cli import cli
-        from agentcad.daemon import DaemonServer, send_request
+        from evolve.cli import cli
+        from evolve.daemon import DaemonServer, send_request
 
         # Set up project
         runner = CliRunner()
@@ -1044,8 +1044,8 @@ class TestRunRouting:
         Uses a separately started daemon process: forking this test process
         after earlier in-process OCCT work can hang the child.
         """
-        from agentcad.cli import cli
-        from agentcad.daemon import send_request, start_daemon, stop_daemon
+        from evolve.cli import cli
+        from evolve.daemon import send_request, start_daemon, stop_daemon
 
         runner = CliRunner()
         runner.invoke(cli, ["init", "--name", "test"])
@@ -1088,26 +1088,26 @@ class TestRunRouting:
         assert daemon_json["regions"]["regions"]["items"][0]["id"] == "region_v1_regions_0"
         assert direct_json["regions"]["regions"]["items"][0]["id"] == "region_v2_regions_0"
         assert (isolated_dir / daemon_json["regions"]["regions"]["png"]).is_file()
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert [v["status"] for v in manifest["versions"]] == ["sketch", "sketch"]
         assert manifest.get("current") is None
 
     def test_run_fallback_when_daemon_not_running(
         self, runner, isolated_dir, monkeypatch
     ):
-        """agentcad run still works when daemon is not running."""
-        from agentcad.cli import cli
+        """evolve run still works when daemon is not running."""
+        from evolve.cli import cli
 
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         missing_socket = _short_sock_path("fallback-missing")
         if os.path.exists(missing_socket):
             os.unlink(missing_socket)
         monkeypatch.setattr(
-            "agentcad.commands._daemon_routing._socket_path",
+            "evolve.commands._daemon_routing._socket_path",
             lambda: missing_socket,
         )
         monkeypatch.setattr(
-            "agentcad.daemon.spawn_daemon_via_fork",
+            "evolve.daemon.spawn_daemon_via_fork",
             lambda **kwargs: {"spawned": False, "reason": "test"},
         )
 
@@ -1125,18 +1125,18 @@ class TestRunRouting:
     ):
         """A silent daemon receives the request once; the CLI must stop with
         an unknown-outcome error instead of executing the script locally."""
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         sock_path, thread, submissions, errors = _start_slow_request_server(
             "routing-timeout"
         )
         monkeypatch.setattr(
-            "agentcad.commands._daemon_routing._socket_path",
+            "evolve.commands._daemon_routing._socket_path",
             lambda: sock_path,
         )
         monkeypatch.setattr(
-            "agentcad.daemon._DEFAULT_RESPONSE_TIMEOUT_S",
+            "evolve.daemon._DEFAULT_RESPONSE_TIMEOUT_S",
             0.03,
         )
 
@@ -1171,9 +1171,9 @@ class TestRunRouting:
         assert payload["via"] == "daemon"
 
     def test_run_routing_uses_daemon_when_available(self, isolated_dir, daemon_paths, monkeypatch):
-        """agentcad run routes through daemon when it is running."""
-        from agentcad.cli import cli
-        from agentcad.daemon import DaemonServer, send_request
+        """evolve run routes through daemon when it is running."""
+        from evolve.cli import cli
+        from evolve.daemon import DaemonServer, send_request
 
         sock_path, pid_path = daemon_paths
 
@@ -1193,7 +1193,7 @@ class TestRunRouting:
             time.sleep(0.05)
 
         # Monkeypatch the socket path in run.py
-        monkeypatch.setattr("agentcad.commands._daemon_routing._socket_path",
+        monkeypatch.setattr("evolve.commands._daemon_routing._socket_path",
                             lambda: sock_path)
 
         result = runner.invoke(cli, ["run", str(script), "--output", "box", "--no-preview"])
@@ -1207,8 +1207,8 @@ class TestRunRouting:
 
     def test_run_via_daemon_correct_cwd(self, isolated_dir, daemon_paths):
         """Daemon respects CWD in the request."""
-        from agentcad.cli import cli
-        from agentcad.daemon import DaemonServer, send_request
+        from evolve.cli import cli
+        from evolve.daemon import DaemonServer, send_request
 
         # Create project in a subdirectory
         project_dir = isolated_dir / "proj"
@@ -1251,8 +1251,8 @@ class TestRunRouting:
 class TestVersionCheck:
     def test_daemon_version_match_ok(self, daemon_paths):
         """Matching client and daemon versions round-trip a normal ping."""
-        import agentcad
-        from agentcad.daemon import DaemonServer, send_request
+        import evolve
+        from evolve.daemon import DaemonServer, send_request
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -1263,20 +1263,20 @@ class TestVersionCheck:
                 break
             time.sleep(0.05)
 
-        # send_request auto-stamps the current agentcad version, which matches
+        # send_request auto-stamps the current evolve version, which matches
         # what the server snapshotted at __init__.
-        assert server._version == agentcad.__version__
+        assert server._version == evolve.__version__
         resp = send_request({"type": "ping"}, socket_path=sock_path)
         assert resp["type"] == "pong"
         # Ping response carries the daemon's version so callers can detect drift.
-        assert resp["version"] == agentcad.__version__
+        assert resp["version"] == evolve.__version__
 
         send_request({"type": "shutdown"}, socket_path=sock_path)
         t.join(timeout=5)
 
 # NOTE: pre-preforked-redesign tests for the version-mismatch handshake have
 # been removed. The daemon no longer gates `run` requests on client version;
-# pip-upgrade recovery is via `agentcad daemon restart`, matching every other
+# pip-upgrade recovery is via `evolve daemon restart`, matching every other
 # long-running process.
 
 
@@ -1323,7 +1323,7 @@ class TestForceStopDaemon:
         self, daemon_paths, monkeypatch
     ):
         """An identifiable daemon that ignores shutdown is sent SIGTERM."""
-        import agentcad.daemon as daemon_mod
+        import evolve.daemon as daemon_mod
 
         sock_path, pid_path = daemon_paths
         proc = _start_unresponsive_daemon(sock_path, pid_path)
@@ -1349,7 +1349,7 @@ class TestForceStopDaemon:
         self, daemon_paths, monkeypatch
     ):
         """A verified daemon that ignores SIGTERM is escalated to SIGKILL."""
-        import agentcad.daemon as daemon_mod
+        import evolve.daemon as daemon_mod
 
         sock_path, pid_path = daemon_paths
         proc = _start_unresponsive_daemon(
@@ -1385,7 +1385,7 @@ class TestForceStopDaemon:
 
     def test_stale_pid_never_signals_unrelated_process(self, daemon_paths):
         """A recycled PID in stale state leaves the unrelated process alive."""
-        from agentcad.daemon import _write_pid_metadata, stop_daemon
+        from evolve.daemon import _write_pid_metadata, stop_daemon
 
         sock_path, pid_path = daemon_paths
         proc = subprocess.Popen(
@@ -1413,7 +1413,7 @@ class TestForceStopDaemon:
     def test_legacy_pid_file_cannot_authorize_force_kill(
         self, daemon_paths, monkeypatch
     ):
-        import agentcad.daemon as daemon_mod
+        import evolve.daemon as daemon_mod
 
         sock_path, pid_path = daemon_paths
         proc = _start_unresponsive_daemon(sock_path, pid_path)
@@ -1441,7 +1441,7 @@ class TestForceStopDaemon:
         self, daemon_paths
     ):
         """PID metadata cannot authorize actions against a different peer."""
-        from agentcad.daemon import _write_pid_metadata, stop_daemon
+        from evolve.daemon import _write_pid_metadata, stop_daemon
 
         sock_path, pid_path = daemon_paths
         unrelated = subprocess.Popen(
@@ -1491,7 +1491,7 @@ class TestForceStopDaemon:
     def test_mismatched_startup_token_preserves_real_daemon(
         self, daemon_paths, monkeypatch
     ):
-        from agentcad.daemon import DaemonServer, send_request, stop_daemon
+        from evolve.daemon import DaemonServer, send_request, stop_daemon
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -1506,7 +1506,7 @@ class TestForceStopDaemon:
         metadata["instance_id"] = "stale-instance"
         pathlib.Path(pid_path).write_text(json.dumps(metadata))
         monkeypatch.setattr(
-            "agentcad.daemon._force_kill",
+            "evolve.daemon._force_kill",
             lambda *args, **kwargs: pytest.fail("must not force-kill"),
         )
         try:
@@ -1528,7 +1528,7 @@ class TestForceStopDaemon:
     def test_restart_does_not_replace_state_preserved_after_refusal(
         self, monkeypatch
     ):
-        import agentcad.daemon as daemon_mod
+        import evolve.daemon as daemon_mod
 
         monkeypatch.setattr(
             daemon_mod,
@@ -1561,7 +1561,7 @@ class TestForceStopDaemon:
     def test_invalid_identity_metadata_never_signals_or_unlinks_socket(
         self, daemon_paths, metadata
     ):
-        from agentcad.daemon import stop_daemon
+        from evolve.daemon import stop_daemon
 
         sock_path, pid_path = daemon_paths
         pathlib.Path(pid_path).write_text(metadata)
@@ -1579,7 +1579,7 @@ class TestForceStopDaemon:
         self, daemon_paths
     ):
         """When there is nothing to stop, the response should say so plainly."""
-        from agentcad.daemon import stop_daemon
+        from evolve.daemon import stop_daemon
 
         sock_path, pid_path = daemon_paths
         result = stop_daemon(socket_path=sock_path, pid_path=pid_path)
@@ -1605,7 +1605,7 @@ class TestStartDaemonColdStart:
         """If the subprocess hangs without binding the socket, start_daemon
         must NOT return started:true just because the process is still alive.
         Pre-fix, it did exactly that — `socket_ready or proc.poll() is None`."""
-        from agentcad.daemon import start_daemon
+        from evolve.daemon import start_daemon
 
         sock_path, pid_path = daemon_paths
 
@@ -1622,7 +1622,7 @@ class TestStartDaemonColdStart:
                 stderr=kwargs.get("stderr", subprocess.PIPE),
             )
 
-        monkeypatch.setattr("agentcad.daemon.subprocess.Popen", fake_popen)
+        monkeypatch.setattr("evolve.daemon.subprocess.Popen", fake_popen)
 
         # Use a short timeout so the test is fast.
         result = start_daemon(
@@ -1651,7 +1651,7 @@ class TestStartDaemonColdStart:
     ):
         """Sanity: a fast-binding subprocess still produces started:true.
         Guards against an over-aggressive fix that breaks the happy path."""
-        from agentcad.daemon import start_daemon, stop_daemon
+        from evolve.daemon import start_daemon, stop_daemon
 
         sock_path, pid_path = daemon_paths
 
@@ -1668,13 +1668,13 @@ class TestStartDaemonColdStart:
 
 
 class TestStartDaemonAlreadyRunning:
-    """`agentcad daemon start` refuses with 'already running' when a daemon is
+    """`evolve daemon start` refuses with 'already running' when a daemon is
     up. The previous version-replacing behavior is gone — pip-upgrade recovery
     goes through `daemon restart` now."""
 
     def test_start_daemon_refuses_when_running(self, daemon_paths):
         """Existing daemon → ordinary 'already running' result, no replacement."""
-        from agentcad.daemon import DaemonServer, send_request, start_daemon
+        from evolve.daemon import DaemonServer, send_request, start_daemon
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -1696,7 +1696,7 @@ class TestStartDaemonAlreadyRunning:
 
 class TestDaemonStatusReportsVersion:
     def test_daemon_status_includes_version_when_running(self, daemon_paths):
-        from agentcad.daemon import DaemonServer, daemon_status, send_request
+        from evolve.daemon import DaemonServer, daemon_status, send_request
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -1718,16 +1718,16 @@ class TestDaemonStatusReportsVersion:
 
 # NOTE: TestRunAutoRecovery (version-mismatch self-heal) deleted alongside the
 # version-gate. The preforked redesign keeps daemons usable across pip-upgrade
-# through `agentcad daemon restart`, not in-process retry.
+# through `evolve daemon restart`, not in-process retry.
 
 
 class TestNoDaemonFlag:
     def test_no_daemon_flag_bypasses_routing(
         self, isolated_dir, daemon_paths, monkeypatch
     ):
-        """--no-daemon makes `agentcad run` skip the daemon socket entirely."""
-        from agentcad.cli import cli
-        from agentcad.daemon import DaemonServer, send_request
+        """--no-daemon makes `evolve run` skip the daemon socket entirely."""
+        from evolve.cli import cli
+        from evolve.daemon import DaemonServer, send_request
 
         sock_path, pid_path = daemon_paths
 
@@ -1748,9 +1748,9 @@ class TestNoDaemonFlag:
             time.sleep(0.05)
 
         monkeypatch.setattr(
-            "agentcad.commands._daemon_routing._socket_path", lambda: sock_path
+            "evolve.commands._daemon_routing._socket_path", lambda: sock_path
         )
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
 
         try:
             result = runner.invoke(
@@ -1768,15 +1768,15 @@ class TestNoDaemonFlag:
 
 class TestDaemonRestartCommand:
     def test_restart_starts_when_not_running(self, runner, daemon_paths, monkeypatch):
-        from agentcad.cli import cli
-        from agentcad.daemon import stop_daemon
+        from evolve.cli import cli
+        from evolve.daemon import stop_daemon
 
         sock_path, pid_path = daemon_paths
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._socket_path", lambda: sock_path
+            "evolve.commands.daemon_cmd._socket_path", lambda: sock_path
         )
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._pid_path", lambda: pid_path
+            "evolve.commands.daemon_cmd._pid_path", lambda: pid_path
         )
 
         try:
@@ -1792,15 +1792,15 @@ class TestDaemonRestartCommand:
     def test_restart_replaces_running_daemon(
         self, runner, daemon_paths, monkeypatch
     ):
-        from agentcad.cli import cli
-        from agentcad.daemon import start_daemon, stop_daemon
+        from evolve.cli import cli
+        from evolve.daemon import start_daemon, stop_daemon
 
         sock_path, pid_path = daemon_paths
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._socket_path", lambda: sock_path
+            "evolve.commands.daemon_cmd._socket_path", lambda: sock_path
         )
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._pid_path", lambda: pid_path
+            "evolve.commands.daemon_cmd._pid_path", lambda: pid_path
         )
 
         first = start_daemon(socket_path=sock_path, pid_path=pid_path)
@@ -1826,15 +1826,15 @@ class TestDaemonRestartCommand:
         could return inside that window. Status would then read an empty PID
         file and report running=false. Writing the PID file first closes the
         race; this test locks that ordering in."""
-        from agentcad.cli import cli
-        from agentcad.daemon import stop_daemon
+        from evolve.cli import cli
+        from evolve.daemon import stop_daemon
 
         sock_path, pid_path = daemon_paths
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._socket_path", lambda: sock_path
+            "evolve.commands.daemon_cmd._socket_path", lambda: sock_path
         )
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._pid_path", lambda: pid_path
+            "evolve.commands.daemon_cmd._pid_path", lambda: pid_path
         )
 
         try:
@@ -1863,19 +1863,19 @@ class TestVersionFallback:
         # Simulate the install state where importlib metadata is missing.
         from importlib.metadata import PackageNotFoundError
 
-        # Re-execute the version-resolution logic from agentcad.__init__ in
+        # Re-execute the version-resolution logic from evolve.__init__ in
         # a controlled way to verify the fallback. The key requirement: it must
         # not be the legacy bare "0.0.0+unknown" — error messages need to point
         # operators at something actionable.
-        import agentcad
+        import evolve
 
         # Force a re-resolution path: ask the module for its fallback constant.
-        assert hasattr(agentcad, "_FALLBACK_VERSION"), (
-            "agentcad must expose a _FALLBACK_VERSION constant so version-mismatch "
+        assert hasattr(evolve, "_FALLBACK_VERSION"), (
+            "evolve must expose a _FALLBACK_VERSION constant so version-mismatch "
             "messages stay useful in editable / un-installed checkouts."
         )
-        assert agentcad._FALLBACK_VERSION  # truthy
-        assert agentcad._FALLBACK_VERSION != "0.0.0+unknown"
+        assert evolve._FALLBACK_VERSION  # truthy
+        assert evolve._FALLBACK_VERSION != "0.0.0+unknown"
 
 
 # ---------- PR A: per-venv socket + fork-on-first-run ----------
@@ -1889,7 +1889,7 @@ class TestPerVenvSocketPath:
     contamination the friction-test agent observed)."""
 
     def test_socket_path_includes_venv_hash(self):
-        from agentcad.daemon import _default_socket_path, _venv_tag
+        from evolve.daemon import _default_socket_path, _venv_tag
 
         path = _default_socket_path()
         tag = _venv_tag()
@@ -1902,7 +1902,7 @@ class TestPerVenvSocketPath:
         """Mock sys.prefix to two different venv roots; assert the resulting
         socket paths differ. This is the property that makes cross-venv
         contamination impossible by construction."""
-        from agentcad import daemon as daemon_mod
+        from evolve import daemon as daemon_mod
 
         monkeypatch.setattr(sys, "prefix", "/path/to/venvA")
         path_a = daemon_mod._default_socket_path()
@@ -1928,7 +1928,7 @@ class TestPerVenvSocketPath:
 
         ``sys.prefix`` is the actual venv root and stays distinct, even when
         the underlying interpreter binary is shared."""
-        from agentcad import daemon as daemon_mod
+        from evolve import daemon as daemon_mod
 
         # Same realpath under the covers — what realpath(sys.executable)
         # would produce for both venvs on the same machine.
@@ -1989,11 +1989,11 @@ class TestForkSafety:
 
 
 class TestSpawnDaemonViaFork:
-    """Unit tests for the fork-spawn helper that backs `agentcad run`'s
+    """Unit tests for the fork-spawn helper that backs `evolve run`'s
     auto-daemon-on-first-run behavior."""
 
     def test_spawn_creates_running_daemon(self, daemon_paths, monkeypatch):
-        from agentcad.daemon import (
+        from evolve.daemon import (
             daemon_status,
             send_request,
             spawn_daemon_via_fork,
@@ -2003,7 +2003,7 @@ class TestSpawnDaemonViaFork:
         sock_path, pid_path = daemon_paths
         # Override the autouse _no_daemon fixture for this test — we
         # specifically want to exercise the spawn path.
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         try:
             result = spawn_daemon_via_fork(
                 socket_path=sock_path, pid_path=pid_path
@@ -2032,14 +2032,14 @@ class TestSpawnDaemonViaFork:
         """A second spawn into the same socket must be a no-op, not a fork
         bomb. Otherwise every successful run could leave a stack of orphan
         half-started daemons."""
-        from agentcad.daemon import (
+        from evolve.daemon import (
             daemon_status,
             spawn_daemon_via_fork,
             stop_daemon,
         )
 
         sock_path, pid_path = daemon_paths
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         try:
             first = spawn_daemon_via_fork(
                 socket_path=sock_path, pid_path=pid_path
@@ -2064,10 +2064,10 @@ class TestSpawnDaemonViaFork:
         """Daemon-routed requests must NOT spawn another daemon — that
         would recurse forever (each routed run forks another daemon which
         also forks another...)."""
-        from agentcad.daemon import spawn_daemon_via_fork
+        from evolve.daemon import spawn_daemon_via_fork
 
         sock_path, pid_path = daemon_paths
-        monkeypatch.setenv("AGENTCAD_DAEMON", "1")
+        monkeypatch.setenv("EVOLVE_DAEMON", "1")
         result = spawn_daemon_via_fork(
             socket_path=sock_path, pid_path=pid_path
         )
@@ -2078,8 +2078,8 @@ class TestSpawnDaemonViaFork:
 
 
 class TestRunSpawnsDaemonForNextInvocation:
-    """End-to-end: a single `agentcad run` on a system with no daemon
-    running should leave a daemon behind, and the next `agentcad run`
+    """End-to-end: a single `evolve run` on a system with no daemon
+    running should leave a daemon behind, and the next `evolve run`
     should route through it without any explicit daemon-management.
 
     These tests use a real ``subprocess.run`` rather than ``CliRunner``
@@ -2087,11 +2087,11 @@ class TestRunSpawnsDaemonForNextInvocation:
     rendered geometry (which any earlier run-test does) has an
     initialized OpenGL context that doesn't survive ``fork()``, so the
     forked daemon child would hang on its own first render. Real CLI
-    invocations don't have this problem — each ``agentcad run`` is a
+    invocations don't have this problem — each ``evolve run`` is a
     fresh subprocess and OpenGL is initialized after the fork. Using a
     subprocess in the test mirrors that and stays order-independent.
 
-    CONVENTION FOR ANY NEW TEST IN THIS CLASS: the script you ``agentcad
+    CONVENTION FOR ANY NEW TEST IN THIS CLASS: the script you ``evolve
     run`` MUST include an OCP boolean operation (build123d's
     ``-`` / ``+`` / ``&``). A plain ``Box()`` script does not
     initialize OCP's TBB worker pool and therefore cannot reproduce the
@@ -2101,17 +2101,17 @@ class TestRunSpawnsDaemonForNextInvocation:
     See ``test_first_run_with_boolean_op_still_spawns_usable_daemon`` for
     the canonical pattern."""
 
-    def _agentcad_env(self, sock_path, pid_path):
+    def _evolve_env(self, sock_path, pid_path):
         """Env vars that pin the daemon to the test's socket+PID paths and
         clear the no-daemon-routing override so the spawn path runs."""
         env = dict(os.environ)
-        env.pop("AGENTCAD_DAEMON", None)
-        env["AGENTCAD_SOCKET_PATH"] = sock_path
-        env["AGENTCAD_PID_PATH"] = pid_path
+        env.pop("EVOLVE_DAEMON", None)
+        env["EVOLVE_SOCKET_PATH"] = sock_path
+        env["EVOLVE_PID_PATH"] = pid_path
         return env
 
     def test_first_run_spawns_daemon_for_next_run(self, tmp_path, daemon_paths):
-        from agentcad.daemon import daemon_status, stop_daemon
+        from evolve.daemon import daemon_status, stop_daemon
 
         sock_path, pid_path = daemon_paths
 
@@ -2121,10 +2121,10 @@ class TestRunSpawnsDaemonForNextInvocation:
         script.write_text(
             "from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n"
         )
-        env = self._agentcad_env(sock_path, pid_path)
+        env = self._evolve_env(sock_path, pid_path)
         subprocess.run(
             [
-                str(pathlib.Path(sys.executable).parent / "agentcad"),
+                str(pathlib.Path(sys.executable).parent / "evolve"),
                 "init", "--name", "test",
             ],
             cwd=tmp_path, env=env, check=True, capture_output=True,
@@ -2132,7 +2132,7 @@ class TestRunSpawnsDaemonForNextInvocation:
 
         try:
             r1 = subprocess.run(
-                [str(pathlib.Path(sys.executable).parent / "agentcad"), "run",
+                [str(pathlib.Path(sys.executable).parent / "evolve"), "run",
                  str(script), "--output", "v1", "--no-preview",
                  "--no-diff", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
@@ -2150,7 +2150,7 @@ class TestRunSpawnsDaemonForNextInvocation:
                 time.sleep(0.1)
             status = daemon_status(socket_path=sock_path, pid_path=pid_path)
             assert status["running"] is True, (
-                "first agentcad run should leave a daemon behind for next time"
+                "first evolve run should leave a daemon behind for next time"
             )
 
             # Second run should route through the freshly-spawned daemon.
@@ -2159,7 +2159,7 @@ class TestRunSpawnsDaemonForNextInvocation:
             # absent / hung / mis-routing and the test should fail loudly,
             # not wait 60s before noticing.
             r2 = subprocess.run(
-                [str(pathlib.Path(sys.executable).parent / "agentcad"), "run",
+                [str(pathlib.Path(sys.executable).parent / "evolve"), "run",
                  str(script), "--output", "v2", "--no-preview",
                  "--no-diff", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
@@ -2192,14 +2192,14 @@ class TestRunSpawnsDaemonForNextInvocation:
 
         Symptom this guards against: a script that uses ``.cut()`` runs
         fine the first time, the daemon spawns and binds its socket, but
-        the second ``agentcad run`` falls through to direct execution
+        the second ``evolve run`` falls through to direct execution
         (``via != "daemon"``) because the daemon hangs serving the
         request.
 
         Fix: spawn the daemon BEFORE ``runner.execute()`` runs the user
         script, so the fork happens before any TBB-initializing operation.
         """
-        from agentcad.daemon import daemon_status, stop_daemon
+        from evolve.daemon import daemon_status, stop_daemon
 
         sock_path, pid_path = daemon_paths
 
@@ -2215,16 +2215,16 @@ class TestRunSpawnsDaemonForNextInvocation:
             "result = result - hole\n"
             "show_object(result)\n"
         )
-        env = self._agentcad_env(sock_path, pid_path)
-        agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
+        env = self._evolve_env(sock_path, pid_path)
+        evolve_exe = str(pathlib.Path(sys.executable).parent / "evolve")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "tbb_test"],
+            [evolve_exe, "init", "--name", "tbb_test"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
         try:
             r1 = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v1",
+                [evolve_exe, "run", str(script), "--output", "v1",
                  "--no-preview", "--no-diff", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=120,
@@ -2243,7 +2243,7 @@ class TestRunSpawnsDaemonForNextInvocation:
             # timeout, then fall through to direct execution with via=- .
             # With the fix, run 2 routes through the daemon at ~0.1s.
             r2 = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v2",
+                [evolve_exe, "run", str(script), "--output", "v2",
                  "--no-preview", "--no-diff", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=20,  # tight timeout — daemon-routed run must be FAST
@@ -2277,7 +2277,7 @@ class TestRunSpawnsDaemonForNextInvocation:
         except ImportError:
             pytest.skip("build123d not installed in this venv")
 
-        from agentcad.daemon import daemon_status, stop_daemon
+        from evolve.daemon import daemon_status, stop_daemon
 
         sock_path, pid_path = daemon_paths
         script = tmp_path / "bracket_b3d.py"
@@ -2289,16 +2289,16 @@ class TestRunSpawnsDaemonForNextInvocation:
             "result = result - hole1 - hole2\n"
             "show_object(result)\n"
         )
-        env = self._agentcad_env(sock_path, pid_path)
-        agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
+        env = self._evolve_env(sock_path, pid_path)
+        evolve_exe = str(pathlib.Path(sys.executable).parent / "evolve")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "tbb_b3d"],
+            [evolve_exe, "init", "--name", "tbb_b3d"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
         try:
             r1 = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v1",
+                [evolve_exe, "run", str(script), "--output", "v1",
                  "--no-preview", "--no-diff", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=120,
@@ -2317,7 +2317,7 @@ class TestRunSpawnsDaemonForNextInvocation:
             # both reasonable variance and a clear failure if the daemon
             # is hung.
             r2 = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v2",
+                [evolve_exe, "run", str(script), "--output", "v2",
                  "--no-preview", "--no-diff", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=10,
@@ -2346,7 +2346,7 @@ class TestRunSpawnsDaemonForNextInvocation:
 
         Uses a boolean op per the class convention so any TBB-related
         regression also surfaces here."""
-        from agentcad.daemon import daemon_status, stop_daemon
+        from evolve.daemon import daemon_status, stop_daemon
 
         sock_path, pid_path = daemon_paths
         script = tmp_path / "iter.py"
@@ -2357,17 +2357,17 @@ class TestRunSpawnsDaemonForNextInvocation:
             "result = base - hole\n"
             "show_object(result)\n"
         )
-        env = self._agentcad_env(sock_path, pid_path)
-        agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
+        env = self._evolve_env(sock_path, pid_path)
+        evolve_exe = str(pathlib.Path(sys.executable).parent / "evolve")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "iter_test"],
+            [evolve_exe, "init", "--name", "iter_test"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
         try:
             # First run spawns the daemon (direct execution).
             subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v0",
+                [evolve_exe, "run", str(script), "--output", "v0",
                  "--no-preview", "--no-diff", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=120,
@@ -2385,7 +2385,7 @@ class TestRunSpawnsDaemonForNextInvocation:
             n_iterations = 8
             for i in range(1, n_iterations + 1):
                 r = subprocess.run(
-                    [agentcad_exe, "run", str(script), "--output", f"v{i}",
+                    [evolve_exe, "run", str(script), "--output", f"v{i}",
                      "--no-preview", "--no-diff", "--no-view"],
                     cwd=tmp_path, env=env, capture_output=True, text=True,
                     timeout=5,
@@ -2408,7 +2408,7 @@ class TestRunSpawnsDaemonForNextInvocation:
         self, tmp_path, daemon_paths
     ):
         """A bounded exact worker must also be safe from a routed run."""
-        from agentcad.daemon import daemon_status, stop_daemon
+        from evolve.daemon import daemon_status, stop_daemon
 
         sock_path, pid_path = daemon_paths
         script = tmp_path / "bounded.py"
@@ -2417,18 +2417,18 @@ class TestRunSpawnsDaemonForNextInvocation:
             "result = Box(10, 10, 10) - Cylinder(1, 20)\n"
             "show_object(result)\n"
         )
-        env = self._agentcad_env(sock_path, pid_path)
-        env["AGENTCAD_DIFF_TIMEOUT_S"] = "0.001"
-        env["AGENTCAD_APPROX_RESOLUTION_MM"] = "1"
-        agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
+        env = self._evolve_env(sock_path, pid_path)
+        env["EVOLVE_DIFF_TIMEOUT_S"] = "0.001"
+        env["EVOLVE_APPROX_RESOLUTION_MM"] = "1"
+        evolve_exe = str(pathlib.Path(sys.executable).parent / "evolve")
         subprocess.run(
-            [agentcad_exe, "init", "--name", "bounded_daemon"],
+            [evolve_exe, "init", "--name", "bounded_daemon"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
         try:
             first = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "first",
+                [evolve_exe, "run", str(script), "--output", "first",
                  "--no-preview", "--no-diff"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=120,
@@ -2447,7 +2447,7 @@ class TestRunSpawnsDaemonForNextInvocation:
                 "show_object(result)\n"
             )
             second = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "bounded",
+                [evolve_exe, "run", str(script), "--output", "bounded",
                  "--no-preview", "--no-view"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=20,
@@ -2476,7 +2476,7 @@ class TestRunSpawnsDaemonForNextInvocation:
             assert exact_attempt["timeout_s"] == 0.001
             assert response["version"] == 2
             assert (tmp_path / "v2_bounded" / "output.step").exists()
-            manifest = json.loads((tmp_path / "agentcad.json").read_text())
+            manifest = json.loads((tmp_path / "evolve.json").read_text())
             assert manifest["current"] == "bounded"
         finally:
             stop_daemon(socket_path=sock_path, pid_path=pid_path)
@@ -2484,7 +2484,7 @@ class TestRunSpawnsDaemonForNextInvocation:
     def test_no_daemon_flag_skips_spawn(self, tmp_path, daemon_paths):
         """`--no-daemon` is the explicit opt-out; it should not leave a
         daemon behind."""
-        from agentcad.daemon import daemon_status, stop_daemon
+        from evolve.daemon import daemon_status, stop_daemon
 
         sock_path, pid_path = daemon_paths
 
@@ -2492,10 +2492,10 @@ class TestRunSpawnsDaemonForNextInvocation:
         script.write_text(
             "from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n"
         )
-        env = self._agentcad_env(sock_path, pid_path)
+        env = self._evolve_env(sock_path, pid_path)
         subprocess.run(
             [
-                str(pathlib.Path(sys.executable).parent / "agentcad"),
+                str(pathlib.Path(sys.executable).parent / "evolve"),
                 "init", "--name", "test",
             ],
             cwd=tmp_path, env=env, check=True, capture_output=True,
@@ -2503,7 +2503,7 @@ class TestRunSpawnsDaemonForNextInvocation:
 
         try:
             r = subprocess.run(
-                [str(pathlib.Path(sys.executable).parent / "agentcad"), "run",
+                [str(pathlib.Path(sys.executable).parent / "evolve"), "run",
                  str(script), "--output", "v1", "--no-daemon", "--no-preview"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=120,
@@ -2525,42 +2525,42 @@ class TestRunSpawnsDaemonForNextInvocation:
 
 class TestDaemonDeathRecovery:
     """If the daemon dies between runs (OCP segfault, OOM, manual kill), the
-    next ``agentcad run`` should still work and should leave a fresh daemon
+    next ``evolve run`` should still work and should leave a fresh daemon
     behind for the run after that. This was filed as #89.
 
     PR #101's fork-on-first-run already handles the dead-process case
-    implicitly: ``agentcad run`` finds no responsive daemon, falls through
+    implicitly: ``evolve run`` finds no responsive daemon, falls through
     to direct execution, then the post-execute spawn hook detects the dead
     daemon (stale PID file gets cleaned up by ``daemon_status``) and forks
     a fresh one. This test locks that behavior in."""
 
-    def _agentcad_env(self, sock_path, pid_path):
+    def _evolve_env(self, sock_path, pid_path):
         env = dict(os.environ)
-        env.pop("AGENTCAD_DAEMON", None)
-        env["AGENTCAD_SOCKET_PATH"] = sock_path
-        env["AGENTCAD_PID_PATH"] = pid_path
+        env.pop("EVOLVE_DAEMON", None)
+        env["EVOLVE_SOCKET_PATH"] = sock_path
+        env["EVOLVE_PID_PATH"] = pid_path
         return env
 
     def test_dead_daemon_recovers_on_next_run(self, tmp_path, daemon_paths):
-        from agentcad.daemon import daemon_status, stop_daemon
+        from evolve.daemon import daemon_status, stop_daemon
 
         sock_path, pid_path = daemon_paths
-        agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
-        env = self._agentcad_env(sock_path, pid_path)
+        evolve_exe = str(pathlib.Path(sys.executable).parent / "evolve")
+        env = self._evolve_env(sock_path, pid_path)
 
         script = tmp_path / "box.py"
         script.write_text(
             "from build123d import *\nresult = Box(10, 20, 5)\nshow_object(result)\n"
         )
         subprocess.run(
-            [agentcad_exe, "init", "--name", "deathtest"],
+            [evolve_exe, "init", "--name", "deathtest"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
 
         try:
             # First run: spawns the daemon as a side effect.
             r1 = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v1", "--no-preview"],
+                [evolve_exe, "run", str(script), "--output", "v1", "--no-preview"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=120,
             )
@@ -2585,14 +2585,14 @@ class TestDaemonDeathRecovery:
                 except ProcessLookupError:
                     break
 
-            # Next agentcad run finds no responsive daemon, must still succeed.
+            # Next evolve run finds no responsive daemon, must still succeed.
             r2 = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v2", "--no-preview"],
+                [evolve_exe, "run", str(script), "--output", "v2", "--no-preview"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=120,
             )
             assert r2.returncode == 0, (
-                f"agentcad run after daemon death must succeed; "
+                f"evolve run after daemon death must succeed; "
                 f"stdout={r2.stdout}\nstderr={r2.stderr}"
             )
             output2 = json.loads(r2.stdout)
@@ -2616,7 +2616,7 @@ class TestDaemonDeathRecovery:
 
             # And the run AFTER recovery should route through the new daemon.
             r3 = subprocess.run(
-                [agentcad_exe, "run", str(script), "--output", "v3", "--no-preview"],
+                [evolve_exe, "run", str(script), "--output", "v3", "--no-preview"],
                 cwd=tmp_path, env=env, capture_output=True, text=True,
                 timeout=60,
             )
@@ -2651,11 +2651,11 @@ class TestBuild123dEagerImport:
         # Inspect the daemon module's _main eager imports without running it.
         # We're asserting the module-level intent — the actual fork-spawn
         # path inherits whatever the parent imported, so the eager import
-        # only matters for subprocess-launched daemons (agentcad daemon
+        # only matters for subprocess-launched daemons (evolve daemon
         # start). For fork-spawn, build123d is inherited from the parent
         # process if it imported it.
         import inspect
-        from agentcad import daemon as daemon_mod
+        from evolve import daemon as daemon_mod
 
         src = inspect.getsource(daemon_mod._main)
         # Strict: must actually `import build123d`, not just mention it. The
@@ -2665,55 +2665,55 @@ class TestBuild123dEagerImport:
             "daemon._main() should `import build123d` (best-effort, in a "
             "try/except) so subprocess-launched daemons warm it. The "
             "fork-spawn path inherits the parent's already-imported state, "
-            "but `agentcad daemon start` spawns a fresh subprocess that "
+            "but `evolve daemon start` spawns a fresh subprocess that "
             "doesn't get build123d for free."
         )
 
 
 class TestDaemonCliHidden:
     """The daemon command group should be hidden from default ``--help``
-    output. Power users can still run ``agentcad daemon stop`` etc., but a
+    output. Power users can still run ``evolve daemon stop`` etc., but a
     fresh agent reading the help text shouldn't see the daemon group at
     all — it's automatic now."""
 
     def test_daemon_group_hidden_from_top_level_help(self, runner):
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
         result = runner.invoke(cli, ["--help"])
         assert result.exit_code == 0
         # The group exists but isn't advertised. Anything explicit (e.g.
-        # `agentcad daemon --help`) still works.
+        # `evolve daemon --help`) still works.
         assert "daemon" not in result.output.lower(), (
-            "agentcad --help must not advertise the daemon group; the daemon "
+            "evolve --help must not advertise the daemon group; the daemon "
             "is automatic and shouldn't be a top-level command for new users"
         )
 
     def test_daemon_group_still_invocable(self, runner, monkeypatch):
         """Hidden ≠ disabled — diagnostic commands still work."""
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._socket_path",
-            lambda: "/tmp/agentcad-test-hidden-nonexistent.sock",
+            "evolve.commands.daemon_cmd._socket_path",
+            lambda: "/tmp/evolve-test-hidden-nonexistent.sock",
         )
         monkeypatch.setattr(
-            "agentcad.commands.daemon_cmd._pid_path",
-            lambda: "/tmp/agentcad-test-hidden-nonexistent.pid",
+            "evolve.commands.daemon_cmd._pid_path",
+            lambda: "/tmp/evolve-test-hidden-nonexistent.pid",
         )
         result = runner.invoke(cli, ["daemon", "status"])
         assert result.exit_code == 0
         assert json.loads(result.stdout)["command"] == "daemon"
 
     def test_docs_commands_does_not_list_daemon(self, runner):
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
         result = runner.invoke(cli, ["docs", "commands"])
         assert result.exit_code == 0
-        # Same reasoning — agents reading `agentcad docs commands` shouldn't
+        # Same reasoning — agents reading `evolve docs commands` shouldn't
         # be told about daemon as a workflow command.
         body = json.loads(result.stdout)["content"].lower()
         # The word "daemon" can still appear in a different docs section
-        # (e.g. `agentcad docs daemon`), but the COMMANDS listing itself
+        # (e.g. `evolve docs daemon`), but the COMMANDS listing itself
         # shouldn't enumerate it as a top-level command.
         assert "daemon" not in body, (
             f"`docs commands` shouldn't list daemon as a workflow command; "
@@ -2723,16 +2723,16 @@ class TestDaemonCliHidden:
 
 class TestDaemonStatusStalenessHint:
     """When the daemon's in-memory version differs from the installed
-    agentcad on disk, ``daemon_status`` flags it. This is the only signal
-    a user gets after ``pip install --upgrade agentcad`` that they need to
-    run ``agentcad daemon restart`` to pick up the new code.
+    evolve on disk, ``daemon_status`` flags it. This is the only signal
+    a user gets after ``pip install --upgrade evolve`` that they need to
+    run ``evolve daemon restart`` to pick up the new code.
 
     Regression-guards a real gap surfaced in manual friction testing: with
     no signal, users silently kept getting old-code responses for as long
     as the stale daemon kept serving."""
 
     def test_status_flags_stale_when_versions_differ(self, daemon_paths):
-        from agentcad.daemon import DaemonServer, daemon_status, send_request
+        from evolve.daemon import DaemonServer, daemon_status, send_request
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
@@ -2752,7 +2752,7 @@ class TestDaemonStatusStalenessHint:
             assert status["version"] == "0.0.0-stale"
             assert status.get("stale") is True, (
                 "daemon_status must flag stale=true when in-memory version "
-                "differs from agentcad.__version__ — this is the only "
+                "differs from evolve.__version__ — this is the only "
                 "after-pip-upgrade signal a user gets"
             )
             assert "installed_version" in status
@@ -2765,14 +2765,14 @@ class TestDaemonStatusStalenessHint:
     def test_status_no_stale_flag_when_versions_match(self, daemon_paths):
         """The hint must be conditional, not decorative — it should NOT
         appear when the daemon is fresh."""
-        import agentcad
-        from agentcad.daemon import DaemonServer, daemon_status, send_request
+        import evolve
+        from evolve.daemon import DaemonServer, daemon_status, send_request
 
         sock_path, pid_path = daemon_paths
         server = DaemonServer(socket_path=sock_path, pid_path=pid_path)
         # Default __init__ stamps the current version, so this is the
         # fresh-daemon case.
-        assert server._version == agentcad.__version__
+        assert server._version == evolve.__version__
         t = threading.Thread(target=server.serve)
         t.start()
         for _ in range(50):
@@ -2793,9 +2793,9 @@ class TestRoutingStalenessWarning:
     """The routing layer must surface a stale daemon to the user, not
     silently execute against the old code with ``via:daemon`` stamped.
 
-    `agentcad daemon status` already exposes a `stale` flag, but agents
+    `evolve daemon status` already exposes a `stale` flag, but agents
     don't proactively check status between commands — so a pip-upgrade
-    followed by an immediate `agentcad run` would otherwise route through
+    followed by an immediate `evolve run` would otherwise route through
     a stale daemon with no surface signal that the fix didn't apply.
     These tests pin the one-line stderr warning that closes that trap.
 
@@ -2809,9 +2809,9 @@ class TestRoutingStalenessWarning:
     def test_routing_prints_progress_before_final_json(
         self, isolated_dir, monkeypatch
     ):
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         runner = CliRunner()
         runner.invoke(
             cli,
@@ -2844,7 +2844,7 @@ class TestRoutingStalenessWarning:
             }
 
         monkeypatch.setattr(
-            "agentcad.commands._daemon_routing._daemon.send_request",
+            "evolve.commands._daemon_routing._daemon.send_request",
             fake_send_request,
         )
         result = runner.invoke(
@@ -2861,12 +2861,12 @@ class TestRoutingStalenessWarning:
     def test_routing_warns_when_daemon_version_mismatches(
         self, isolated_dir, monkeypatch
     ):
-        from agentcad.cli import cli
+        from evolve.cli import cli
 
-        # AGENTCAD_DAEMON=1 inside the test process would short-circuit
+        # EVOLVE_DAEMON=1 inside the test process would short-circuit
         # routing — make sure we're not inheriting it from a previous test
         # or shell that ran a daemon-routed command.
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
 
         runner = CliRunner()
         runner.invoke(
@@ -2896,7 +2896,7 @@ class TestRoutingStalenessWarning:
             }
 
         monkeypatch.setattr(
-            "agentcad.commands._daemon_routing._daemon.send_request",
+            "evolve.commands._daemon_routing._daemon.send_request",
             fake_send_request,
         )
 
@@ -2905,9 +2905,9 @@ class TestRoutingStalenessWarning:
             ["run", str(script), "--output", "box", "--no-preview"],
         )
         assert result.exit_code == 0
-        assert "warning: daemon is running agentcad v0.0.0-stale" in result.stderr, (
+        assert "warning: daemon is running evolve v0.0.0-stale" in result.stderr, (
             "Routing layer should surface the version mismatch on stderr "
-            "so an agent that just ran 'pip install --upgrade agentcad' "
+            "so an agent that just ran 'pip install --upgrade evolve' "
             "knows their fix isn't loaded yet. Got stderr:\n"
             f"{result.stderr!r}"
         )
@@ -2925,10 +2925,10 @@ class TestRoutingStalenessWarning:
     ):
         """The warning must be conditional, not decorative — emitting it on
         every run would be noise."""
-        import agentcad
-        from agentcad.cli import cli
+        import evolve
+        from evolve.cli import cli
 
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
 
         runner = CliRunner()
         runner.invoke(
@@ -2949,11 +2949,11 @@ class TestRoutingStalenessWarning:
                 "output": json.dumps({"command": "run", "status": "success",
                                       "version": 1, "label": "box"}),
                 "stderr": "",
-                "version": agentcad.__version__,  # daemon matches client
+                "version": evolve.__version__,  # daemon matches client
             }
 
         monkeypatch.setattr(
-            "agentcad.commands._daemon_routing._daemon.send_request",
+            "evolve.commands._daemon_routing._daemon.send_request",
             fake_send_request,
         )
 
@@ -2978,11 +2978,11 @@ class TestPreforkedArchitecture:
     These tests preserve the design contract for daemon lifecycle and isolation.
     """
 
-    def _agentcad_env(self, sock_path, pid_path):
+    def _evolve_env(self, sock_path, pid_path):
         env = dict(os.environ)
-        env.pop("AGENTCAD_DAEMON", None)
-        env["AGENTCAD_SOCKET_PATH"] = sock_path
-        env["AGENTCAD_PID_PATH"] = pid_path
+        env.pop("EVOLVE_DAEMON", None)
+        env["EVOLVE_SOCKET_PATH"] = sock_path
+        env["EVOLVE_PID_PATH"] = pid_path
         return env
 
     def test_child_crash_does_not_kill_daemon(self, tmp_path, daemon_paths):
@@ -2990,11 +2990,11 @@ class TestPreforkedArchitecture:
         daemon parent. The pre-#redesign in-process handler did not have this
         property — a single OCP segfault wedged the daemon for all callers.
         """
-        from agentcad.daemon import daemon_status, send_request, stop_daemon
+        from evolve.daemon import daemon_status, send_request, stop_daemon
 
         sock_path, pid_path = daemon_paths
-        agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
-        env = self._agentcad_env(sock_path, pid_path)
+        evolve_exe = str(pathlib.Path(sys.executable).parent / "evolve")
+        env = self._evolve_env(sock_path, pid_path)
 
         # First run spawns the daemon. Use a real subprocess so the spawn
         # happens through the production fork-detach path.
@@ -3005,11 +3005,11 @@ class TestPreforkedArchitecture:
             "show_object(result)\n"
         )
         subprocess.run(
-            [agentcad_exe, "init", "--name", "crash_iso"],
+            [evolve_exe, "init", "--name", "crash_iso"],
             cwd=tmp_path, env=env, check=True, capture_output=True,
         )
         subprocess.run(
-            [agentcad_exe, "run", str(script), "--output", "v1", "--no-preview"],
+            [evolve_exe, "run", str(script), "--output", "v1", "--no-preview"],
             cwd=tmp_path, env=env, check=True, capture_output=True, text=True,
             timeout=120,
         )
@@ -3079,11 +3079,11 @@ class TestPreforkedArchitecture:
         parent's cwd is never touched. Regression-guards against a refactor
         that mistakenly drops the fork in favor of in-process handling.
         """
-        from agentcad.daemon import daemon_status, send_request, stop_daemon
+        from evolve.daemon import daemon_status, send_request, stop_daemon
 
         sock_path, pid_path = daemon_paths
-        agentcad_exe = str(pathlib.Path(sys.executable).parent / "agentcad")
-        env = self._agentcad_env(sock_path, pid_path)
+        evolve_exe = str(pathlib.Path(sys.executable).parent / "evolve")
+        env = self._evolve_env(sock_path, pid_path)
 
         # Two project dirs; consecutive runs in each, checking the version dir
         # lands in the right place. If cwd leaked, the second run's version
@@ -3093,7 +3093,7 @@ class TestPreforkedArchitecture:
         for d in (dir_a, dir_b):
             d.mkdir()
             subprocess.run(
-                [agentcad_exe, "init", "--name", d.name],
+                [evolve_exe, "init", "--name", d.name],
                 cwd=d, env=env, check=True, capture_output=True,
             )
             (d / "box.py").write_text(
@@ -3104,7 +3104,7 @@ class TestPreforkedArchitecture:
 
         # Spawn daemon via a first run in dir_a.
         subprocess.run(
-            [agentcad_exe, "run", str(dir_a / "box.py"), "--output", "v1", "--no-preview"],
+            [evolve_exe, "run", str(dir_a / "box.py"), "--output", "v1", "--no-preview"],
             cwd=dir_a, env=env, check=True, capture_output=True, text=True,
             timeout=120,
         )

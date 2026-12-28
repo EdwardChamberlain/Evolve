@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def invoke(runner, *args):
@@ -16,14 +16,14 @@ def invoke(runner, *args):
 
 def test_default_layout_unchanged(runner, isolated_dir):
     invoke(runner, "init", "--no-agent-setup")
-    assert (isolated_dir / "agentcad.json").is_file()
-    assert not (isolated_dir / "agentcad.toml").exists()
+    assert (isolated_dir / "evolve.json").is_file()
+    assert not (isolated_dir / "evolve.toml").exists()
 
 
 def test_configured_live_viewer_owns_state_and_serves_build(runner, isolated_dir, monkeypatch):
     from urllib.request import urlopen
 
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     sources = isolated_dir / "source"
     sources.mkdir()
@@ -37,9 +37,9 @@ def test_configured_live_viewer_owns_state_and_serves_build(runner, isolated_dir
         assert state["latest"]["version"] == 1
         with urlopen(url + state["latest"]["artifact"], timeout=3) as response:
             assert b"<!DOCTYPE html>" in response.read()
-        assert (isolated_dir / "build/.agentcad/viewer/config.json").is_file()
-        assert not (isolated_dir / ".agentcad").exists()
-        assert not (sources / ".agentcad").exists()
+        assert (isolated_dir / "build/.evolve/viewer/config.json").is_file()
+        assert not (isolated_dir / ".evolve").exists()
+        assert not (sources / ".evolve").exists()
         (sources / "model.py").write_text("broken syntax !")
         failed = runner.invoke(cli, ["run", "model.py", "--label", "bad", "--no-daemon"])
         assert failed.exit_code != 0
@@ -58,50 +58,50 @@ def test_help_does_not_log_before_build_override_is_selected(runner, isolated_di
     invoke(runner, "init", "--build-dir", str(build), "--no-agent-setup")
     result = runner.invoke(cli, ["run", "--build-dir", str(build), "--help"])
     assert result.exit_code == 0
-    assert not (isolated_dir / ".agentcad").exists()
+    assert not (isolated_dir / ".evolve").exists()
 
 
 def test_config_discovery_from_subdirectory(runner, isolated_dir):
-    from agentcad.project import resolve_project
+    from evolve.project import resolve_project
 
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "./build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "./build"\n')
     invoke(runner, "init", "--no-agent-setup")
     child = isolated_dir / "sources"
     child.mkdir()
     layout = resolve_project(start=child)
     assert layout.project_root == isolated_dir
     assert layout.build_root == isolated_dir / "build"
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()
     assert layout.manifest_path.is_file()
 
 
 def test_override_initializes_separate_history_without_editing_config(
     runner, isolated_dir
 ):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     other = isolated_dir.parent / (isolated_dir.name + "-external")
     data = invoke(runner, "init", "--build-dir", str(other), "--no-agent-setup")
     assert data["build_root"] == str(other)
     assert data["build_root_source"] == "command"
-    assert (isolated_dir / "agentcad.toml").read_text() == 'build_dir = "build"\n'
-    assert (other / "agentcad.json").is_file()
+    assert (isolated_dir / "evolve.toml").read_text() == 'build_dir = "build"\n'
+    assert (other / "evolve.json").is_file()
     assert invoke(runner, "context")["build_root"] == str(isolated_dir / "build")
 
 
 @pytest.mark.parametrize("contents", ["build_dir = 4", 'build_dir = ""', "bad [toml"])
 def test_invalid_config_returns_json_without_state(runner, isolated_dir, contents):
-    (isolated_dir / "agentcad.toml").write_text(contents)
+    (isolated_dir / "evolve.toml").write_text(contents)
     result = runner.invoke(cli, ["init", "--no-agent-setup"])
     assert result.exit_code == 1
     assert json.loads(result.stdout)["status"] == "error"
-    assert not (isolated_dir / "agentcad.json").exists()
-    assert not (isolated_dir / ".agentcad").exists()
+    assert not (isolated_dir / "evolve.json").exists()
+    assert not (isolated_dir / ".evolve").exists()
 
 
 def test_missing_selected_manifest_does_not_fall_back(runner, isolated_dir):
     invoke(runner, "init", "--no-agent-setup")
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     result = runner.invoke(cli, ["context"])
     data = json.loads(result.stdout)
     assert result.exit_code == 1
@@ -110,7 +110,7 @@ def test_missing_selected_manifest_does_not_fall_back(runner, isolated_dir):
 
 
 def test_artifact_containment(isolated_dir):
-    from agentcad.project import ProjectError, resolve_project
+    from evolve.project import ProjectError, resolve_project
 
     layout = resolve_project()
     with pytest.raises(ProjectError):
@@ -126,7 +126,7 @@ SCRIPT = 'show_object(Box(40, 30, 6) - Cylinder(3, 12), name="plate", id="plate"
 def test_real_build_and_readers_from_nested_directory(
     runner, isolated_dir, monkeypatch
 ):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     source = isolated_dir / "source"
     source.mkdir()
@@ -171,9 +171,9 @@ def test_real_build_and_readers_from_nested_directory(
     )
     export = invoke(runner, "export", str(step), "--format", "stl", "--no-daemon")
     assert Path(export["outputs"]["stl"]).is_file()
-    assert not (source / ".agentcad").exists()
-    assert not (isolated_dir / ".agentcad").exists()
-    assert (isolated_dir / "build/.agentcad/session.jsonl").is_file()
+    assert not (source / ".evolve").exists()
+    assert not (isolated_dir / ".evolve").exists()
+    assert (isolated_dir / "build/.evolve/session.jsonl").is_file()
 
 
 def test_import_scaffold_and_recovery_use_external_root(
@@ -232,7 +232,7 @@ def test_unwritable_root_fails_before_execution(runner, isolated_dir, monkeypatc
     def denied(*args, **kwargs):
         raise PermissionError("test permission denied")
 
-    monkeypatch.setattr("agentcad.project.os.replace", denied)
+    monkeypatch.setattr("evolve.project.os.replace", denied)
     result = runner.invoke(cli, ["run", "model.py", "--label", "bad", "--no-daemon"])
     assert result.exit_code == 1
     data = json.loads(result.stdout)
@@ -242,7 +242,7 @@ def test_unwritable_root_fails_before_execution(runner, isolated_dir, monkeypatc
 
 
 def test_failed_dry_run_does_not_record_diagnostics(runner, isolated_dir):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     (isolated_dir / "model.py").write_text(
         'show_object(Box(10,10,10))\nraise RuntimeError("expected failure")\n'
@@ -262,7 +262,7 @@ def test_discover_source_from_external_generated_directory(
     runner, isolated_dir, monkeypatch, source_marker
 ):
     if source_marker:
-        (isolated_dir / "agentcad.toml").write_text("")
+        (isolated_dir / "evolve.toml").write_text("")
     build = isolated_dir.parent / (isolated_dir.name + "-external")
     invoke(runner, "init", "--build-dir", str(build), "--no-agent-setup")
     child = build / "v1_example"
@@ -288,13 +288,13 @@ def test_existing_file_is_not_a_build_root(runner, isolated_dir):
 
 
 def test_mcp_requests_do_not_leak_project_roots(runner, isolated_dir, monkeypatch):
-    from agentcad.mcp import server
+    from evolve.mcp import server
 
     roots = [isolated_dir / name for name in ("project-a", "project-b")]
     for root in roots:
         root.mkdir()
         monkeypatch.chdir(root)
-        (root / "agentcad.toml").write_text('build_dir = "build"\n')
+        (root / "evolve.toml").write_text('build_dir = "build"\n')
         invoke(runner, "init", "--no-agent-setup")
     for root in [*roots, roots[0]]:
         result = server.context(str(root))
@@ -308,7 +308,7 @@ def test_mcp_requests_do_not_leak_project_roots(runner, isolated_dir, monkeypatc
 def test_configured_full_review_workflow(runner, isolated_dir):
     from urllib.parse import unquote, urlparse
 
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     model = isolated_dir / "model.py"
     model.write_text(
@@ -359,7 +359,7 @@ def test_legacy_two_file_view_accepts_relative_paths(runner, isolated_dir):
 
 
 def test_dry_run_does_not_write_to_build(runner, isolated_dir):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     (isolated_dir / "model.py").write_text(SCRIPT)
     before = {
@@ -376,10 +376,10 @@ def test_dry_run_does_not_write_to_build(runner, isolated_dir):
 
 def test_concurrent_reservations_in_configured_root(runner, isolated_dir):
     from concurrent.futures import ThreadPoolExecutor
-    from agentcad.project import resolve_project
-    from agentcad.versioning import reserve_version, commit_version
+    from evolve.project import resolve_project
+    from evolve.versioning import reserve_version, commit_version
 
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     layout = resolve_project()
 
@@ -400,13 +400,13 @@ def test_concurrent_reservations_in_configured_root(runner, isolated_dir):
 
 
 def test_daemon_forwards_override(runner, isolated_dir, monkeypatch):
-    from agentcad.commands import _daemon_routing as routing
+    from evolve.commands import _daemon_routing as routing
 
     build = isolated_dir / "output"
     invoke(runner, "init", "--build-dir", str(build), "--no-agent-setup")
     (isolated_dir / "model.py").write_text("show_object(Box(1, 2, 3))\n")
     seen = []
-    monkeypatch.delenv("AGENTCAD_DAEMON")
+    monkeypatch.delenv("EVOLVE_DAEMON")
     monkeypatch.setattr(routing._daemon, "daemon_supported", lambda: True)
     monkeypatch.setattr(
         routing,
@@ -423,7 +423,7 @@ def test_daemon_forwards_override(runner, isolated_dir, monkeypatch):
 def test_derived_exports_and_view_do_not_write_beside_source(runner, isolated_dir):
     from build123d import Box, export_step
 
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     export_step(
         Box(10, 20, 5), str(isolated_dir / "source.step")
@@ -437,7 +437,7 @@ def test_derived_exports_and_view_do_not_write_beside_source(runner, isolated_di
 
 
 def test_mcp_build_dir_parameter(runner, isolated_dir):
-    from agentcad.mcp import server
+    from evolve.mcp import server
 
     build = isolated_dir / "build"
     invoke(
@@ -456,7 +456,7 @@ def test_mcp_build_dir_parameter(runner, isolated_dir):
 
 
 def test_daemon_handler_uses_override_and_restores_cwd(runner, isolated_dir):
-    from agentcad.daemon import DaemonServer
+    from evolve.daemon import DaemonServer
 
     build = isolated_dir / "artifacts"
     invoke(runner, "init", "--build-dir", str(build), "--no-agent-setup")
@@ -464,7 +464,7 @@ def test_daemon_handler_uses_override_and_restores_cwd(runner, isolated_dir):
     source.mkdir()
     (source / "model.py").write_text(SCRIPT)
     # A source marker makes relative overrides independent of the request cwd.
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "unused"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "unused"\n')
     response = DaemonServer().handle_request(
         {
             "type": "run",
@@ -492,11 +492,11 @@ def test_daemon_handler_uses_override_and_restores_cwd(runner, isolated_dir):
 
 
 def test_layout_is_frozen_before_script_changes_configuration(runner, isolated_dir):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     (isolated_dir / "model.py").write_text(
         "from pathlib import Path\n"
-        'Path("agentcad.toml").write_text(\'build_dir = "changed"\\n\')\n'
+        'Path("evolve.toml").write_text(\'build_dir = "changed"\\n\')\n'
         + SCRIPT
     )
     output = invoke(
@@ -516,7 +516,7 @@ def test_layout_is_frozen_before_script_changes_configuration(runner, isolated_d
 
 
 def test_failure_and_invalid_import_keep_diagnostics_inside_build(runner, isolated_dir):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "build"\n')
     invoke(runner, "init", "--no-agent-setup")
     (isolated_dir / "model.py").write_text(SCRIPT)
     invoke(
@@ -554,11 +554,11 @@ def test_failure_and_invalid_import_keep_diagnostics_inside_build(runner, isolat
 
 
 def test_nested_project_marker_wins_over_parent(runner, isolated_dir, monkeypatch):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "parent-build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "parent-build"\n')
     invoke(runner, "init", "--no-agent-setup")
     child = isolated_dir / "child"
     child.mkdir()
-    (child / "agentcad.toml").write_text('build_dir = "child-build"\n')
+    (child / "evolve.toml").write_text('build_dir = "child-build"\n')
     monkeypatch.chdir(child)
     output = invoke(runner, "init", "--no-agent-setup")
     assert output["project_root"] == str(child)
@@ -570,20 +570,20 @@ def test_help_and_installed_guidance_explain_build_roots(runner, isolated_dir):
     (isolated_dir / "CLAUDE.md").write_text("Existing project instructions\n")
     invoke(runner, "init")
     assert "--build-dir" in runner.invoke(cli, ["run", "--help"]).stdout
-    for guide in ("AGENTS.md", "CLAUDE.md", ".claude/skills/agentcad/SKILL.md"):
+    for guide in ("AGENTS.md", "CLAUDE.md", ".claude/skills/evolve/SKILL.md"):
         contents = (isolated_dir / guide).read_text()
-        assert "agentcad.toml" in contents
-        assert "agentcad docs artifacts" in contents
+        assert "evolve.toml" in contents
+        assert "evolve docs artifacts" in contents
     for section in ("quickstart", "commands", "editing", "schema"):
         assert "docs artifacts" in invoke(runner, "docs", section)["content"]
 
 
 def test_absolute_build_root_recovers_unmarked_source_owner_from_child(isolated_dir):
-    from agentcad.project import ProjectError, resolve_project
+    from evolve.project import ProjectError, resolve_project
 
     build = isolated_dir / "CAD artifacts"
     build.mkdir()
-    (build / "agentcad.json").write_text(json.dumps({"project_root": str(isolated_dir), "versions": []}))
+    (build / "evolve.json").write_text(json.dumps({"project_root": str(isolated_dir), "versions": []}))
     child = isolated_dir / "caller"
     child.mkdir()
     layout = resolve_project(str(build), start=child)
@@ -591,7 +591,7 @@ def test_absolute_build_root_recovers_unmarked_source_owner_from_child(isolated_
     assert layout.build_root == build
     assert layout.read_manifest()["project_root"] == str(isolated_dir)
     # An independently initialized child cannot adopt its parent's history.
-    (child / "agentcad.json").write_text(json.dumps({"versions": []}))
+    (child / "evolve.json").write_text(json.dumps({"versions": []}))
     other = resolve_project(str(build), start=child)
     assert other.project_root == child
     with pytest.raises(ProjectError, match="belongs to source project"):

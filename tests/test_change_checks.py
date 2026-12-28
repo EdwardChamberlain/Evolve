@@ -4,14 +4,14 @@ import copy
 
 import pytest
 
-from agentcad import change_contract as contract
-from agentcad.change_checks import (
+from evolve import change_contract as contract
+from evolve.change_checks import (
     compile_policy,
     evaluate_checks,
     measure_geometry,
     probe_boxes_for_policy,
 )
-from agentcad.feature_checks import check_positioned_cylinders
+from evolve.feature_checks import check_positioned_cylinders
 
 
 def declaration(*checks, **extra):
@@ -632,7 +632,7 @@ def test_cylinder_inspection_failure_is_unavailable_not_a_pass(
     def fail(shape):
         raise RuntimeError("injected surface inspection failure")
 
-    monkeypatch.setattr("agentcad.feature_checks.extract_cylinders", fail)
+    monkeypatch.setattr("evolve.feature_checks.extract_cylinders", fail)
     with pytest.raises(RuntimeError, match="injected surface inspection failure"):
         measure_geometry(path)
 

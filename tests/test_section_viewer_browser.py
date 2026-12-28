@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from agentcad.viewer import state as live
-from agentcad.cli import cli
+from evolve.viewer import state as live
+from evolve.cli import cli
 
 from .workbench import boxes_overlap, choose_view
 
@@ -26,7 +26,7 @@ def _invoke(runner, *args, code=0):
 def _wait_for_active_frame(page, timeout=60_000):
     page.wait_for_function(
         "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-        "return Boolean(f && f.contentWindow && f.contentWindow.agentcadViewer?.debugState()?.ready === true); }",
+        "return Boolean(f && f.contentWindow && f.contentWindow.evolveViewer?.debugState()?.ready === true); }",
         timeout=timeout,
     )
     handle = page.locator("#frames iframe:not(.pending)").element_handle()
@@ -58,11 +58,11 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
     WebGL/page errors, separates solid vs hollow caps visually, stays non-overlapping
     with the toolbar, view cube and inspector, responds to live
     ViewerConfig.section steering, and survives background rebuild swaps."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "section-browser-smoke", "--no-agent-setup")
 
     # Build a hollow domed lid + base assembly (offset from origin so default midpoint != 0).
@@ -85,7 +85,7 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             frame = _wait_for_active_frame(page)
 
             # Initially section is disabled.
-            sec0 = frame.evaluate("window.agentcadViewer.debugState().section")
+            sec0 = frame.evaluate("window.evolveViewer.debugState().section")
             assert sec0["enabled"] is False
             assert frame.locator("#section-controls").is_hidden()
 
@@ -93,7 +93,7 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             frame.click("#section-btn")
             frame.locator("#section-controls").wait_for(state="visible", timeout=5_000)
             frame.wait_for_timeout(120)
-            sec1 = frame.evaluate("window.agentcadViewer.debugState().section")
+            sec1 = frame.evaluate("window.evolveViewer.debugState().section")
             assert sec1["enabled"] is True
             assert sec1["axis"] == "x"
             assert abs(sec1["offset_mm"]) < 0.5
@@ -103,7 +103,7 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             # Switch axis to Z -> slider centers on real Z bounds [10, 34] => ~22 mm (not 0!).
             frame.click('#section-controls [data-section-axis="z"]')
             frame.wait_for_timeout(100)
-            sec_z = frame.evaluate("window.agentcadViewer.debugState().section")
+            sec_z = frame.evaluate("window.evolveViewer.debugState().section")
             assert sec_z["axis"] == "z"
             assert 18.0 <= sec_z["offset_mm"] <= 26.0, f"Expected Z midpoint near 22 mm, got {sec_z}"
             assert "Z ≤" in (frame.locator("#section-kept-label").text_content() or "")
@@ -111,16 +111,16 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             # Flip side -> updates kept label & debug state.
             frame.click("#section-flip-btn")
             frame.wait_for_timeout(80)
-            sec_flip = frame.evaluate("window.agentcadViewer.debugState().section")
+            sec_flip = frame.evaluate("window.evolveViewer.debugState().section")
             assert sec_flip["flip"] is True
             assert "Z ≥" in (frame.locator("#section-kept-label").text_content() or "")
 
             # Move slider explicitly and verify Reset restores midpoint + unflipped.
             frame.locator("#section-offset").fill("15")
             frame.locator("#section-offset").dispatch_event("input")
-            assert frame.evaluate("window.agentcadViewer.debugState().section.offset_mm") == pytest.approx(15.0, abs=0.2)
+            assert frame.evaluate("window.evolveViewer.debugState().section.offset_mm") == pytest.approx(15.0, abs=0.2)
             frame.click("#section-reset-btn")
-            sec_reset = frame.evaluate("window.agentcadViewer.debugState().section")
+            sec_reset = frame.evaluate("window.evolveViewer.debugState().section")
             assert sec_reset["flip"] is False
             assert 18.0 <= sec_reset["offset_mm"] <= 26.0
 
@@ -146,7 +146,7 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             )
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "const s = f?.contentWindow?.agentcadViewer?.debugState(); "
+                "const s = f?.contentWindow?.evolveViewer?.debugState(); "
                 "return Boolean(s && s.section?.enabled === true && s.section?.axis === 'x' && Math.abs(s.section?.offset_mm) < 0.05); }",
                 timeout=15_000,
             )
@@ -176,7 +176,7 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             _invoke(runner, "run", "lid.py", "--label", "solid-lookalike", "--no-preview", "--no-daemon")
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "const s = f?.contentWindow?.agentcadViewer?.debugState(); "
+                "const s = f?.contentWindow?.evolveViewer?.debugState(); "
                 "return Boolean(s && s.ready === true && s.mode === 'single-b' && s.section?.enabled === true); }",
                 timeout=30_000,
             )
@@ -191,7 +191,7 @@ def test_interactive_stencil_section_and_live_config(engine, runner, isolated_di
             _invoke(runner, "viewer", "configure", "--reset-config", "--no-open")
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "const s = f?.contentWindow?.agentcadViewer?.debugState(); "
+                "const s = f?.contentWindow?.evolveViewer?.debugState(); "
                 "return Boolean(s && s.section?.enabled === false); }",
                 timeout=15_000,
             )
@@ -211,11 +211,11 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
     - Clicking an opaque stencil cut cap pins the cut plane (point on X=0, normal +X,
       cut part_id) rather than raycasting through to the invisible back wall or rear part.
     - Overlay and Side-by-side slider bounds union Previous (Model A) and Current (Model B)."""
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     _invoke(runner, "init", "--name", "section-regressions", "--no-agent-setup")
 
     # v1 (Previous): wider X in [-27, 10]
@@ -250,7 +250,7 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
             )
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "const s = f?.contentWindow?.agentcadViewer?.debugState(); "
+                "const s = f?.contentWindow?.evolveViewer?.debugState(); "
                 "return Boolean(s && s.section?.enabled === true && s.section?.axis === 'x' && Math.abs(s.section?.offset_mm) < 0.05); }",
                 timeout=15_000,
             )
@@ -264,7 +264,7 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
             box = frame.locator("#canvas").bounding_box()
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             frame.locator("#comment-composer.open").wait_for(timeout=10_000)
-            anchor = frame.evaluate("window.agentcadViewer.reviewDebugState().pending_anchor")
+            anchor = frame.evaluate("window.evolveViewer.reviewDebugState().pending_anchor")
             assert abs(anchor["point_mm"][0] - 0.0) < 0.25, f"Expected cut cap X≈0, got {anchor}"
             assert anchor["normal"][0] > 0.9, f"Expected outward +X cap normal, got {anchor}"
             assert anchor["part_id"] == "front_block", f"Expected front_block, got {anchor}"
@@ -274,14 +274,14 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
             _invoke(runner, "viewer", "configure", "--mode", "single-b", "--section", "x=5", "--section-flip", "--no-open")
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "const s = f?.contentWindow?.agentcadViewer?.debugState(); "
+                "const s = f?.contentWindow?.evolveViewer?.debugState(); "
                 "return Boolean(s && s.section?.enabled === true && Math.abs(s.section?.offset_mm - 5) < 0.05 && s.section?.flip === true); }",
                 timeout=15_000,
             )
             _invoke(runner, "viewer", "configure", "--mode", "single-b", "--section", "x", "--no-open")
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "const s = f?.contentWindow?.agentcadViewer?.debugState(); "
+                "const s = f?.contentWindow?.evolveViewer?.debugState(); "
                 "return Boolean(s && s.section?.enabled === true && s.section?.flip === false && Math.abs(s.section?.offset_mm - (-6.0)) < 0.2); }",
                 timeout=15_000,
             )
@@ -290,16 +290,16 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
             _invoke(runner, "viewer", "configure", "--reset-config", "--no-open")
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "return f?.contentWindow?.agentcadViewer?.debugState()?.section?.enabled === false; }",
+                "return f?.contentWindow?.evolveViewer?.debugState()?.section?.enabled === false; }",
                 timeout=15_000,
             )
             frame = _wait_for_active_frame(page)
             frame.click("#section-btn")
-            assert frame.evaluate("window.agentcadViewer.debugState().section.enabled") is True
+            assert frame.evaluate("window.evolveViewer.debugState().section.enabled") is True
             _invoke(runner, "viewer", "configure", "--camera", "top", "--no-open")
             page.wait_for_function(
                 "() => { const f = document.querySelector('#frames iframe:not(.pending)'); "
-                "return f?.contentWindow?.agentcadViewer?.debugState()?.section?.enabled === false; }",
+                "return f?.contentWindow?.evolveViewer?.debugState()?.section?.enabled === false; }",
                 timeout=15_000,
             )
 
@@ -310,8 +310,8 @@ def test_section_review_regressions_cap_pin_config_and_comparison_bounds(engine,
                 frame.wait_for_timeout(100)
                 # The first press brings back the options of a section that is already on.
                 frame.click("#section-btn")
-                assert frame.evaluate("window.agentcadViewer.debugState().section.enabled")
-                bounds_x = frame.evaluate("window.agentcadViewer.debugState().section.bounds.x")
+                assert frame.evaluate("window.evolveViewer.debugState().section.enabled")
+                bounds_x = frame.evaluate("window.evolveViewer.debugState().section.bounds.x")
                 assert bounds_x[0] <= -26.9 and bounds_x[1] >= 9.9, f"Expected union X bounds [-27, 10] in {mode_btn}, got {bounds_x}"
                 slider_min = float(frame.locator("#section-offset").get_attribute("min"))
                 slider_max = float(frame.locator("#section-offset").get_attribute("max"))

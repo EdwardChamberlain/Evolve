@@ -34,7 +34,7 @@ def isolated_dir(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_daemon(monkeypatch):
     """Prevent tests from routing through a running daemon process."""
-    monkeypatch.setenv("AGENTCAD_DAEMON", "1")
+    monkeypatch.setenv("EVOLVE_DAEMON", "1")
 
 
 @pytest.fixture(autouse=True)

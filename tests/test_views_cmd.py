@@ -8,10 +8,10 @@ import pytest
 from build123d import Box, Cylinder, Pos, Rot, export_step
 from PIL import Image, ImageChops
 
-from agentcad import render as render_module
-from agentcad.cli import cli
-from agentcad.commands.views import _section_views
-from agentcad.render import render_shape, render_shape_custom
+from evolve import render as render_module
+from evolve.cli import cli
+from evolve.commands.views import _section_views
+from evolve.render import render_shape, render_shape_custom
 
 VIEW_KEYS = ["front", "back", "left", "right", "top", "bottom", "iso", "opposite_iso"]
 
@@ -88,11 +88,11 @@ def test_up_y_stands_the_model_on_its_y_axis(runner, isolated_dir):
 
 
 def test_up_direction_comes_from_project_config(runner, step, isolated_dir):
-    (isolated_dir / "agentcad.toml").write_text('[render]\nup = "y"\n')
+    (isolated_dir / "evolve.toml").write_text('[render]\nup = "y"\n')
     code, out = _call(runner, "views", step, "--size", "128")
     assert code == 0 and out["up"] == "y"
 
-    (isolated_dir / "agentcad.toml").write_text('[render]\nup = "x"\n')
+    (isolated_dir / "evolve.toml").write_text('[render]\nup = "x"\n')
     code, out = _call(runner, "views", step)
     assert code != 0 and out["reason"] == "invalid_project_config"
 

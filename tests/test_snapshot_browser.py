@@ -3,15 +3,15 @@ import os
 
 import pytest
 
-from agentcad.viewer.snapshot import write_snapshot
+from evolve.viewer.snapshot import write_snapshot
 
 pytestmark = [pytest.mark.browser, pytest.mark.timeout(120)]
 
 
 @pytest.fixture
 def snapshot_page(tmp_path):
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1 to run browser smoke tests")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1 to run browser smoke tests")
     import trimesh
     from playwright.sync_api import sync_playwright
 
@@ -27,7 +27,7 @@ def snapshot_page(tmp_path):
         page.on("request", lambda request: requested.append(request.url))
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(html.as_uri())
-        page.wait_for_function("window.agentcadViewer?.debugState().ready", timeout=45_000)
+        page.wait_for_function("window.evolveViewer?.debugState().ready", timeout=45_000)
         yield page
         assert not errors, errors
         assert [url for url in requested if not url.startswith(("file:", "data:", "blob:"))] == []
@@ -57,7 +57,7 @@ def test_snapshot_exports_a_moving_gif_offline(snapshot_page, tmp_path):
 
 
 def test_moving_the_model_stops_its_rotation(snapshot_page):
-    rotating = "window.agentcadViewer.captureState().autoRotate"
+    rotating = "window.evolveViewer.captureState().autoRotate"
     if not snapshot_page.evaluate(rotating):
         snapshot_page.click("#pause-btn")
     assert snapshot_page.evaluate(rotating)

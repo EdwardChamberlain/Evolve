@@ -4,9 +4,9 @@ import os
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.viewer import state as live
-from agentcad.reviews import create_comment, submit_drafts
+from evolve.cli import cli
+from evolve.viewer import state as live
+from evolve.reviews import create_comment, submit_drafts
 
 from .workbench import choose_view, part_action
 
@@ -34,8 +34,8 @@ pytestmark = pytest.mark.browser
 
 
 def _require_playwright():
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1 to run browser smoke tests")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1 to run browser smoke tests")
     try:
         from playwright.sync_api import sync_playwright
     except ModuleNotFoundError as exc:
@@ -98,7 +98,7 @@ def test_retained_revision_viewer_shows_required_check_states(runner, isolated_d
             page.goto(json.loads(viewed.stdout)["url"], wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => { const f = document.querySelector('iframe:not(.pending)'); "
-                "return Boolean(f && f.contentWindow && f.contentWindow.agentcadViewer && f.contentWindow.agentcadViewer.debugState().ready); }",
+                "return Boolean(f && f.contentWindow && f.contentWindow.evolveViewer && f.contentWindow.evolveViewer.debugState().ready); }",
                 timeout=45_000,
             )
             frame = page.locator("iframe:not(.pending)").element_handle().content_frame()
@@ -171,7 +171,7 @@ def test_group_review_viewer_isolates_group_with_ghost_rest(runner, isolated_dir
             page.wait_for_function(
                 """() => {
                   const f = document.querySelector('iframe:not(.pending)');
-                  const v = f && f.contentWindow && f.contentWindow.agentcadViewer;
+                  const v = f && f.contentWindow && f.contentWindow.evolveViewer;
                   return Boolean(
                     v && v.debugState
                     && v.debugState().ready === true
@@ -183,7 +183,7 @@ def test_group_review_viewer_isolates_group_with_ghost_rest(runner, isolated_dir
             frame = page.locator("iframe:not(.pending)").element_handle().content_frame()
             page.wait_for_timeout(250)
 
-            state = frame.evaluate("window.agentcadViewer.debugState()")
+            state = frame.evaluate("window.evolveViewer.debugState()")
             parts = {part["id"]: part for part in state["parts"]}
             groups = {group["id"]: group for group in state["groups"]}
 
@@ -276,16 +276,16 @@ def test_previous_current_modes_preserve_camera_orientation(runner, isolated_dir
         try:
             page.goto(viewer_url, wait_until="domcontentloaded")
             page.wait_for_function(
-                "() => window.agentcadViewer?.debugState().ready === true",
+                "() => window.evolveViewer?.debugState().ready === true",
                 timeout=45_000,
             )
             # The first look at two models side by side steps back to fit both; an
             # angle the user chose is then kept in every view.
             page.click('#view-cube [aria-label="Right view"]')
-            before = page.evaluate("window.agentcadViewer.debugState().camera")
+            before = page.evaluate("window.evolveViewer.debugState().camera")
             for button in ("#btn-single-a", "#btn-single-b", "#btn-overlay", "#btn-side"):
                 choose_view(page, button)
-                after = page.evaluate("window.agentcadViewer.debugState().camera")
+                after = page.evaluate("window.evolveViewer.debugState().camera")
                 assert after == before
 
             # Each model's name stays on its own half.
@@ -315,10 +315,10 @@ def test_viewer_pan_and_fit_controls(engine, runner, isolated_dir):
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
             page.goto((isolated_dir / "v1_pan" / "viewer.html").as_uri())
-            page.wait_for_function("() => window.agentcadViewer?.debugState().ready", timeout=45_000)
+            page.wait_for_function("() => window.evolveViewer?.debugState().ready", timeout=45_000)
 
             def state():
-                return page.evaluate("window.agentcadViewer.captureState()")
+                return page.evaluate("window.evolveViewer.captureState()")
 
             def offset(camera):
                 return [p - t for p, t in zip(camera["position"], camera["target"])]
@@ -342,7 +342,7 @@ def test_viewer_pan_and_fit_controls(engine, runner, isolated_dir):
 
             # Live snapshots retain the chosen drag mode as well as the camera.
             page.click("#pan-btn")
-            page.evaluate("saved => window.agentcadViewer.restoreState(saved)", panned)
+            page.evaluate("saved => window.evolveViewer.restoreState(saved)", panned)
             assert page.locator("#pan-btn").get_attribute("aria-pressed") == "true"
             page.click("#fit-view-btn")
             fitted = state()
@@ -398,21 +398,21 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
             page = browser.new_page(viewport={"width": 1280, "height": 800})
             try:
                 page.goto(url, wait_until="domcontentloaded")
-                page.wait_for_function("() => window.agentcadViewer?.debugState().ready === true", timeout=45_000)
+                page.wait_for_function("() => window.evolveViewer?.debugState().ready === true", timeout=45_000)
                 assert page.locator("#new-comment-btn").is_visible()
                 part_action(page, '#parts-list [data-part-id="base_plate"]', "name")
-                point = page.evaluate("window.agentcadViewer.selectedPartScreenPoint()")
+                point = page.evaluate("window.evolveViewer.selectedPartScreenPoint()")
                 assert point is not None
 
                 page.click("#new-comment-btn")
                 page.mouse.click(point["x"], point["y"])
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
+                    "() => window.evolveViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
                 )
                 page.fill("#comment-text", "Make the overall silhouette less top-heavy.")
                 page.click("#send-comment-btn")
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments[0]?.status === 'open'"
+                    "() => window.evolveViewer?.reviewDebugState().comments[0]?.status === 'open'"
                 )
                 agent_reply = runner.invoke(cli, [
                     "review", "reply", "C1", "--message", "Agent is reviewing this.",
@@ -421,7 +421,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 assert agent_reply.exit_code == 0, agent_reply.output
                 page.wait_for_function(
                     """() => (
-                      window.agentcadViewer.reviewDebugState().comments[0]?.replies[0]?.actor
+                      window.evolveViewer.reviewDebugState().comments[0]?.replies[0]?.actor
                       === 'agent'
                     )""",
                     timeout=8_000,
@@ -433,12 +433,12 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 page.click("#new-comment-btn")
                 page.mouse.click(point["x"], point["y"])
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
+                    "() => window.evolveViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
                 )
                 page.select_option("#comment-part-select", "base_plate")
                 page.fill("#comment-text", "Make the base plate easier to mount.")
                 page.click("#save-comment-btn")
-                page.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 2")
+                page.wait_for_function("() => window.evolveViewer?.reviewDebugState().comments.length === 2")
                 second_row = page.locator('.comment-row[data-comment-id="C2"]')
                 assert second_row.locator(".status").inner_text() == "Draft"
                 assert "Claude cannot see it" in second_row.locator(".status").get_attribute("title")
@@ -449,7 +449,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 page.fill("#comment-text", "Make the base plate easier to mount and align.")
                 page.click("#save-comment-btn")
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments[1]?.text.endsWith('and align.')"
+                    "() => window.evolveViewer?.reviewDebugState().comments[1]?.text.endsWith('and align.')"
                 )
 
                 page.click("#new-comment-btn")
@@ -460,27 +460,27 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 )
                 page.mouse.click(point["x"], point["y"])
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
+                    "() => window.evolveViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
                 )
                 assert page.locator("#comment-part-field").is_visible()
                 suggested_part = page.locator("#comment-part-select").input_value()
                 assert suggested_part
                 assert page.evaluate(
-                    "window.agentcadViewer.reviewDebugState().pending_anchor.part_id"
+                    "window.evolveViewer.reviewDebugState().pending_anchor.part_id"
                 ) == suggested_part
                 page.select_option("#comment-part-select", "locator_pin")
                 assert page.evaluate(
-                    "window.agentcadViewer.reviewDebugState().pending_anchor.part_id"
+                    "window.evolveViewer.reviewDebugState().pending_anchor.part_id"
                 ) == "locator_pin"
                 assert page.locator("#comment-target-preview").evaluate(
                     "el => el.classList.contains('locked')"
                 )
                 page.fill("#comment-text", "Move this surface feature outward.")
                 page.click("#save-comment-btn")
-                page.wait_for_function("() => window.agentcadViewer?.reviewDebugState().comments.length === 3")
+                page.wait_for_function("() => window.evolveViewer?.reviewDebugState().comments.length === 3")
                 assert not page.locator("#comment-target-preview").is_visible()
 
-                state = page.evaluate("window.agentcadViewer.reviewDebugState()")
+                state = page.evaluate("window.evolveViewer.reviewDebugState()")
                 assert [comment["anchor"]["kind"] for comment in state["comments"]] == [
                     "surface", "surface", "surface"
                 ]
@@ -495,7 +495,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 assert len(state["comments"][2]["anchor"]["part_relative"]) == 3
                 page.click("#submit-review-btn")
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments.every(c => c.status === 'open')"
+                    "() => window.evolveViewer?.reviewDebugState().comments.every(c => c.status === 'open')"
                 )
                 first_row = page.locator(".comment-row").first
                 first_row.get_by_role("button", name="Reply", exact=True).click()
@@ -503,17 +503,17 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 first_row.locator(".comment-reply-text").fill("One more detail from the human.")
                 first_row.get_by_role("button", name="Send reply").click()
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments[0]?.replies.length === 2"
+                    "() => window.evolveViewer?.reviewDebugState().comments[0]?.replies.length === 2"
                 )
                 first_row = page.locator(".comment-row").first
                 first_row.get_by_role("button", name="Reply", exact=True).click()
                 first_row.locator(".comment-reply-text").fill("Closing this thread now.")
                 first_row.get_by_role("button", name="Send and resolve").click()
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments[0]?.status === 'resolved'"
+                    "() => window.evolveViewer?.reviewDebugState().comments[0]?.status === 'resolved'"
                 )
                 assert page.evaluate(
-                    "window.agentcadViewer.reviewDebugState().comments[0].replies.at(-1).action"
+                    "window.evolveViewer.reviewDebugState().comments[0].replies.at(-1).action"
                 ) == "resolve"
                 page.click("#comments-done summary")
                 first_row = page.locator('.comment-row[data-comment-id="C1"]')
@@ -521,15 +521,15 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 first_row.locator(".comment-reply-text").fill("Actually, this still needs work.")
                 first_row.get_by_role("button", name="Reopen", exact=True).click()
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments[0]?.status === 'open'"
+                    "() => window.evolveViewer?.reviewDebugState().comments[0]?.status === 'open'"
                 )
                 assert page.evaluate(
-                    "window.agentcadViewer.reviewDebugState().comments[0].replies.at(-1).action"
+                    "window.evolveViewer.reviewDebugState().comments[0].replies.at(-1).action"
                 ) == "reopen"
 
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments.length === 3"
+                    "() => window.evolveViewer?.reviewDebugState().comments.length === 3"
                 )
                 assert page.locator(".comment-row").count() == 3
                 assert page.locator(".comment-pin").count() == 3
@@ -544,7 +544,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     wait_until="domcontentloaded",
                 )
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.debugState().ready === true",
+                    "() => window.evolveViewer?.debugState().ready === true",
                     timeout=45_000,
                 )
                 choose_view(page, "#btn-side")
@@ -584,10 +584,10 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 )
                 page.mouse.click(placement_point["x"], placement_point["y"])
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
+                    "() => window.evolveViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
                 )
                 assert page.evaluate(
-                    "window.agentcadViewer.reviewDebugState().pending_anchor.role"
+                    "window.evolveViewer.reviewDebugState().pending_anchor.role"
                 ) == "a"
                 assert page.locator("#comment-scope-field").is_visible()
                 assert page.locator('[data-comment-scope="a"]').inner_text() == "Previous"
@@ -595,15 +595,15 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 assert page.locator('[data-comment-scope="both"]').inner_text() == "Both"
                 page.click('[data-comment-scope="both"]')
                 assert page.evaluate(
-                    "window.agentcadViewer.reviewDebugState().pending_anchor.scope"
+                    "window.evolveViewer.reviewDebugState().pending_anchor.scope"
                 ) == "both"
                 page.fill("#comment-text", "Keep this feature aligned across both revisions.")
                 page.click("#send-comment-btn")
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments[3]?.status === 'open'"
+                    "() => window.evolveViewer?.reviewDebugState().comments[3]?.status === 'open'"
                 )
                 both_comment = page.evaluate(
-                    "window.agentcadViewer.reviewDebugState().comments[3]"
+                    "window.evolveViewer.reviewDebugState().comments[3]"
                 )
                 assert both_comment["target"]["model"] == "both"
                 assert both_comment["target"]["source_model"] == "a"
@@ -614,19 +614,19 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 page.click("#new-comment-btn")
                 page.mouse.click(placement_point["x"], placement_point["y"])
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
+                    "() => window.evolveViewer?.reviewDebugState().pending_anchor?.kind === 'surface'"
                 )
                 page.fill("#comment-text", "Temporary draft")
                 page.click("#save-comment-btn")
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments.length === 5"
+                    "() => window.evolveViewer?.reviewDebugState().comments.length === 5"
                 )
                 page.on("dialog", lambda dialog: dialog.accept())
                 page.locator('.comment-row[data-comment-id="C5"]').get_by_role(
                     "button", name="Delete", exact=True
                 ).click()
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments.length === 4"
+                    "() => window.evolveViewer?.reviewDebugState().comments.length === 4"
                 )
 
                 third = runner.invoke(
@@ -639,7 +639,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                     wait_until="domcontentloaded",
                 )
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.debugState().ready === true",
+                    "() => window.evolveViewer?.debugState().ready === true",
                     timeout=45_000,
                 )
                 choose_view(page, "#btn-side")
@@ -673,7 +673,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 assert agent_payload["author"] == "agent"
                 agent_id = agent_payload["id"]
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments.length === 5",
+                    "() => window.evolveViewer?.reviewDebugState().comments.length === 5",
                     timeout=8_000,
                 )
                 agent_row = page.locator(f'.comment-row[data-comment-id="{agent_id}"]')
@@ -687,7 +687,7 @@ def test_review_viewer_saves_submits_and_reloads_view_comment(runner, isolated_d
                 agent_row.locator(".comment-reply-text").fill("Yes, please add one.")
                 agent_row.get_by_role("button", name="Send reply").click()
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.reviewDebugState().comments[4]?.replies[0]?.actor === 'human'"
+                    "() => window.evolveViewer?.reviewDebugState().comments[4]?.replies[0]?.actor === 'human'"
                 )
             finally:
                 browser.close()
@@ -734,7 +734,7 @@ def test_comment_pins_follow_part_visibility(engine, runner, isolated_dir):
             try:
                 page.goto(url)
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.debugState().ready && window.agentcadViewer?.reviewDebugState().comments.length === 4",
+                    "() => window.evolveViewer?.debugState().ready && window.evolveViewer?.reviewDebugState().comments.length === 4",
                     timeout=45_000,
                 )
                 page.click("#tab-comments")
@@ -816,7 +816,7 @@ def test_carried_surface_comment_maps_by_part_and_missing_part_is_unplaced(runne
             try:
                 page.goto(url, wait_until="domcontentloaded")
                 page.wait_for_function(
-                    "() => window.agentcadViewer?.debugState().ready === true && window.agentcadViewer?.reviewDebugState().comments.length === 2",
+                    "() => window.evolveViewer?.debugState().ready === true && window.evolveViewer?.reviewDebugState().comments.length === 2",
                     timeout=45_000,
                 )
                 assert page.locator('.comment-pin[data-comment-id="C1"]').evaluate(

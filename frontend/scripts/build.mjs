@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const outDir = fileURLToPath(new URL('../../src/agentcad/viewer/dist', import.meta.url));
+const outDir = fileURLToPath(new URL('../../src/evolve/viewer/dist', import.meta.url));
 
 /** Moves the page's bundled script and styles into the HTML itself. */
 function inlineAssets() {

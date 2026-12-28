@@ -3,9 +3,9 @@ import pytest
 from pathlib import Path
 from build123d import Box, Compound, Edge, export_step
 
-from agentcad.metrics import compute_metrics
-from agentcad.part_rendering import saved_render_parts
-from agentcad.step_io import load_cad_shape
+from evolve.metrics import compute_metrics
+from evolve.part_rendering import saved_render_parts
+from evolve.step_io import load_cad_shape
 
 
 def round_trip(tmp_path, shapes):
@@ -48,7 +48,7 @@ def test_single_part_wrapper_is_not_an_ambiguous_match(tmp_path):
 
 
 def test_real_manifold_step_round_trip_restores_saved_color(tmp_path):
-    from agentcad.step_io import write_step_shape
+    from evolve.step_io import write_step_shape
 
     source = Path(__file__).parent / "fixtures/real_world/pump_manifold.step"
     original = load_cad_shape(source)

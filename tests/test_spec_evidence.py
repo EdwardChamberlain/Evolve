@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 QUIET = ['--no-daemon', '--no-preview', '--no-diff', '--no-view']
 
 
 def invoke(runner, args):
-    result = runner.invoke(cli, args, env={'AGENTCAD_DAEMON': '1', 'AGENTCAD_NO_LOG': '1'})
+    result = runner.invoke(cli, args, env={'EVOLVE_DAEMON': '1', 'EVOLVE_NO_LOG': '1'})
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout)
 
@@ -102,7 +102,7 @@ def test_structure_expectation_failure_is_intent_failure(runner, isolated_dir, m
 
 
 def test_late_optional_metadata_write_cannot_erase_failure(runner, isolated_dir, model):
-    from agentcad.core_build import ArtifactLifecycle
+    from evolve.core_build import ArtifactLifecycle
     meta_path = model.with_name('meta.json')
     lifecycle = ArtifactLifecycle(meta_path, json.loads(meta_path.read_text()))
     policy = spec(isolated_dir, 9)
@@ -115,7 +115,7 @@ def test_late_optional_metadata_write_cannot_erase_failure(runner, isolated_dir,
 
 def test_interrupted_checker_leaves_declared_requirements_pending(runner, isolated_dir, model, monkeypatch):
     import importlib
-    module = importlib.import_module('agentcad.commands.check_spec')
+    module = importlib.import_module('evolve.commands.check_spec')
     policy = spec(isolated_dir, 17)
     with monkeypatch.context() as patch:
         def interrupted(*args, **kwargs):
@@ -130,7 +130,7 @@ def test_interrupted_checker_leaves_declared_requirements_pending(runner, isolat
 
 def test_spec_replaced_during_check_cannot_receive_old_pass(runner, isolated_dir, model, monkeypatch):
     import importlib
-    module = importlib.import_module('agentcad.commands.check_spec')
+    module = importlib.import_module('evolve.commands.check_spec')
     policy = spec(isolated_dir, 17)
     original = module.measure_tier0_payload
     original_bytes = policy.read_bytes()
@@ -203,7 +203,7 @@ def test_retained_deferred_checks_cannot_look_delivery_ready(runner, isolated_di
 
 
 def test_corrupt_registered_receipt_retains_policies_until_each_is_rechecked(runner, isolated_dir, model):
-    from agentcad.intent_validation import _location
+    from evolve.intent_validation import _location
     first = spec(isolated_dir, 9)
     second = spec(isolated_dir, 17, 'other.json')
     invoke(runner, ['check-spec', str(model), str(first), '--no-daemon'])
@@ -235,14 +235,14 @@ def test_saved_run_retry_exposes_current_spec_blocker(runner, isolated_dir):
     assert replay['delivery_readiness']['ready'] is False
     assert replay['intent_validation']['status'] == 'fail'
     assert replay['original_delivery_readiness']['ready'] is True
-    assert len(json.loads((isolated_dir / 'agentcad.json').read_text())['versions']) == 1
+    assert len(json.loads((isolated_dir / 'evolve.json').read_text())['versions']) == 1
 
 
 @pytest.mark.parametrize('newer_status', ['fail', 'pending'])
 def test_older_check_cannot_replace_newer_named_policy(runner, isolated_dir, model, monkeypatch, newer_status):
     from click.testing import CliRunner
     import importlib
-    command = importlib.import_module('agentcad.commands.check_spec')
+    command = importlib.import_module('evolve.commands.check_spec')
     first = isolated_dir / 'older.json'
     first.write_text(json.dumps({'spec_id': 'structure', 'expect_solids': 1}))
     second = isolated_dir / 'newer.json'
@@ -279,8 +279,8 @@ def test_older_check_cannot_replace_newer_named_policy(runner, isolated_dir, mod
 
 def test_recovered_mirror_cannot_authorize_an_inflight_checker(runner, isolated_dir, model, monkeypatch):
     import importlib
-    from agentcad.intent_validation import _location
-    command = importlib.import_module('agentcad.commands.check_spec')
+    from evolve.intent_validation import _location
+    command = importlib.import_module('evolve.commands.check_spec')
     policy = spec(isolated_dir, 17)
     original = command.measure_tier0_payload
     def corrupt_after_measurement(*args, **kwargs):

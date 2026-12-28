@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 @pytest.fixture
@@ -29,10 +29,10 @@ def forbid_startup(monkeypatch):
 
     for command in ("run", "import_cmd", "render", "export_cmd"):
         monkeypatch.setattr(
-            f"agentcad.commands.{command}.maybe_route_through_daemon", unexpected
+            f"evolve.commands.{command}.maybe_route_through_daemon", unexpected
         )
-    monkeypatch.setattr("agentcad.daemon.spawn_daemon_via_fork", unexpected)
-    monkeypatch.setattr("agentcad.runners.build123d.execute", unexpected)
+    monkeypatch.setattr("evolve.daemon.spawn_daemon_via_fork", unexpected)
+    monkeypatch.setattr("evolve.runners.build123d.execute", unexpected)
 
 
 @pytest.mark.parametrize(
@@ -50,7 +50,7 @@ def forbid_startup(monkeypatch):
         (["model.py", "--label", "output/model.step"], "outputs.step"),
         (["model.py", "--label", "v1", "--build-dir", "model.py"], "existing file"),
         (["model.py", "--label", "v1", "--build-dir", "model.py/nested"], "existing file"),
-        (["model.py", "--label", "v1", "--build-dir", "missing"], "No AgentCAD manifest"),
+        (["model.py", "--label", "v1", "--build-dir", "missing"], "No Evolve manifest"),
     ],
 )
 def test_run_input_errors_are_local(runner, project, forbid_startup, args, expected):
@@ -67,16 +67,16 @@ def test_run_input_errors_are_local(runner, project, forbid_startup, args, expec
         assert payload["suggestion"]
     else:
         assert payload["next_actions"]
-        assert all(shlex.split(action)[0] == "agentcad" for action in payload["next_actions"])
+        assert all(shlex.split(action)[0] == "evolve" for action in payload["next_actions"])
     assert payload["outputs"]["step"] is None
     assert payload["artifact_created"] is False
     if args[0] == "missing.step":
-        assert payload["next_actions"] == ["agentcad import --help"]
+        assert payload["next_actions"] == ["evolve import --help"]
     if "output/model.step" in args:
         recovery = shlex.split(payload["next_actions"][0])
         assert recovery[recovery.index("--label") + 1] == "first"
         assert "output/model.step" not in recovery
-    assert json.loads((project / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((project / "evolve.json").read_text())["versions"] == []
     assert not list(project.glob("v[0-9]*"))
 
 
@@ -122,7 +122,7 @@ def test_missing_manifest_preserves_run_contract(runner, isolated_dir, forbid_st
     (isolated_dir / "model.py").write_text("show_object(Box(1, 2, 3))")
     result = runner.invoke(cli, ["run", "model.py", "--label", "first"])
     payload = json.loads(result.stdout)
-    assert payload["next_actions"] == ["agentcad init"]
+    assert payload["next_actions"] == ["evolve init"]
     assert payload["label"] == "first"
     assert payload["outputs"]["step"] is None
     assert payload["artifact_created"] is False
@@ -136,7 +136,7 @@ def test_missing_outputs_are_rejected_before_routing(runner, project, forbid_sta
     assert result.exit_code == 1
     payload = json.loads(result.stdout)
     assert "outputs.step" in payload["message"]
-    assert payload["next_actions"] == ["agentcad docs artifacts"]
+    assert payload["next_actions"] == ["evolve docs artifacts"]
 
 
 @pytest.mark.parametrize("formats", ["step", "fbx", ","])
@@ -150,13 +150,13 @@ def test_standalone_export_formats_rejected_before_routing(
     def no_recovery(*args, **kwargs):
         pytest.fail("Invalid format reached missing-path recovery")
 
-    monkeypatch.setattr("agentcad.commands.export_cmd.missing_step_payload", no_recovery)
+    monkeypatch.setattr("evolve.commands.export_cmd.missing_step_payload", no_recovery)
     result = runner.invoke(cli, ["export", "output.step", "--format", formats])
     assert result.exit_code == 1
     payload = json.loads(result.stdout)
     expected = "No export formats" if formats == "," else "Unsupported format(s)"
     assert expected in payload["message"]
-    assert payload["next_actions"] == ["agentcad export --help"]
+    assert payload["next_actions"] == ["evolve export --help"]
     if formats == "step":
         assert "outputs.step" in payload["message"]
 
@@ -166,7 +166,7 @@ def test_invalid_inputs_do_not_import_cad_in_a_cold_process(project):
     script = """
 import sys
 from click.testing import CliRunner
-from agentcad.cli import cli
+from evolve.cli import cli
 for args in (
     ['run', 'model.py'],
     ['run', 'build.sh', '--label', 'first'],
@@ -211,7 +211,7 @@ def test_missing_step_action_executes_with_recorded_path_and_options(
     meta = json.loads(meta_path.read_text())
     meta["outputs"]["step"] = recorded.relative_to(build_root).as_posix()
     meta_path.write_text(json.dumps(meta))
-    manifest_before = (build_root / "agentcad.json").read_bytes()
+    manifest_before = (build_root / "evolve.json").read_bytes()
     options = (
         ["--view=-45:30", "--zoom", "1.4", "--size", "320x240", "--msaa", "2",
          "--focus=-1,2,3", "--no-fit", "--name", "review angle", "--highlight", "validation"]
@@ -221,7 +221,7 @@ def test_missing_step_action_executes_with_recorded_path_and_options(
     assert result.exit_code == 1, result.output
     action = json.loads(result.stdout)["next_actions"][0]
     argv = shlex.split(action)
-    assert argv[:3] == ["agentcad", command, str(recorded)]
+    assert argv[:3] == ["evolve", command, str(recorded)]
     assert "--no-daemon" in argv
     if build_dir:
         assert argv[argv.index("--build-dir") + 1] == str(build_root)
@@ -247,7 +247,7 @@ def test_missing_step_action_executes_with_recorded_path_and_options(
         assert payload["highlight"] == "validation"
     else:
         assert set(outputs) == {"stl", "obj"}
-    assert (build_root / "agentcad.json").read_bytes() == manifest_before
+    assert (build_root / "evolve.json").read_bytes() == manifest_before
 
 
 @pytest.mark.parametrize("broken", ["missing", "invalid", "no_step", "deleted", "failed", "outside"])
@@ -258,11 +258,11 @@ def test_missing_step_does_not_guess_when_current_metadata_is_unusable(
     version.mkdir()
     step = version / "output.step"
     step.write_text("must not be opened as CAD")
-    manifest = json.loads((project / "agentcad.json").read_text())
+    manifest = json.loads((project / "evolve.json").read_text())
     manifest.update(current="first", versions=[{
         "version": 1, "label": "first", "status": "success", "path": "v1_first/",
     }])
-    (project / "agentcad.json").write_text(json.dumps(manifest))
+    (project / "evolve.json").write_text(json.dumps(manifest))
     meta = {"status": "success", "outputs": {"step": "v1_first/output.step"}}
     if broken == "no_step":
         meta["outputs"].pop("step")
@@ -278,11 +278,11 @@ def test_missing_step_does_not_guess_when_current_metadata_is_unusable(
     assert result.exit_code == 1
     payload = json.loads(result.stdout)
     assert "No existing outputs.step" in payload["message"]
-    assert payload["next_actions"] == ["agentcad docs artifacts"]
+    assert payload["next_actions"] == ["evolve docs artifacts"]
 
 
 def test_project_error_keeps_prose_out_of_next_actions():
-    from agentcad.project import ProjectError
+    from evolve.project import ProjectError
     payload = ProjectError("unfixable", "Bad path", "Choose a writable directory.").payload("run")
     assert payload["suggestion"] == "Choose a writable directory."
     assert "next_actions" not in payload
@@ -320,9 +320,9 @@ def test_missing_step_retry_uses_current_success_not_latest_attempt(
             "status": status, "outputs": {"step": step.relative_to(project).as_posix()},
         }))
         entries.append({"version": number, "label": label, "status": status, "path": directory.name})
-    manifest = json.loads((project / "agentcad.json").read_text())
+    manifest = json.loads((project / "evolve.json").read_text())
     manifest.update(current="first", versions=entries)
-    (project / "agentcad.json").write_text(json.dumps(manifest))
+    (project / "evolve.json").write_text(json.dumps(manifest))
     result = runner.invoke(cli, ["export", "missing.step", "--format", "stl", "--no-daemon"])
     assert result.exit_code == 1
     action = json.loads(result.stdout)["next_actions"][0]
@@ -357,12 +357,12 @@ def test_missing_step_rejects_cross_version_metadata(
                 recorded = link / "newer.step"
         except OSError as exc:
             pytest.skip(f"Symlinks unavailable: {exc}")
-    manifest = json.loads((project / "agentcad.json").read_text())
+    manifest = json.loads((project / "evolve.json").read_text())
     manifest.update(current="first", versions=[
         {"version": 1, "label": "first", "status": "success", "path": "v1_first/"},
         {"version": 2, "label": "newer", "status": "success", "path": "v2_newer/"},
     ])
-    (project / "agentcad.json").write_text(json.dumps(manifest))
+    (project / "evolve.json").write_text(json.dumps(manifest))
     (first / "meta.json").write_text(json.dumps({
         "status": "success", "outputs": {"step": recorded.relative_to(project).as_posix()},
     }))
@@ -370,6 +370,6 @@ def test_missing_step_rejects_cross_version_metadata(
     assert result.exit_code == 1, result.output
     payload = json.loads(result.stdout)
     assert "No existing outputs.step" in payload["message"]
-    assert payload["next_actions"] == ["agentcad docs artifacts"]
+    assert payload["next_actions"] == ["evolve docs artifacts"]
     followed = runner.invoke(cli, shlex.split(payload["next_actions"][0])[1:])
     assert followed.exit_code == 0, followed.output

@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.change_promotion import PromotionStore
-from agentcad.change_store import ChangeStore
-from agentcad.versioning import _version_lock, atomic_write_json
+from evolve.cli import cli
+from evolve.change_promotion import PromotionStore
+from evolve.change_store import ChangeStore
+from evolve.versioning import _version_lock, atomic_write_json
 
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 REQUIREMENTS = {
@@ -37,7 +37,7 @@ def deferred(tmp_path):
     from build123d import Box, Cylinder, Pos, Compound, export_step
 
     atomic_write_json(
-        tmp_path / "agentcad.json",
+        tmp_path / "evolve.json",
         {
             "name": "prototype",
             "current": "baseline",
@@ -80,7 +80,7 @@ def deferred(tmp_path):
 
 
 def manifest(root):
-    return json.loads((root / "agentcad.json").read_text())
+    return json.loads((root / "evolve.json").read_text())
 
 
 def test_pending_intent_is_not_a_refusal_and_readers_never_finish_it(
@@ -89,7 +89,7 @@ def test_pending_intent_is_not_a_refusal_and_readers_never_finish_it(
     store, attempt = deferred
     monkeypatch.chdir(store.root)
     key = "auto:" + attempt.revision_id
-    original = (store.root / "agentcad.json").read_bytes()
+    original = (store.root / "evolve.json").read_bytes()
     for args in (
         ["check-spec", "--experimental-changes", attempt.revision_id],
         ["promote", "--experimental-changes", "--idempotency-key", key, "--status"],
@@ -101,7 +101,7 @@ def test_pending_intent_is_not_a_refusal_and_readers_never_finish_it(
         assert payload["current_advanced"] is False
     resumed = invoke(runner, ["promote", "--experimental-changes", attempt.revision_id, "--idempotency-key", key])
     assert resumed["status"] == "pending"
-    assert (store.root / "agentcad.json").read_bytes() == original
+    assert (store.root / "evolve.json").read_bytes() == original
 
 
 def test_completion_after_restart_accepts_exact_saved_bytes_once(
@@ -110,7 +110,7 @@ def test_completion_after_restart_accepts_exact_saved_bytes_once(
     store, attempt = deferred
     monkeypatch.chdir(store.root)
     original = {p: p.read_bytes() for p in attempt.directory.glob("*.json")}
-    working = (store.root / ".agentcad/changes/working.json").read_bytes()
+    working = (store.root / ".evolve/changes/working.json").read_bytes()
     completed = invoke(runner, ["check-spec", "--experimental-changes", attempt.revision_id, "--complete"])
     assert completed["passed"] is True
     assert completed["current_advanced"] is True
@@ -126,12 +126,12 @@ def test_completion_after_restart_accepts_exact_saved_bytes_once(
     )
     assert "view" in completed["next_actions"][0]
     assert manifest(store.root)["current"] == "longer"
-    before = (store.root / "agentcad.json").read_bytes()
+    before = (store.root / "evolve.json").read_bytes()
     replay = invoke(runner, ["check-spec", "--experimental-changes", attempt.revision_id, "--complete"])
     assert replay["promotion"] == completed["promotion"]
     assert replay["current_advanced"] is False
-    assert (store.root / "agentcad.json").read_bytes() == before
-    assert (store.root / ".agentcad/changes/working.json").read_bytes() == working
+    assert (store.root / "evolve.json").read_bytes() == before
+    assert (store.root / ".evolve/changes/working.json").read_bytes() == working
     assert all(p.read_bytes() == data for p, data in original.items())
     assert len(manifest(store.root)["versions"]) == 2
 
@@ -157,7 +157,7 @@ def test_selecting_newer_work_cancels_before_checks_and_away_back_never_revives(
     # The future restore adapter increments the selection generation too.
     with _version_lock(store.root):
         atomic_write_json(
-            store.root / ".agentcad/changes/working.json",
+            store.root / ".evolve/changes/working.json",
             {
                 "schema_version": 1,
                 "revision_id": attempt.revision_id,
@@ -177,7 +177,7 @@ def test_selecting_newer_work_cancels_before_checks_and_away_back_never_revives(
     assert read["passed"] is True
     assert read["promotion"]["validation_state"] == "pending"
     assert any("Repeating --complete cannot reopen" in note for note in read["notes"])
-    assert read["next_actions"][0].startswith("agentcad context")
+    assert read["next_actions"][0].startswith("evolve context")
 
 
 def test_policy_successor_cancels_old_intent_even_without_new_geometry(deferred):
@@ -210,7 +210,7 @@ def test_changed_accepted_predecessor_refuses_without_substituting_it(deferred):
     store, attempt = deferred
     value = manifest(store.root)
     value["current"] = None
-    atomic_write_json(store.root / "agentcad.json", value)
+    atomic_write_json(store.root / "evolve.json", value)
     completed = store.complete_checks(attempt.revision_id)
     assert completed["receipt"]["validation_state"] == "valid"
     assert completed["promotion"]["reason_codes"] == ["accepted_target_changed"]
@@ -220,8 +220,8 @@ def test_changed_accepted_predecessor_refuses_without_substituting_it(deferred):
 
 @pytest.mark.parametrize("state", ["fail", "unavailable"])
 def test_failed_or_unavailable_check_settles_forever(deferred, monkeypatch, state):
-    from agentcad import change_contract as contract
-    from agentcad.change_store import Attempt
+    from evolve import change_contract as contract
+    from evolve.change_store import Attempt
 
     store, attempt = deferred
 
@@ -257,7 +257,7 @@ def test_concurrent_completions_publish_one_acceptance(deferred):
 def test_selection_during_slow_checks_cancels_before_result_arrives(
     deferred, monkeypatch
 ):
-    from agentcad.change_store import Attempt
+    from evolve.change_store import Attempt
 
     store, attempt = deferred
     entered, release = threading.Event(), threading.Event()
@@ -299,8 +299,8 @@ def test_actual_process_death_recovers_same_automatic_operation(deferred, point)
     store, attempt = deferred
     script = """
 import os, sys
-from agentcad.change_store import ChangeStore
-import agentcad.change_promotion as module
+from evolve.change_store import ChangeStore
+import evolve.change_promotion as module
 root, revision, point = sys.argv[1:]
 if point == "copy":
     original = module._write_bytes_once
@@ -358,7 +358,7 @@ def test_interruption_before_enrollment_uses_original_predecessor(
     if change_predecessor:
         changed = manifest(store.root)
         changed["current"] = None
-        atomic_write_json(store.root / "agentcad.json", changed)
+        atomic_write_json(store.root / "evolve.json", changed)
     result = store.complete_checks(attempt.revision_id)
     assert result["promotion"]["outcome"] == (
         "not_promoted" if change_predecessor else "promoted"
@@ -371,7 +371,7 @@ def test_interruption_before_enrollment_uses_original_predecessor(
 
 
 def test_corrupted_geometry_cannot_accept_and_restored_bytes_can_resume(deferred):
-    from agentcad.change_store import ChangeStoreError
+    from evolve.change_store import ChangeStoreError
 
     store, attempt = deferred
     geometry = attempt.directory / "geometry/output.step"
@@ -439,16 +439,16 @@ def test_damaged_pending_geometry_does_not_block_healthy_successors(
     assert cancelled["verified_artifacts"] == []
     # Restoring evidence and finishing old checks cannot revive cancelled intent.
     geometry.write_bytes(original)
-    before = (isolated_dir / "agentcad.json").read_bytes()
-    working = (isolated_dir / ".agentcad/changes/working.json").read_bytes()
+    before = (isolated_dir / "evolve.json").read_bytes()
+    working = (isolated_dir / ".evolve/changes/working.json").read_bytes()
     completed = invoke(
         runner, ["check-spec", revision, "--complete", "--experimental-changes"]
     )
     assert completed["passed"] is True
     assert completed["current_advanced"] is False
     assert completed["promotion"] == cancelled
-    assert (isolated_dir / "agentcad.json").read_bytes() == before
-    assert (isolated_dir / ".agentcad/changes/working.json").read_bytes() == working
+    assert (isolated_dir / "evolve.json").read_bytes() == before
+    assert (isolated_dir / ".evolve/changes/working.json").read_bytes() == working
     assert manifest(isolated_dir)["current"] == "healthy-again"
 
 
@@ -457,7 +457,7 @@ def test_failed_cancellation_does_not_leave_new_work_selected(
     deferred, monkeypatch, existing_selection
 ):
     store, old = deferred
-    working = store.root / ".agentcad/changes/working.json"
+    working = store.root / ".evolve/changes/working.json"
     if not existing_selection:
         working.unlink()
     before = working.read_bytes() if working.exists() else None
@@ -479,7 +479,7 @@ def test_failed_cancellation_does_not_leave_new_work_selected(
         old.revision_id if existing_selection else None
     )
     # Failed startup remains inspectable without replacing the previous selection.
-    requests = list(store.root.glob(".agentcad/changes/attempts/*/request.json"))
+    requests = list(store.root.glob(".evolve/changes/attempts/*/request.json"))
     assert len(requests) == 2
 
 
@@ -599,7 +599,7 @@ def test_cli_pending_to_acceptance_preserves_parts_and_original_run_response(
 def test_registered_mcp_import_completion_respects_configured_build_root(
     runner, isolated_dir
 ):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     def call(name, args):
         result = asyncio.run(mcp.call_tool(name, {**args, "experimental_changes": True}))
@@ -640,7 +640,7 @@ def test_registered_mcp_import_completion_respects_configured_build_root(
             **common,
             "file": str(
                 Path(__file__).parent
-                / "fixtures/real_world/cadgenbench_101_agentcad.step"
+                / "fixtures/real_world/cadgenbench_101_evolve.step"
             ),
             "label": "lab",
             "checks_file": str(isolated_dir / "checks.json"),
@@ -658,7 +658,7 @@ def test_registered_mcp_import_completion_respects_configured_build_root(
     assert result["promotion"]["outcome"] == "promoted"
     assert Path(result["outputs"]["step"]).is_relative_to(root)
     assert manifest(root)["current"] == "lab"
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()
     again = call("check_spec", {**common, "file": revision, "complete": True})
     assert again["promotion"] == result["promotion"]
     assert again["current_advanced"] is False

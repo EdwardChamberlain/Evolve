@@ -1,9 +1,9 @@
-"""Tests for agentcad skill install/show commands."""
+"""Tests for evolve skill install/show commands."""
 
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def test_skill_show_returns_content(runner):
@@ -13,7 +13,7 @@ def test_skill_show_returns_content(runner):
     assert parsed["status"] == "success"
     assert parsed["runtime"] == "build123d"
     assert "content" in parsed
-    assert "name: agentcad" in parsed["content"]
+    assert "name: evolve" in parsed["content"]
     assert "description:" in parsed["content"]
 
 
@@ -25,7 +25,7 @@ def test_default_skill_is_build123d_only(runner, isolated_dir):
 
     assert parsed["runtime"] == "build123d"
     assert "build123d primitives" in content
-    assert "agentcad docs porting" in content
+    assert "evolve docs porting" in content
     assert "cq.Workplane" not in content
 
 
@@ -41,10 +41,10 @@ def test_skill_show_content_mentions_commands(runner):
     result = runner.invoke(cli, ["skill", "show"])
     parsed = json.loads(result.stdout)
     content = parsed["content"]
-    assert "agentcad run" in content
-    assert "agentcad init" in content
-    assert "agentcad check-spec" in content
-    assert "agentcad recover VERSION_DIR" in content
+    assert "evolve run" in content
+    assert "evolve init" in content
+    assert "evolve check-spec" in content
+    assert "evolve recover VERSION_DIR" in content
     assert "without deleting files" in content
     assert "`passed` is false" in content
     assert "cylindrical_features[].axis" in content
@@ -60,14 +60,14 @@ def test_skill_show_content_mentions_commands(runner):
     assert "base.faces()" in content
     assert "base.edges()" in content
     assert "base.bounding_box()" in content
-    assert "agentcad docs editing" in content
+    assert "evolve docs editing" in content
     assert "--no-preview --no-diff --no-view" in content
-    assert "agentcad diff" in content
+    assert "evolve diff" in content
     assert "explicit" in content
     assert "comparison_phases" in content
     assert "exact_3d_comparison" in content
     assert "duration_ms" in content
-    assert "AGENTCAD_DIFF_TIMEOUT_S" in content
+    assert "EVOLVE_DIFF_TIMEOUT_S" in content
     assert "30-second default worker budget" in content
     assert "method=approximate_voxel_volume" in content
     assert "exact_attempt" in content
@@ -76,7 +76,7 @@ def test_skill_show_content_mentions_commands(runner):
     assert "stdout stays reserved for the final JSON response" in content
     assert '`outcome: "unknown"`' in content
     assert "`retry_safe: false`" in content
-    assert "agentcad context" in content
+    assert "evolve context" in content
     assert "before retrying" in content
 
 
@@ -87,23 +87,23 @@ def test_skill_install_creates_file(runner, isolated_dir):
     assert parsed["status"] == "success"
     assert parsed["runtime"] == "build123d"
 
-    skill_path = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
+    skill_path = isolated_dir / ".claude" / "skills" / "evolve" / "SKILL.md"
     assert skill_path.exists()
     content = skill_path.read_text()
-    assert "name: agentcad" in content
+    assert "name: evolve" in content
 
 
 def test_skill_install_path_in_output(runner, isolated_dir):
     result = runner.invoke(cli, ["skill", "install"])
     parsed = json.loads(result.stdout)
     assert "path" in parsed
-    assert ".claude/skills/agentcad/SKILL.md" in parsed["path"]
+    assert ".claude/skills/evolve/SKILL.md" in parsed["path"]
 
 
 def test_skill_install_overwrites_existing(runner, isolated_dir):
     # Install once
     runner.invoke(cli, ["skill", "install"])
-    skill_path = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
+    skill_path = isolated_dir / ".claude" / "skills" / "evolve" / "SKILL.md"
     assert skill_path.exists()
 
     # Install again — should succeed without error
@@ -116,7 +116,7 @@ def test_skill_install_overwrites_existing(runner, isolated_dir):
 def test_skill_install_valid_frontmatter(runner, isolated_dir):
     """Installed skill should have valid Agent Skills spec frontmatter."""
     runner.invoke(cli, ["skill", "install"])
-    skill_path = isolated_dir / ".claude" / "skills" / "agentcad" / "SKILL.md"
+    skill_path = isolated_dir / ".claude" / "skills" / "evolve" / "SKILL.md"
     content = skill_path.read_text()
 
     # Check name follows spec: lowercase, hyphens only, no consecutive hyphens
@@ -124,6 +124,6 @@ def test_skill_install_valid_frontmatter(runner, isolated_dir):
     assert lines[0] == "---"
     name_line = [l for l in lines if l.startswith("name:")][0]
     name = name_line.split(":", 1)[1].strip()
-    assert name == "agentcad"
+    assert name == "evolve"
     assert name == name.lower()
     assert "--" not in name

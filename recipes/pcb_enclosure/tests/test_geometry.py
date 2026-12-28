@@ -16,7 +16,7 @@ from nanocct.TopAbs import TopAbs_SOLID
 from nanocct.TopExp import TopExp_Explorer
 from nanocct.gp import gp_Pnt
 
-from agentcad.runners import build123d as b3d_runner
+from evolve.runners import build123d as b3d_runner
 
 RECIPE = Path(__file__).resolve().parents[1]
 helpers = run_path(str(RECIPE / "enclosure.py"))
@@ -263,12 +263,12 @@ def test_screw_passage_clears_the_entire_lip(lip_depth):
 
 def test_copied_recipe_builds_and_checks_its_export(tmp_path, monkeypatch):
     from click.testing import CliRunner
-    from agentcad.cli import cli
+    from evolve.cli import cli
 
     copied = tmp_path / "my-board"
     shutil.copytree(RECIPE, copied, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", "build"))
     monkeypatch.chdir(copied)
-    monkeypatch.setenv("AGENTCAD_DAEMON", "1")
+    monkeypatch.setenv("EVOLVE_DAEMON", "1")
     runner = CliRunner()
     initialized = runner.invoke(cli, ["init", "--no-agent-setup"])
     assert initialized.exit_code == 0, initialized.output

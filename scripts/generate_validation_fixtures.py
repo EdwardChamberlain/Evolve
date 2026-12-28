@@ -2,7 +2,7 @@
 """Generate the public validation fixtures for M71 (total validation).
 
 Each fixture is a small, original, synthetic shape that reproduces one class
-of disagreement between AgentCAD's kernel-only ``is_valid`` and the validity
+of disagreement between Evolve's kernel-only ``is_valid`` and the validity
 gate downstream consumers apply (closed shells plus a closed orientable
 manifold mesh). They are generated from source so they can live in the public
 repository, and a test compares the checked-in geometry with this generator.
@@ -29,7 +29,7 @@ from nanocct.BRepTools import BRepTools
 from nanocct.gp import gp_Pnt, gp_Vec
 from nanocct.TopoDS import TopoDS_Compound
 
-from agentcad.step_io import write_step_shape
+from evolve.step_io import write_step_shape
 
 
 FIXED_STEP_TIMESTAMP = "2000-01-01T00:00:00"

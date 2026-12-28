@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad import validation
+from evolve.cli import cli
+from evolve import validation
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
@@ -176,7 +176,7 @@ def test_nonmanifold_run_is_intermediate_even_when_kernel_accepts_it(runner, iso
 
 
 def test_real_imported_manifold_run_keeps_readiness_through_mcp(runner, isolated_dir):
-    from agentcad.mcp.server import _invoke
+    from evolve.mcp.server import _invoke
 
     _init(runner)
     source = Path(__file__).parent / "fixtures" / "real_world" / "pump_manifold.step"
@@ -193,7 +193,7 @@ def test_real_imported_manifold_run_keeps_readiness_through_mcp(runner, isolated
 
 
 def test_mcp_run_cannot_hide_reduced_validation(runner, isolated_dir):
-    from agentcad.mcp.server import _invoke
+    from evolve.mcp.server import _invoke
 
     _init(runner)
     _script(isolated_dir, BRACKET)
@@ -293,9 +293,9 @@ def test_inspect_honors_the_kernel_profile(runner, isolated_dir):
 
 @pytest.mark.parametrize("replace_during", ["validation", "features"])
 def test_measure_cannot_bind_a_pass_to_replacement_bytes(runner, isolated_dir, monkeypatch, replace_during):
-    import agentcad.core_build as core
+    import evolve.core_build as core
     import importlib
-    measure_command = importlib.import_module("agentcad.commands.measure")
+    measure_command = importlib.import_module("evolve.commands.measure")
 
     source = isolated_dir / "changing.step"
     closed = (FIXTURES / "closed_box.step").read_bytes()

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 SIMPLE_SCRIPT = """\
@@ -164,7 +164,7 @@ def test_missing_option_value_is_json_on_stdout(runner, isolated_dir):
     _assert_usage_error(payload, kind="missing_parameter", command="run")
     assert payload["invalid_option"] == "--label"
     # SCRIPT is optional for key-only --status lookups.
-    assert payload["usage"] == "Usage: agentcad run [OPTIONS] [SCRIPT]"
+    assert payload["usage"] == "Usage: evolve run [OPTIONS] [SCRIPT]"
 
 
 def test_missing_label_is_json_on_stdout(runner, isolated_dir):
@@ -215,74 +215,74 @@ def test_label_and_output_together_return_usage_json(runner, isolated_dir):
 # Public issue #193: tool bridges forward argv verbatim, so every `run`
 # usage error must hand the agent a copyable corrected command built from the
 # pieces that survived parsing, plus the canonical form.
-_CANONICAL = "agentcad run SCRIPT --label LABEL"
+_CANONICAL = "evolve run SCRIPT --label LABEL"
 
 
 def _assert_run_recovery(payload, corrected):
     assert payload["canonical_command"] == _CANONICAL
     assert payload["next_actions"][0] == corrected
-    assert "agentcad run --help" in payload["next_actions"]
+    assert "evolve run --help" in payload["next_actions"]
     assert payload["message"].endswith(f"Canonical form: {_CANONICAL}.")
 
 
 @pytest.mark.parametrize(
     "argv, corrected",
     [
-        (["run"], "agentcad run SCRIPT --label LABEL"),
-        (["run", "--label", "test"], "agentcad run SCRIPT --label test"),
-        (["run", "build.py"], "agentcad run build.py --label LABEL"),
+        (["run"], "evolve run SCRIPT --label LABEL"),
+        (["run", "--label", "test"], "evolve run SCRIPT --label test"),
+        (["run", "build.py"], "evolve run build.py --label LABEL"),
         (
             ["run", "build.py", "--label", "test", "./build.sh"],
-            "agentcad run build.py --label test",
+            "evolve run build.py --label test",
         ),
         (
             ["run", "--script", "build.py", "--label", "test"],
-            "agentcad run build.py --label test",
+            "evolve run build.py --label test",
         ),
         (
             ["run", "--script=build.py", "--label=test"],
-            "agentcad run build.py --label test",
+            "evolve run build.py --label test",
         ),
         (
             ["run", "--render", "iso", "build.py", "--label", "test", "--wat"],
-            "agentcad run build.py --label test --render iso",
+            "evolve run build.py --label test --render iso",
         ),
         (
             ["run", "build.py", "--label=test", "--validation-profile", "python",
              "--export", "stl", "--no-preview"],
-            "agentcad run build.py --label test --export stl --no-preview",
+            "evolve run build.py --label test --export stl --no-preview",
         ),
         (
             ["run", "build.py", "--dry-run", "--wat"],
-            "agentcad run build.py --dry-run",
+            "evolve run build.py --dry-run",
         ),
         (
             ["run", "build.py", "--label", "new", "--output", "old"],
-            "agentcad run build.py --label new",
+            "evolve run build.py --label new",
         ),
         (
             ["run", "my model.py", "--label", "v 1", "--wat"],
-            "agentcad run 'my model.py' --label 'v 1'",
+            "evolve run 'my model.py' --label 'v 1'",
         ),
         # Attached values may start with a dash (custom camera angle) and must
         # survive recovery in attached form.
         (
             ["run", "build.py", "--label", "v1", "--render=-45:30", "--wat"],
-            "agentcad run build.py --label v1 --render=-45:30",
+            "evolve run build.py --label v1 --render=-45:30",
         ),
         (
             ["run", "build.py", "--label=-v1", "--render=front,-45:30", "--wat"],
-            "agentcad run build.py --label=-v1 --render front,-45:30",
+            "evolve run build.py --label=-v1 --render front,-45:30",
         ),
         (
             ["run", "--label", "v1", "--render=-45:30", "build.py", "--wat"],
-            "agentcad run build.py --label v1 --render=-45:30",
+            "evolve run build.py --label v1 --render=-45:30",
         ),
         # A value incorrectly attached to a flag is rejected as a unit; its
         # value must not be reinterpreted as the script positional.
         (
             ["run", "--dry-run=true", "build.py"],
-            "agentcad run build.py --label LABEL",
+            "evolve run build.py --label LABEL",
         ),
     ],
 )
@@ -342,16 +342,16 @@ def test_run_extra_argument_message_is_punctuated(runner, isolated_dir):
         # later unambiguous positional wins over its possible value.
         (
             ["run", "--wat", "garbage", "build.py", "--label", "v1"],
-            "agentcad run build.py --label v1",
+            "evolve run build.py --label v1",
         ),
         (
             ["run", "--lable", "v1", "build.py"],
-            "agentcad run build.py --label LABEL",
+            "evolve run build.py --label LABEL",
         ),
         # Only an ambiguous candidate: fall back to the placeholder.
         (
             ["run", "--wat", "garbage", "--label", "v1"],
-            "agentcad run SCRIPT --label v1",
+            "evolve run SCRIPT --label v1",
         ),
     ],
 )
@@ -375,15 +375,15 @@ def test_click_suggestion_is_not_double_punctuated(runner, isolated_dir):
     "argv, corrected",
     [
         # Ambiguous token that exists on disk counts when nothing better follows.
-        (["run", "--wat", "model.py", "--label", "v1"], "agentcad run model.py --label v1"),
+        (["run", "--wat", "model.py", "--label", "v1"], "evolve run model.py --label v1"),
         # ...but a later unambiguous positional replaces it.
         (
             ["run", "--wat", "config.py", "model.py", "--label", "v1"],
-            "agentcad run model.py --label v1",
+            "evolve run model.py --label v1",
         ),
         (
             ["run", "--wat", "config.py", "--script", "model.py", "--label", "v1"],
-            "agentcad run model.py --label v1",
+            "evolve run model.py --label v1",
         ),
     ],
 )
@@ -403,7 +403,7 @@ def test_missing_script_is_filled_from_the_only_script_in_cwd(runner, isolated_d
 
     payload = json.loads(runner.invoke(cli, ["run", "--label", "v1"]).stdout)
 
-    assert payload["next_actions"][0] == "agentcad run model.py --label v1"
+    assert payload["next_actions"][0] == "evolve run model.py --label v1"
     assert "Using the only Python script here: model.py." in payload["message"]
 
 
@@ -413,7 +413,7 @@ def test_missing_script_lists_candidates_when_ambiguous(runner, isolated_dir):
 
     payload = json.loads(runner.invoke(cli, ["run", "--label", "v1"]).stdout)
 
-    assert payload["next_actions"][0] == "agentcad run SCRIPT --label v1"
+    assert payload["next_actions"][0] == "evolve run SCRIPT --label v1"
     assert "Replace SCRIPT with the path to your Python CAD script." in payload["message"]
     assert "Python scripts here: a.py, b.py." in payload["message"]
 
@@ -440,7 +440,7 @@ def test_script_not_found_points_at_existing_scripts(runner, isolated_dir):
     assert payload["error_kind"] == "script_not_found"
     assert "Script file 'SCRIPT' not found. Python scripts here: model.py." in payload["message"]
     assert payload["next_actions"] == [
-        "agentcad run model.py --label v1 --no-view --no-daemon"
+        "evolve run model.py --label v1 --no-view --no-daemon"
     ]
     _assert_no_step(payload, "v1")
 
@@ -456,8 +456,8 @@ def test_script_not_found_keeps_flags(runner, isolated_dir):
     payload = json.loads(result.stdout)
     assert payload["error_kind"] == "script_not_found"
     assert payload["next_actions"] == [
-        "agentcad run a.py --label t --render iso --no-view --no-daemon",
-        "agentcad run b.py --label t --render iso --no-view --no-daemon",
+        "evolve run a.py --label t --render iso --no-view --no-daemon",
+        "evolve run b.py --label t --render iso --no-view --no-daemon",
     ]
 
 
@@ -477,7 +477,7 @@ def test_script_not_found_hint_keeps_build_dir_and_runs(runner, isolated_dir):
     assert payload["error_kind"] == "script_not_found"
     suggested = payload["next_actions"][0]
     assert "--build-dir" in suggested
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()
 
     rerun = runner.invoke(cli, shlex.split(suggested)[1:] + ["--no-preview", "--no-diff"])
 
@@ -493,7 +493,7 @@ def test_script_not_found_dry_run_needs_no_label(runner, isolated_dir):
     result = runner.invoke(cli, ["run", "nope.py", "--dry-run", "--no-daemon"])
 
     payload = json.loads(result.stdout)
-    assert payload["next_actions"] == ["agentcad run model.py --dry-run --no-daemon"]
+    assert payload["next_actions"] == ["evolve run model.py --dry-run --no-daemon"]
 
 
 def test_script_not_found_without_scripts_sends_to_quickstart(runner, isolated_dir):
@@ -505,7 +505,7 @@ def test_script_not_found_without_scripts_sends_to_quickstart(runner, isolated_d
     payload = json.loads(result.stdout)
     assert payload["error_kind"] == "script_not_found"
     assert "No Python scripts in this directory" in payload["message"]
-    assert payload["next_actions"] == ["agentcad docs quickstart"]
+    assert payload["next_actions"] == ["evolve docs quickstart"]
 
 
 def test_non_run_usage_errors_have_no_run_recovery(runner, isolated_dir):
@@ -514,7 +514,7 @@ def test_non_run_usage_errors_have_no_run_recovery(runner, isolated_dir):
     payload = json.loads(result.stdout)
     assert payload["command"] == "render"
     assert "canonical_command" not in payload
-    assert payload["next_actions"] == ["agentcad render --help"]
+    assert payload["next_actions"] == ["evolve render --help"]
 
 
 def test_unknown_top_level_command_is_json_on_stdout(runner, isolated_dir):
@@ -524,7 +524,7 @@ def test_unknown_top_level_command_is_json_on_stdout(runner, isolated_dir):
     payload = json.loads(result.stdout)
     _assert_usage_error(payload, kind="unknown_command", command="fillet_edges")
     assert payload["invalid_option"] is None
-    assert payload["next_actions"] == ["agentcad docs editing"]
+    assert payload["next_actions"] == ["evolve docs editing"]
 
 
 def test_run_help_prefers_label_and_marks_output_compatibility_alias(runner):
@@ -540,7 +540,7 @@ def test_top_level_help_uses_label_and_explains_literal_step_path(runner):
     result = runner.invoke(cli, ["--help"])
 
     assert result.exit_code == 0
-    assert "agentcad run SCRIPT --label LABEL" in result.output
+    assert "evolve run SCRIPT --label LABEL" in result.output
     assert "--output LABEL" in result.output
     assert "outputs.step" in result.output
 
@@ -599,7 +599,7 @@ def test_run_dry_run_failure_without_label_uses_placeholder_hint(runner, isolate
     assert payload["status"] == "validation_error"
     _assert_no_step(payload, None)
     retry = shlex.split(payload["next_actions"][0])
-    assert retry[:5] == ["agentcad", "run", "script.py", "--label", "LABEL"]
+    assert retry[:5] == ["evolve", "run", "script.py", "--label", "LABEL"]
     assert "--dry-run" in retry and "--no-daemon" in retry
     assert "None" not in " ".join(payload["next_actions"])
     # Repair the source and follow the advice: a diagnostic-only request must
@@ -608,7 +608,7 @@ def test_run_dry_run_failure_without_label_uses_placeholder_hint(runner, isolate
     repaired = runner.invoke(cli, retry[1:])
     assert repaired.exit_code == 0, repaired.output
     _assert_no_step(json.loads(repaired.stdout), "LABEL")
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
 
 
 def test_run_dry_run_without_label_omits_label_from_daemon_argv(
@@ -622,7 +622,7 @@ def test_run_dry_run_without_label_omits_label_from_daemon_argv(
         routed.append(list(argv))
         raise SystemExit(0)
 
-    monkeypatch.setattr("agentcad.commands.run.maybe_route_through_daemon", fake_route)
+    monkeypatch.setattr("evolve.commands.run.maybe_route_through_daemon", fake_route)
 
     result = runner.invoke(cli, ["run", "script.py", "--dry-run"])
 

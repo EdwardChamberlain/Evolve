@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.geometry_query import InvalidQuery, parse_query
+from evolve.cli import cli
+from evolve.geometry_query import InvalidQuery, parse_query
 
 
 @pytest.mark.parametrize("query", [
@@ -50,23 +50,23 @@ def test_large_and_small_nonzero_directions_normalize_safely():
 def test_search_requires_fresh_opt_in_before_io(runner, isolated_dir, monkeypatch, args):
     def forbidden(*a, **k):
         pytest.fail("Read baseline before opt-in")
-    monkeypatch.setattr("agentcad.geometry_manifest.read_manifest", forbidden)
+    monkeypatch.setattr("evolve.geometry_manifest.read_manifest", forbidden)
     result = runner.invoke(cli, ["inspect", "missing.step", *args, "--no-daemon"])
     assert result.exit_code == 1
     assert json.loads(result.stdout)["reason"] == "experimental_geometry_search_required"
-    assert not (isolated_dir / ".agentcad").exists()
+    assert not (isolated_dir / ".evolve").exists()
 
 
 @pytest.mark.parametrize("value", ["true", 1, None])
 def test_mcp_flag_requires_actual_bool(value, isolated_dir):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
     with pytest.raises(ValueError, match="must be a boolean"):
         asyncio.run(mcp.call_tool("inspect", {"file": "missing.step", "cwd": str(isolated_dir),
             "query": {"kind": "face"}, "experimental_geometry_search": value}))
 
 
 def test_mcp_search_gate_defaults_off_and_does_not_persist(isolated_dir):
-    from agentcad.mcp.server import inspect, mcp
+    from evolve.mcp.server import inspect, mcp
     tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
     assert tools["inspect"].inputSchema["properties"]["experimental_geometry_search"]["default"] is False
     for extra in ({}, {"experimental_geometry_search": True}, {}):

@@ -9,14 +9,14 @@ from urllib.request import urlopen
 import jsonschema
 import pytest
 
-import agentcad.viewer
-from agentcad.viewer import ViewerUnavailable, snapshot
-from agentcad.viewer import state as live
-from agentcad.viewer.payload import build_payload, media, with_media_links
-from agentcad.viewer.revisions import list_revisions
+import evolve.viewer
+from evolve.viewer import ViewerUnavailable, snapshot
+from evolve.viewer import state as live
+from evolve.viewer.payload import build_payload, media, with_media_links
+from evolve.viewer.revisions import list_revisions
 
 SCHEMA = json.loads(
-    (Path(agentcad.viewer.__file__).parent / "payload.schema.json").read_text(encoding="utf-8")
+    (Path(evolve.viewer.__file__).parent / "payload.schema.json").read_text(encoding="utf-8")
 )
 GLB = b"glTF model bytes"
 PNG = b"\x89PNG picture bytes"
@@ -94,7 +94,7 @@ def test_missing_frontend_says_how_to_build_it(files, monkeypatch):
 
 
 def test_commands_report_a_missing_frontend_as_json(files, monkeypatch, runner):
-    from agentcad.cli import cli
+    from evolve.cli import cli
 
     monkeypatch.chdir(files)
     monkeypatch.setattr(snapshot, "DIST", files / "nowhere")
@@ -127,7 +127,7 @@ def test_revisions_are_listed_newest_first_whatever_their_store():
 
 
 def test_service_serves_page_data_and_files_separately(files, monkeypatch):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(files / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(files / "runtime"))
     root = files / "project"
     version = root / "v1_part"
     version.mkdir(parents=True)
@@ -165,7 +165,7 @@ def test_service_serves_page_data_and_files_separately(files, monkeypatch):
 
 
 def test_any_two_builds_can_be_compared(files, tmp_path, monkeypatch):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(tmp_path / "home"))
     root = tmp_path / "project"
 
     def build(number, volume, extra=()):
@@ -212,7 +212,7 @@ def test_any_two_builds_can_be_compared(files, tmp_path, monkeypatch):
 
 
 def test_a_part_that_only_moved_is_not_called_reshaped():
-    from agentcad.viewer.payload import part_change_summary
+    from evolve.viewer.payload import part_change_summary
 
     def part(x, volume=8.0, centre=None):
         return {"id": "cap", "metrics": {

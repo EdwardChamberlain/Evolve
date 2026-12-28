@@ -1,4 +1,4 @@
 build/
-.agentcad/
+.evolve/
 __pycache__/
 .pytest_cache/

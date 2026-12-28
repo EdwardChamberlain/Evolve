@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.runners.cadquery_check import cadquery_error
+from evolve.cli import cli
+from evolve.runners.cadquery_check import cadquery_error
 
 
 @pytest.mark.parametrize("source", [
@@ -18,7 +18,7 @@ from agentcad.runners.cadquery_check import cadquery_error
 ])
 def test_cadquery_scripts_are_rejected_before_a_version_exists(runner, isolated_dir, source):
     assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
-    manifest = (isolated_dir / "agentcad.json").read_bytes()
+    manifest = (isolated_dir / "evolve.json").read_bytes()
     (isolated_dir / "old.py").write_text(source)
 
     result = runner.invoke(cli, ["run", "old.py", "--label", "old"])
@@ -26,8 +26,8 @@ def test_cadquery_scripts_are_rejected_before_a_version_exists(runner, isolated_
     assert result.exit_code == 1
     payload = json.loads(result.stdout)
     assert payload["error_kind"] == "cadquery_unsupported"
-    assert payload["more_at"] == "agentcad docs porting"
-    assert (isolated_dir / "agentcad.json").read_bytes() == manifest
+    assert payload["more_at"] == "evolve docs porting"
+    assert (isolated_dir / "evolve.json").read_bytes() == manifest
     assert not list(isolated_dir.glob("v[0-9]*"))
 
 
@@ -46,7 +46,7 @@ def test_other_scripts_are_not_mistaken_for_cadquery(source):
 
 def test_cadquery_project_says_which_setting_to_change(runner, isolated_dir):
     assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
-    path = isolated_dir / "agentcad.json"
+    path = isolated_dir / "evolve.json"
     manifest = json.loads(path.read_text())
     path.write_text(json.dumps({**manifest, "runtime": "cadquery"}))
     (isolated_dir / "box.py").write_text("show_object(Box(1, 2, 3))\n")
@@ -54,7 +54,7 @@ def test_cadquery_project_says_which_setting_to_change(runner, isolated_dir):
 
     refused = json.loads(runner.invoke(cli, args).stdout)
     assert refused["error_kind"] == "cadquery_unsupported"
-    assert 'Set "runtime" to "build123d" in agentcad.json' in refused["suggestion"]
+    assert 'Set "runtime" to "build123d" in evolve.json' in refused["suggestion"]
 
     path.write_text(json.dumps(manifest))
     assert runner.invoke(cli, args).exit_code == 0

@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.mcp import server
+from evolve.cli import cli
+from evolve.mcp import server
 
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 
@@ -36,8 +36,8 @@ def test_old_ordinary_import_retry_preserves_options_and_result(runner, isolated
     args = ["import", str(source), "--label", "legacy", "--idempotency-key", "old", "--no-view", "--no-diff", "--no-daemon"]
     # Reproduce the pre-graduation ordinary mode, including its semantic marker.
     with monkeypatch.context() as patch:
-        patch.setattr("agentcad.experimental_inspect.enabled", lambda: False)
-        patch.setattr("agentcad.commands.import_cmd.inspect_enabled", lambda: False)
+        patch.setattr("evolve.experimental_inspect.enabled", lambda: False)
+        patch.setattr("evolve.commands.import_cmd.inspect_enabled", lambda: False)
         old = invoke(runner, [*args, "--no-report", "--no-inspection-image"])
     assert "inspection" not in old and "geometry_manifest" not in old
     baseline = isolated_dir / old["outputs"]["step"]
@@ -92,13 +92,13 @@ def test_opted_in_import_key_replays_without_flag(runner, isolated_dir, monkeypa
     first = invoke(runner, [*args, "--experimental-inspect"])
     def unexpected(*a, **kw):
         pytest.fail("Replay attempted new CAD work")
-    monkeypatch.setattr("agentcad.commands.import_cmd._import_impl", unexpected)
+    monkeypatch.setattr("evolve.commands.import_cmd._import_impl", unexpected)
     replay = invoke(runner, args)
     assert replay["version"] == first["version"] and replay["idempotency"]["replayed"]
 
 
 def test_daemon_requests_do_not_retain_legacy_mode(runner, isolated_dir):
-    from agentcad.daemon import DaemonServer, daemon_supported
+    from evolve.daemon import DaemonServer, daemon_supported
     if not daemon_supported():
         pytest.skip("POSIX daemon support required")
     invoke(runner, ["init", "--name", "daemon-default"])
@@ -136,8 +136,8 @@ def test_old_ordinary_authored_run_replays_without_reindexing(runner, isolated_d
     args = ["run", "part.py", "--label", "legacy", "--idempotency-key", "old",
             "--experimental-changes", *QUIET]
     with monkeypatch.context() as patch:
-        patch.setattr("agentcad.experimental_inspect.enabled", lambda: False)
-        patch.setattr("agentcad.commands.run.inspect_enabled", lambda: False)
+        patch.setattr("evolve.experimental_inspect.enabled", lambda: False)
+        patch.setattr("evolve.commands.run.inspect_enabled", lambda: False)
         old = invoke(runner, args)
     assert "geometry_manifest" not in old
     replay = invoke(runner, args)

@@ -23,12 +23,12 @@ value when more report detail is needed. `--no-report` still omits inline
 inspection while keeping bounded import status and saved artifact references.
 
 ```sh
-agentcad import supplier.step --init --idempotency-key supplier-001 \
+evolve import supplier.step --init --idempotency-key supplier-001 \
   --context-window 128000 \
   --response-text-budget 3000 \
   --vision-profile '{"name":"my-host","tokens_per_image":1000}'
 
-agentcad inspect v1_supplier/output.step --report \
+evolve inspect v1_supplier/output.step --report \
   --response-budget 5000 --image-budget 2000 \
   --vision-profile '{"name":"my-host","tokens_per_image":1000}'
 ```
@@ -54,7 +54,7 @@ continues to be reported separately.
 ## Estimates and limits
 
 A vision profile is a caller-supplied fixed estimate for one 1024 × 1024 sheet:
-`{"name":"my-host","tokens_per_image":1000}`. Its cost is not an AgentCAD claim
+`{"name":"my-host","tokens_per_image":1000}`. Its cost is not an Evolve claim
 about any model's tokenizer, billing or resizing. Profile names are labels;
 no service is contacted. Profile fields are closed and cost must be a positive
 integer. Choose the estimate your host applies to these sheets.
@@ -93,7 +93,7 @@ Every bounded response references a complete pre-budget snapshot containing
 the original JSON and its original path base. Copy its exact retrieval action:
 
 ```sh
-agentcad inspect /project/v1_supplier/output.step --report \
+evolve inspect /project/v1_supplier/output.step --report \
   --response-snapshot delivery_RETURNED_ID --build-dir /project
 ```
 
@@ -117,7 +117,7 @@ be followed from another working directory. Failed imports retain their nonzero
 exit code through retries and snapshot retrieval, including preflight failures.
 
 Snapshots are hash-addressed JSON files under the selected build root's
-`.agentcad/inspection_delivery`. Retrieval checks their integrity, project/build
+`.evolve/inspection_delivery`. Retrieval checks their integrity, project/build
 root, baseline path and baseline bytes. Missing/changed evidence fails
 explicitly. Full snapshot retrieval is local; remote transfer remains separate
 work.
@@ -128,7 +128,7 @@ retries; new delivery limits are outside both identities.
 
 Complete response snapshots default to **30 days** and **64 MiB per selected
 build root**. Override positive integer limits in the source project's
-`agentcad.toml`:
+`evolve.toml`:
 
 ```toml
 [inspection.snapshots]
@@ -159,14 +159,14 @@ the old response. Restoring the original file from backup can recover an
 evicted snapshot if it is still within its lifetime and passes integrity checks.
 Historical snapshots are never silently replaced by a new report.
 
-These limits cover `.agentcad/inspection_delivery/delivery_*.json` only.
+These limits cover `.evolve/inspection_delivery/delivery_*.json` only.
 Cleanup preserves source and normalized geometry, issued geometry IDs, edit
 scripts, import retry records, job checkpoints and acceptance receipts. Job
 progress snapshots may expire while the job remains resumable: job records are
 independent evidence. Cached analysis and images have independent
 [cache limits](inspection-cache.md); future search-page limits remain separate
 work. Use only snapshots published by this installed version
-while cleanup runs; older AgentCAD processes do not share the retention lock.
+while cleanup runs; older Evolve processes do not share the retention lock.
 
 ## MCP
 

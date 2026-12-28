@@ -19,8 +19,8 @@ export function Header() {
           <strong>Offline snapshot</strong>
           <span id="offline-snapshot-text">
             {live
-              ? 'Read-only. Comment in the live workbench; if it has stopped, run agentcad viewer open.'
-              : 'Read-only. Run agentcad viewer open in the project to comment.'}
+              ? 'Read-only. Comment in the live workbench; if it has stopped, run evolve viewer open.'
+              : 'Read-only. Run evolve viewer open in the project to comment.'}
           </span>
         </span>
       )}

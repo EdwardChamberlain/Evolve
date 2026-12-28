@@ -14,14 +14,14 @@ import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from agentcad.cli import cli
-from agentcad.geometry_manifest import load_geometry
-from agentcad.inspection_delivery import estimate, RESERVE
-from agentcad.mcp import server
+from evolve.cli import cli
+from evolve.geometry_manifest import load_geometry
+from evolve.inspection_delivery import estimate, RESERVE
+from evolve.mcp import server
 from tests_b3d.test_inspection_report import _baseline, _distinct_parts
 from tests_b3d.test_step_assembly import _nested_step
 
-REAL = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
+REAL = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_evolve.step"
 
 
 def invoke(runner, args):
@@ -67,9 +67,9 @@ def test_cli_mcp_complete_inventory_and_reloaded_selectors(runner, isolated_dir,
     # Retrieve through both adapters after disabling every native preparation path.
     def no_work(*args, **kwargs):
         pytest.fail("saved artifact retrieval ran native CAD/rendering work")
-    monkeypatch.setattr("agentcad.geometry_manifest.read_manifest", no_work)
-    monkeypatch.setattr("agentcad.inspection_report._analysis", no_work)
-    monkeypatch.setattr("agentcad.geometry_images.geometry_image", no_work)
+    monkeypatch.setattr("evolve.geometry_manifest.read_manifest", no_work)
+    monkeypatch.setattr("evolve.inspection_report._analysis", no_work)
+    monkeypatch.setattr("evolve.geometry_images.geometry_image", no_work)
     manifest = cli_bytes(runner, ["inspect", str(step), "--artifact", inventory["retrieve"]["artifact"], "--artifact-bytes", "49152"])
     assert manifest == original[1]
     assert set(json.loads(manifest)["entities"]) == set(saved["entities"])
@@ -97,7 +97,7 @@ def test_default_import_retrieval_cta_configured_root_child_cwd(runner, isolated
     root = isolated_dir / "supplier's géométrie"
     root.mkdir()
     monkeypatch.chdir(root)
-    (root / "agentcad.toml").write_text('build_dir="saved CAD"\n', encoding="utf-8")
+    (root / "evolve.toml").write_text('build_dir="saved CAD"\n', encoding="utf-8")
     imported = invoke(runner, ["import", str(REAL), "--init", "--no-view", "--no-diff"])
     assert imported["core"]["status"] == "success"
     assert estimate(imported) + RESERVE <= 2000
@@ -132,8 +132,8 @@ def test_actual_stdio_round_trip_without_client_reading_server_paths(runner, iso
     client_root = isolated_dir / "separate client"
     client_root.mkdir()
     source_root = Path(__file__).parents[1] / "src"
-    params = StdioServerParameters(command=sys.executable, args=["-m", "agentcad.mcp"], cwd=server_root,
-                                   env={**os.environ, "PYTHONPATH": str(source_root), "AGENTCAD_NO_LOG": "1", "AGENTCAD_DAEMON": "1"})
+    params = StdioServerParameters(command=sys.executable, args=["-m", "evolve.mcp"], cwd=server_root,
+                                   env={**os.environ, "PYTHONPATH": str(source_root), "EVOLVE_NO_LOG": "1", "EVOLVE_DAEMON": "1"})
 
     async def workflow():
         received = {}

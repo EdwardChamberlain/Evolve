@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from agentcad import label_layout
-from agentcad.label_layout import (
+from evolve import label_layout
+from evolve.label_layout import (
     HIDDEN,
     LABELED,
     TOO_SMALL,

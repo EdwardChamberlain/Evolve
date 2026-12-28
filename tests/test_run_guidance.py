@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.commands.run import _execution_error_guidance
+from evolve.cli import cli
+from evolve.commands.run import _execution_error_guidance
 
 
 def test_step_writer_guidance():
@@ -74,7 +74,7 @@ def test_method_iterability_guidance_requires_an_uncalled_part_method():
     assert unrelated == {}
     assert called == {}
     assert "base.solids()" in uncalled["suggestion"]
-    assert uncalled["more_at"] == "agentcad docs editing"
+    assert uncalled["more_at"] == "evolve docs editing"
 
 
 def test_bounding_box_guidance():
@@ -94,19 +94,19 @@ def test_is_null_guidance_points_to_product_validity_surfaces():
     )
     guidance = _execution_error_guidance(message, "show_object(base)")
 
-    assert "agentcad inspect" in guidance["suggestion"]
+    assert "evolve inspect" in guidance["suggestion"]
     assert "run metrics" in guidance["suggestion"]
-    assert guidance["more_at"] == "agentcad docs editing"
+    assert guidance["more_at"] == "evolve docs editing"
 
 
 @pytest.mark.parametrize(
     ("name", "expected", "more_at"),
     [
-        ("Vec", "Vector(x, y, z)", "agentcad docs preamble"),
-        ("Translate", "shape.translate((x, y, z))", "agentcad docs preamble"),
-        ("difference", "left - right", "agentcad docs quickstart"),
-        ("cos", "from math import cos", "agentcad docs preamble"),
-        ("pi", "from math import pi", "agentcad docs preamble"),
+        ("Vec", "Vector(x, y, z)", "evolve docs preamble"),
+        ("Translate", "shape.translate((x, y, z))", "evolve docs preamble"),
+        ("difference", "left - right", "evolve docs quickstart"),
+        ("cos", "from math import cos", "evolve docs preamble"),
+        ("pi", "from math import pi", "evolve docs preamble"),
     ],
 )
 def test_common_generated_names_get_build123d_guidance(name, expected, more_at):
@@ -206,4 +206,4 @@ def test_scripts_importing_ocp_are_pointed_at_nanocct(runner, isolated_dir, sour
 
     assert result.exit_code == 1, result.output
     assert "from nanocct.X import" in result.stdout
-    assert "agentcad docs porting" in result.stdout
+    assert "evolve docs porting" in result.stdout

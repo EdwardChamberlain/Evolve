@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.mcp import server
+from evolve.cli import cli
+from evolve.mcp import server
 
 FLAG = "--experimental-inspect"
 
@@ -26,7 +26,7 @@ def test_inspect_reaches_file_validation_without_acknowledgment(runner, isolated
     assert data.get("reason") != "experimental_inspect_required"
     assert "experimental_inspect" not in data
     assert data["status"] == "error" and data["reason"] == "report_unavailable"
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()
 
 
 def test_discovery_marks_compatibility_input_deprecated_and_default_help_hides_it(runner):
@@ -41,12 +41,12 @@ def test_discovery_marks_compatibility_input_deprecated_and_default_help_hides_i
 
 
 def test_sealed_records_and_current_actions_are_not_rewritten(runner):
-    from agentcad.experimental_inspect import present, option
+    from evolve.experimental_inspect import present, option
     import click
 
-    historical = {"kind": "evidence", "content_sha256": "saved", "next_actions": ["agentcad inspect old.step --report " + FLAG]}
+    historical = {"kind": "evidence", "content_sha256": "saved", "next_actions": ["evolve inspect old.step --report " + FLAG]}
     payload = {"command": "inspect", "historical": historical,
-               "next": {"cli": "agentcad inspect old.step --artifact manifest",
+               "next": {"cli": "evolve inspect old.step --artifact manifest",
                         "mcp": {"tool": "inspect", "arguments": {"artifact": "manifest"}}}}
     @click.command()
     @option
@@ -58,22 +58,22 @@ def test_sealed_records_and_current_actions_are_not_rewritten(runner):
 
 
 def test_quoted_em_dash_and_flag_in_explanation_remain_unchanged():
-    from agentcad.experimental_inspect import present
+    from evolve.experimental_inspect import present
     import shlex
 
     filename = "/supplier — owner's files/output.step"
-    command = "agentcad inspect " + shlex.quote(filename) + " --image — repeat with --experimental-inspect"
+    command = "evolve inspect " + shlex.quote(filename) + " --image — repeat with --experimental-inspect"
     payload = {"command": "inspect", "next_actions": [command]}
     assert present(present(payload)) == payload
-    assert shlex.split(command.rsplit(" — ", 1)[0]) == ["agentcad", "inspect", filename, "--image"]
+    assert shlex.split(command.rsplit(" — ", 1)[0]) == ["evolve", "inspect", filename, "--image"]
 
 
 def test_damaged_legacy_settings_fail_before_reading_source(runner, isolated_dir):
     import hashlib
-    from agentcad.import_requests import _save
+    from evolve.import_requests import _save
 
     request_id = "import_" + hashlib.sha256(b"old").hexdigest()
-    record = isolated_dir / ".agentcad/import_requests" / request_id / "request.json"
+    record = isolated_dir / ".evolve/import_requests" / request_id / "request.json"
     record.parent.mkdir(parents=True)
     _save(record, {"schema_version": 1, "request_id": request_id,
                    "semantic": {"experimental_inspect": False}})
@@ -82,4 +82,4 @@ def test_damaged_legacy_settings_fail_before_reading_source(runner, isolated_dir
     payload = json.loads(result.stdout)
     assert payload["reason"] == "import_request_unavailable"
     assert "settings are missing or invalid" in payload["message"]
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()

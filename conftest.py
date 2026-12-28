@@ -12,9 +12,9 @@ import pytest
 
 @pytest.fixture(scope="session", autouse=True)
 def isolated_viewer_service(tmp_path_factory):
-    from agentcad.viewer import state
+    from evolve.viewer import state
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("AGENTCAD_VIEWER_HOME", str(tmp_path_factory.mktemp("viewer-runtime")))
+        patch.setenv("EVOLVE_VIEWER_HOME", str(tmp_path_factory.mktemp("viewer-runtime")))
         yield
         state.stop_service()
 

@@ -2,13 +2,13 @@ import sys
 import types
 from pathlib import Path
 
-import agentcad.render as render_module
+import evolve.render as render_module
 from build123d import Box, Pos
 from PIL import Image, ImageChops, ImageDraw
 
 import pytest
 
-from agentcad.render import (
+from evolve.render import (
     _COMPOSITE_VIEWS,
     _comparison_frame_scales,
     _create_render_window,
@@ -54,7 +54,7 @@ def test_linux_render_window_uses_virtual_x11_drawable(monkeypatch):
     assert calls == [
         (
             "init",
-            (display_connection, "agentcad-render", 0, 0, 320, 240),
+            (display_connection, "evolve-render", 0, 0, 320, 240),
         ),
         ("virtual", True),
     ]

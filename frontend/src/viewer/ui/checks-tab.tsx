@@ -26,7 +26,7 @@ export function ChecksTab() {
       <p className="empty">
         No check results are saved with this version. If Claude has just checked it, the results are
         under “Claude’s view” in the revisions list. Otherwise ask Claude to check it, or
-        run <code>agentcad view output.step --spec spec.json</code>.
+        run <code>evolve view output.step --spec spec.json</code>.
       </p>
     );
   }

@@ -2,12 +2,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { compileFromFile } from 'json-schema-to-typescript';
 
-const schema = new URL('../../src/agentcad/viewer/payload.schema.json', import.meta.url);
+const schema = new URL('../../src/evolve/viewer/payload.schema.json', import.meta.url);
 const target = new URL('../src/viewer/payload.types.ts', import.meta.url);
 
 const types = await compileFromFile(schema.pathname, {
   bannerComment:
-    '/* Generated from src/agentcad/viewer/payload.schema.json by `npm run types`. Do not edit. */',
+    '/* Generated from src/evolve/viewer/payload.schema.json by `npm run types`. Do not edit. */',
   style: { singleQuote: true, printWidth: 100 },
 });
 

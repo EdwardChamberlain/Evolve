@@ -1,0 +1,386 @@
+{
+  "command": "run",
+  "status": "success",
+  "core": {
+    "status": "success",
+    "committed_at": "2026-12-28T17:36:03.445394+00:00"
+  },
+  "version": 1,
+  "label": "base",
+  "runtime": "build123d",
+  "output_type": "single_part",
+  "created": "2026-12-28T17:36:03.445394+00:00",
+  "source_name": "part.py",
+  "script": "v1_base/script.py",
+  "outputs": {
+    "step": "v1_base/output.step",
+    "script": "v1_base/script.py",
+    "geometry_manifest": "v1_base/geometry_manifest.json"
+  },
+  "metrics": {
+    "bounding_box": {
+      "x": [
+        -5.0,
+        5.0
+      ],
+      "y": [
+        -5.0,
+        5.0
+      ],
+      "z": [
+        -5.0,
+        5.0
+      ]
+    },
+    "dimensions": {
+      "x": 10.0,
+      "y": 10.0,
+      "z": 10.0
+    },
+    "volume": 1000.0,
+    "surface_area": 600.0,
+    "center_of_mass": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "face_count": 6,
+    "edge_count": 12,
+    "is_valid": true,
+    "reliable": true
+  },
+  "validation": {
+    "profile": "deliverable",
+    "is_valid": true,
+    "first_failure": null,
+    "undetermined_layer": null,
+    "layers": {
+      "file_parse": {
+        "status": "pass",
+        "duration_ms": 0
+      },
+      "kernel_load": {
+        "status": "pass",
+        "duration_ms": 0
+      },
+      "brep_check": {
+        "status": "pass",
+        "errors": [],
+        "entities": [],
+        "entity_count": 0,
+        "evidence_truncated": false,
+        "duration_ms": 1
+      },
+      "shell_closure": {
+        "status": "pass",
+        "closed_shell_count": 1,
+        "open_shell_count": 0,
+        "loose_face_count": 0,
+        "loose_face_ids": [],
+        "free_edge_count": 0,
+        "free_edge_ids": [],
+        "free_edges": [],
+        "evidence_truncated": false,
+        "duration_ms": 0
+      },
+      "mesh_manifold": {
+        "deflection_mm": 0.017321,
+        "triangle_count": 12,
+        "vertex_count": 8,
+        "status": "pass",
+        "ladder_divisor": 1,
+        "requested_deflection_mm": 0.017321,
+        "worker": "in_process",
+        "duration_ms": 2
+      },
+      "structure": {
+        "status": "pass",
+        "solid_count": 1,
+        "shell_count": 1,
+        "face_count": 6,
+        "edge_count": 12,
+        "faces_outside_solids": 0,
+        "solids": [
+          {
+            "id": 1,
+            "volume": 1000.0,
+            "bbox": {
+              "x": [
+                -5.0,
+                5.0
+              ],
+              "y": [
+                -5.0,
+                5.0
+              ],
+              "z": [
+                -5.0,
+                5.0
+              ]
+            }
+          }
+        ],
+        "evidence_truncated": false,
+        "duration_ms": 0
+      },
+      "advisory": {
+        "status": "pass",
+        "min_face_area_mm2": 100.0,
+        "max_tolerance_mm": 0.0,
+        "flags": [],
+        "duration_ms": 0
+      }
+    },
+    "message": "The shape passed every deliverable validation layer.",
+    "repairs": [],
+    "worker": "in_process",
+    "step_round_trip": {
+      "status": "pass",
+      "matches": true,
+      "before": {
+        "is_valid": true,
+        "solid_count": 1,
+        "layers": {
+          "brep_check": "pass",
+          "shell_closure": "pass",
+          "mesh_manifold": "pass",
+          "structure": "pass",
+          "advisory": "pass"
+        }
+      },
+      "after": {
+        "is_valid": true,
+        "solid_count": 1,
+        "layers": {
+          "brep_check": "pass",
+          "shell_closure": "pass",
+          "mesh_manifold": "pass",
+          "structure": "pass",
+          "advisory": "pass"
+        }
+      },
+      "differences": [],
+      "skipped_layers": [],
+      "skipped_reason": null,
+      "message": "STEP layer outcomes and solid count match the source."
+    }
+  },
+  "validation_profile": "deliverable",
+  "delivery_readiness": {
+    "ready": true,
+    "profile": "deliverable",
+    "blocking_reasons": [],
+    "artifact_sha256": "8b563d9b3b559355b10974071866cab98891b7d8160d6091f24c440e3a3cfcab"
+  },
+  "artifacts": {
+    "geometry_manifest": {
+      "status": "success"
+    },
+    "mesh_exports": {
+      "status": "skipped",
+      "message": "No optional mesh exports requested."
+    },
+    "renders": {
+      "status": "skipped",
+      "message": "No explicit renders requested."
+    },
+    "preview": {
+      "status": "success"
+    },
+    "parts_preview": {
+      "status": "success"
+    },
+    "viewer_glb": {
+      "status": "success"
+    },
+    "diff": {
+      "status": "skipped",
+      "message": "No previous successful STEP to compare."
+    },
+    "viewer": {
+      "status": "failed",
+      "message": "ViewerUnavailable: The viewer frontend is not built. In the source checkout run 'npm --prefix frontend ci' and then 'npm --prefix frontend run build'."
+    },
+    "browser": {
+      "status": "skipped",
+      "message": "Skipped after viewer_generation failed."
+    }
+  },
+  "completed_phases": [
+    "validation",
+    "script_exec",
+    "metrics",
+    "export_step",
+    "geometry_manifest",
+    "preview",
+    "parts_preview",
+    "export_viewer_glb"
+  ],
+  "phase_timings": {
+    "validation_ms": 1202,
+    "script_exec_ms": 104,
+    "contact_checks_ms": 0,
+    "metrics_ms": 1,
+    "source_validation_ms": 4,
+    "export_write_ms": 6,
+    "reload_ms": 5,
+    "delivered_validation_ms": 4,
+    "export_step_ms": 20,
+    "geometry_manifest_ms": 16,
+    "preview_ms": 405,
+    "parts_preview_ms": 105,
+    "export_viewer_glb_ms": 4
+  },
+  "parts": [
+    {
+      "id": "block",
+      "id_source": "name",
+      "name": "block",
+      "part_of": null,
+      "metrics": {
+        "bounding_box": {
+          "x": [
+            -5.0,
+            5.0
+          ],
+          "y": [
+            -5.0,
+            5.0
+          ],
+          "z": [
+            -5.0,
+            5.0
+          ]
+        },
+        "dimensions": {
+          "x": 10.0,
+          "y": 10.0,
+          "z": 10.0
+        },
+        "volume": 1000.0,
+        "surface_area": 600.0,
+        "center_of_mass": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "face_count": 6,
+        "edge_count": 12,
+        "is_valid": true
+      },
+      "connection": {
+        "status": "not_applicable",
+        "floating": false,
+        "tolerance_mm": 0.01,
+        "overlap_check": {
+          "status": "complete",
+          "candidate_pairs": 0,
+          "checked_pairs": 0,
+          "overlaps": [],
+          "unavailable": [],
+          "unavailable_pairs": 0
+        }
+      },
+      "preview": "v1_base/parts/block.png"
+    }
+  ],
+  "change": {
+    "revision_id": "r_a2c92ab1e99f47e383e33d9e93f0987e",
+    "parent_revision_id": null,
+    "selection_generation": 1,
+    "request": "/srv/oldpart/.agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/request.json",
+    "source": "/srv/oldpart/.agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/source.py",
+    "geometry": "/srv/oldpart/.agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/geometry/output.step",
+    "candidate": "/srv/oldpart/.agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/candidate.json",
+    "receipt": "/srv/oldpart/.agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/receipt.json"
+  },
+  "promotion_request_key": "auto:r_a2c92ab1e99f47e383e33d9e93f0987e",
+  "promotion": {
+    "blockers": [],
+    "candidate": {
+      "content_sha256": "b14cf62143b1c4ae7f595216db65ec8c412fd7d1b6cc6fadfae15321a54888be",
+      "model_fingerprint": "ff9cd0712b27ecbb321c5d71bf511b02b969098fe3f77bd59d3526b378e640b8",
+      "revision_id": "r_a2c92ab1e99f47e383e33d9e93f0987e"
+    },
+    "candidate_retained": true,
+    "check_receipt_sha256": "cf29389638dafe16c56cfd90c5f30bcdc6bd236c648b03b2139005b0784ca502",
+    "content_sha256": "091392c94b75bf5314adebc2d4f9721f8f6fe05da72c59d53e0c152ce3a916e5",
+    "kind": "promotion_receipt",
+    "lifecycle": "completed",
+    "operation_diagnostics": [],
+    "outcome": "promoted",
+    "policy": {
+      "policy_id": "legacy-core-retention-deliverable",
+      "sha256": "71d0ff21d72a98eb190cd86958dc183e1589ce5178b716c3720e126220d12965",
+      "version": 1
+    },
+    "project_id": "p_645a2181e38b4abd998d51c0d7cbafbf",
+    "promoted_revision_after": "r_a2c92ab1e99f47e383e33d9e93f0987e",
+    "promoted_revision_before": null,
+    "promotion_mode": "automatic",
+    "reason_codes": [],
+    "request_key": "auto:r_a2c92ab1e99f47e383e33d9e93f0987e",
+    "request_sha256": "38ebfa6a5c8e1bddf2e357b9bb8a3fdd235955a8fdcf8f7f2cf2ffbf051d7f11",
+    "review_states": {},
+    "schema_version": 1,
+    "target_id": "cad",
+    "validation_state": "valid",
+    "verified_artifacts": [
+      {
+        "name": "output.step",
+        "path": ".agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/geometry/output.step",
+        "role": "geometry",
+        "sha256": "8b563d9b3b559355b10974071866cab98891b7d8160d6091f24c440e3a3cfcab",
+        "size_bytes": 15378
+      }
+    ],
+    "warnings": []
+  },
+  "geometry_manifest": {
+    "path": "v1_base/geometry_manifest.json",
+    "manifest_id": "efc6d66f68fbb1b583a9a0e83e40e8b3293f5a83cb8acd8e19a02515268458cc",
+    "version": 1,
+    "baseline_sha256": "8b563d9b3b559355b10974071866cab98891b7d8160d6091f24c440e3a3cfcab",
+    "counts": {
+      "solids": 1,
+      "faces": 6,
+      "edges": 12,
+      "part_definitions": 1,
+      "assembly_definitions": 0,
+      "part_occurrences": 1,
+      "assembly_occurrences": 0
+    },
+    "recognition": {
+      "status": "not_available"
+    },
+    "root_occurrence_ids": [
+      "occurrence_v1_1"
+    ],
+    "root_occurrences_total": 1,
+    "sample_ids": {
+      "face": "face_v1_1",
+      "edge": "edge_v1_1"
+    },
+    "id_scope": "version_local",
+    "cross_version_correspondence": "not_available",
+    "lookup_example": "agentcad inspect v1_base/output.step --id occurrence_v1_1",
+    "image_example": "agentcad inspect v1_base/output.step --image"
+  },
+  "preview": "v1_base/preview.png",
+  "viewer_glb": "v1_base/output.glb",
+  "viewer_context": {
+    "kind": "version",
+    "version": 1,
+    "label": "base",
+    "project_root": "/srv/oldpart",
+    "models": {
+      "a": {
+        "version": 1,
+        "label": "base"
+      }
+    }
+  },
+  "warnings": [
+    "Optional viewer_generation work failed; core STEP remains successful: ViewerUnavailable: The viewer frontend is not built. In the source checkout run 'npm --prefix frontend ci' and then 'npm --prefix frontend run build'."
+  ]
+}

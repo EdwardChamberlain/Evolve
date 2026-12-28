@@ -65,7 +65,7 @@ interface Shown extends Build {
   timer?: number;
 }
 
-/** One row of the revisions list (see agentcad/viewer/revisions.py). */
+/** One row of the revisions list (see evolve/viewer/revisions.py). */
 export interface Revision {
   id: string;
   kind: 'build' | 'candidate';
@@ -179,15 +179,15 @@ export function toggleEvidence() {
   refresh();
 }
 
-export const exportGif = () => { if (current) send(current, 'agentcad:export-gif'); };
-export const sendKey = (key: string) => { if (current) send(current, 'agentcad:key', { key }); };
+export const exportGif = () => { if (current) send(current, 'evolve:export-gif'); };
+export const sendKey = (key: string) => { if (current) send(current, 'evolve:key', { key }); };
 
 export async function setApproval(version: number, approved: boolean) {
   approvalError = '';
   try {
     const response = await fetch('review/approve', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-AgentCAD-Review-Token': token },
+      headers: { 'Content-Type': 'application/json', 'X-Evolve-Review-Token': token },
       body: JSON.stringify({ version, approved }),
     });
     if (!response.ok) throw new Error((await response.json()).message);
@@ -312,8 +312,8 @@ function connectionStatusSuffix(liveSuffix: string) {
 function connectionHelp() {
   if (connectionState === 'offline') {
     return current
-      ? 'Live server is offline. The loaded 3D view remains interactive; run "agentcad viewer open" to resume live updates and comments.'
-      : 'Live server is offline. Run "agentcad viewer open" to start it.';
+      ? 'Live server is offline. The loaded 3D view remains interactive; run "evolve viewer open" to resume live updates and comments.'
+      : 'Live server is offline. Run "evolve viewer open" to start it.';
   }
   if (connectionState === 'archived') {
     return `${archivedReason || 'Project is no longer available'}. Live updates stopped`
@@ -324,7 +324,7 @@ function connectionHelp() {
 
 function notifyFrameConnection(targetFrame = current) {
   if (targetFrame?.element?.contentWindow) {
-    send(targetFrame, 'agentcad:connection', {state: connectionState});
+    send(targetFrame, 'evolve:connection', {state: connectionState});
   }
 }
 
@@ -480,26 +480,26 @@ function maybeApplyViewerConfig() {
   if (!cfg || !cfg.config_nonce) {
     const freshReset = Boolean(resetNonce && resetNonce !== lastAppliedResetNonce);
     if (lastAppliedConfigNonce !== null || freshReset) {
-      send(current, 'agentcad:configure', {config: null, reset: true});
+      send(current, 'evolve:configure', {config: null, reset: true});
     }
     return;
   }
   if (cfg.config_nonce === lastAppliedConfigNonce) return;
-  send(current, 'agentcad:configure', {config: cfg, reset: false});
+  send(current, 'evolve:configure', {config: cfg, reset: false});
 }
 
 window.addEventListener('message', event => {
   if (event.origin !== location.origin) return;
   const data = event.data || {};
   const fromCurrent = current && event.source === current.element.contentWindow;
-  if (data.type === 'agentcad:activity' && (fromCurrent || (pending && event.source === pending.element.contentWindow))) {
+  if (data.type === 'evolve:activity' && (fromCurrent || (pending && event.source === pending.element.contentWindow))) {
     const frame = fromCurrent ? current! : pending!;
     frame.activity = data;
     if (fromCurrent) activity = data;
     refresh();
     return;
   }
-  if (fromCurrent && data.type === 'agentcad:configured') {
+  if (fromCurrent && data.type === 'evolve:configured') {
     if (data.busy) {
       restoreWarning = ' — ' + (data.busyReason || 'Finish current action to apply viewer update');
       refresh(); return;
@@ -516,22 +516,22 @@ window.addEventListener('message', event => {
   }
   if (!pending) return;
   const fromPending = event.source === pending.element.contentWindow;
-  if (fromPending && data.type === 'agentcad:ready') {
+  if (fromPending && data.type === 'evolve:ready') {
     pending.ready = true;
     clearTimeout(pending.timer);
-    if (current) send(current, 'agentcad:capture');
-    else send(pending, 'agentcad:restore', {state:null, handoff: Boolean(pending.view_id)});
-  } else if (fromCurrent && data.type === 'agentcad:state') {
+    if (current) send(current, 'evolve:capture');
+    else send(pending, 'evolve:restore', {state:null, handoff: Boolean(pending.view_id)});
+  } else if (fromCurrent && data.type === 'evolve:state') {
     if (data.busy) {
       restoreWarning = ' — ' + (data.busyReason || 'Waiting for GIF export');
       refresh(); return;
     }
-    send(pending, 'agentcad:restore', {
+    send(pending, 'evolve:restore', {
       state: pending.showComparison
         ? { ...data.state, mode: 'side-by-side', tool: 'compare', refit: data.state?.mode !== 'side-by-side' } : data.state,
       handoff: Boolean(pending.view_id || current?.view_id),
     });
-  } else if (fromPending && data.type === 'agentcad:restored') {
+  } else if (fromPending && data.type === 'evolve:restored') {
     const old = current;
     current = pending; pending = null;
     activity = current.activity ?? null;
@@ -551,7 +551,7 @@ window.addEventListener('message', event => {
     restoreWarning = data.fallback ? ' — Previous mode unavailable; showing current model' : '';
     refresh();
     maybeApplyViewerConfig();
-  } else if (fromPending && data.type === 'agentcad:load-error') {
+  } else if (fromPending && data.type === 'evolve:load-error') {
     if (against !== null && pending.source.includes('&against=')) {
       const missing = against;
       compareWith(null);
@@ -634,7 +634,7 @@ async function poll({ allowArchived = false } = {}) {
       const latest = result.latest?.artifact ? { ...result.latest, artifact: result.latest.artifact } : null;
       if (pending && latest && pending.source !== sourceOf(latest)) discardPending('');
       if (latest && sourceOf(latest) !== current?.source && !pending) load(latest);
-      else if (pending?.ready && current) send(current, 'agentcad:capture');
+      else if (pending?.ready && current) send(current, 'evolve:capture');
       else maybeApplyViewerConfig();
       if (current && !current.snapshotBlobUrl && !current.snapshotCaching) cacheSnapshotBlob(current);
     }

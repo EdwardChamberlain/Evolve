@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 from .workbench import part_action
 
@@ -15,11 +15,11 @@ from .workbench import part_action
 def test_live_comments_survive_builds_and_preserve_unsent_text(
     engine, runner, isolated_dir,
 ):
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "./build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "./build"\n')
     assert runner.invoke(cli, ["init", "--name", "live-comments"]).exit_code == 0
     script = isolated_dir / "part.py"
     script.write_text('show_object(Box(40, 30, 6), id="plate", name="Plate")\n')
@@ -54,7 +54,7 @@ def test_live_comments_survive_builds_and_preserve_unsent_text(
             part_action(frame, '#parts-list [data-part-id="plate"]', "name")
             frame.click("#tab-comments")
             frame.wait_for_timeout(100)
-            point = frame.evaluate("window.agentcadViewer.selectedPartScreenPoint()")
+            point = frame.evaluate("window.evolveViewer.selectedPartScreenPoint()")
             canvas_box = frame.locator("#canvas").bounding_box()
             panel_box = frame.locator("#comments-panel").bounding_box()
             assert canvas_box["x"] + canvas_box["width"] <= panel_box["x"]
@@ -72,11 +72,11 @@ def test_live_comments_survive_builds_and_preserve_unsent_text(
             assert frame.locator("#comment-text").input_value() == "Please soften this edge."
             frame.click("#save-comment-btn")
             frame = showing(2)
-            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments.length === 1")
+            frame.wait_for_function("window.evolveViewer?.reviewDebugState().comments.length === 1")
             row = frame.locator('.comment-row[data-comment-id="C1"]')
             assert row.locator(".status").inner_text() == "Draft"
             row.get_by_role("button", name="Send", exact=True).click()
-            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments[0].status === 'open'")
+            frame.wait_for_function("window.evolveViewer?.reviewDebugState().comments[0].status === 'open'")
             # v1 current was A; v2 current is B. The thread follows Current.
             assert frame.locator('.comment-pin[data-comment-id="C1"]').get_attribute("data-role") == "b"
             row.get_by_role("button", name="Reply", exact=True).click()
@@ -90,7 +90,7 @@ def test_live_comments_survive_builds_and_preserve_unsent_text(
             assert row.locator(".comment-reply-text").input_value() == "And leave the mounting face flat."
             row.get_by_role("button", name="Send reply").click()
             frame = showing(3)
-            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments[0]?.replies.length === 1")
+            frame.wait_for_function("window.evolveViewer?.reviewDebugState().comments[0]?.replies.length === 1")
             # No comparison was generated for v3, despite successful prior builds.
             previous = runner.invoke(cli, [
                 "review", "comment", "--part", "plate", "--scope", "previous", "--message", "Compare",
@@ -100,18 +100,18 @@ def test_live_comments_survive_builds_and_preserve_unsent_text(
             assert agent["comment"]["target"]["model"] == "a"
             # Move focus away from an empty reply box so background polling resumes.
             frame.click("#tab-comments")
-            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments.length === 2", timeout=8000)
+            frame.wait_for_function("window.evolveViewer?.reviewDebugState().comments.length === 2", timeout=8000)
             agent_row = frame.locator('.comment-row[data-comment-id="C2"]')
             assert agent_row.locator(".status").inner_text() == "From Claude"
             agent_row.get_by_role("button", name="Reply", exact=True).click()
             agent_row.locator(".comment-reply-text").fill("Yes, thank you.")
             agent_row.get_by_role("button", name="Send and resolve").click()
-            frame.wait_for_function("window.agentcadViewer?.reviewDebugState().comments[1].status === 'resolved'")
+            frame.wait_for_function("window.evolveViewer?.reviewDebugState().comments[1].status === 'resolved'")
             stored = invoke("review", "show", "C2")["comment"]
             assert stored["replies"][-1]["actor"] == "human"
             assert stored["replies"][-1]["text"] == "Yes, thank you."
-            assert (isolated_dir / "build/.agentcad/reviews/comments.json").exists()
-            assert not (isolated_dir / ".agentcad/reviews").exists()
+            assert (isolated_dir / "build/.evolve/reviews/comments.json").exists()
+            assert not (isolated_dir / ".evolve/reviews").exists()
             assert not errors, errors
         finally:
             browser.close()

@@ -1,7 +1,7 @@
 import json
 
-from agentcad.viewer.snapshot import read_payload
-from agentcad.cli import cli
+from evolve.viewer.snapshot import read_payload
+from evolve.cli import cli
 
 
 def _write_project(
@@ -27,7 +27,7 @@ def _write_project(
         "parts": parts or [],
         "groups": groups or [],
     }))
-    (root / "agentcad.json").write_text(json.dumps({
+    (root / "evolve.json").write_text(json.dumps({
         "name": "parts-test",
         "current": current,
         "versions": [{
@@ -257,7 +257,7 @@ def test_parts_view_writes_reproducible_review_viewer(runner, isolated_dir):
     assert "leave persistent comments" in data["handoff"]["message"]
     assert data["part_review"] == {
         "mode": "part-review",
-        "source": "agentcad parts view",
+        "source": "evolve parts view",
         "temporary": True,
         "persisted": False,
         "version": 1,
@@ -425,4 +425,4 @@ def test_parts_no_manifest_errors(runner, isolated_dir):
 
     assert data["command"] == "parts"
     assert data["status"] == "error"
-    assert "agentcad.json not found" in data["message"]
+    assert "evolve.json not found" in data["message"]

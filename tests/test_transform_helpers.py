@@ -9,11 +9,11 @@ from nanocct.TopAbs import TopAbs_FACE
 from nanocct.TopExp import TopExp_Explorer
 from nanocct.TopoDS import TopoDS_Shape
 
-from agentcad.commands.run import _execution_error_guidance
-from agentcad.helpers import bbox_point, place_at, rotate, translate
-from agentcad.metrics import compute_metrics
-from agentcad.runners import build123d as b3d_runner
-from agentcad.step_io import load_cad_shape
+from evolve.commands.run import _execution_error_guidance
+from evolve.helpers import bbox_point, place_at, rotate, translate
+from evolve.metrics import compute_metrics
+from evolve.runners import build123d as b3d_runner
+from evolve.step_io import load_cad_shape
 
 
 @pytest.fixture(params=["wrapped", "raw"])
@@ -236,7 +236,7 @@ _BENCHMARK_FOREIGN = [
 ]
 # Translate is an undefined name, diagnosed with the other generated aliases
 # (#199), so its hint points at the preamble docs.
-_BENCHMARK_MORE_AT = {"Translate((x, y, z))": "agentcad docs preamble"}
+_BENCHMARK_MORE_AT = {"Translate((x, y, z))": "evolve docs preamble"}
 _BENCHMARK_PREFIX = "x, y, z = 10, 20, 30\npart = Box(10, 20, 30)\n"
 
 
@@ -259,7 +259,7 @@ def test_benchmark_foreign_translate_forms_replay(expression, correction):
     guidance = _execution_error_guidance(result.exception, source)
     assert correction in guidance["suggestion"]
     assert guidance["more_at"] == _BENCHMARK_MORE_AT.get(
-        expression, "agentcad docs helpers"
+        expression, "evolve docs helpers"
     )
 
 
@@ -296,7 +296,7 @@ def test_translate_method_guidance_matches_build123d_subclasses():
         assert _execution_error_guidance(message, "") == {}, name
 
 
-def test_helper_suggestion_requires_agentcad_correction_text():
+def test_helper_suggestion_requires_evolve_correction_text():
     for message in (
         "ValueError: Use translate(part) before exporting",
         "ValueError: Use rotate(shape, 'Z') here",

@@ -10,7 +10,7 @@ import tempfile
 
 import pytest
 
-from agentcad import daemon
+from evolve import daemon
 
 
 pytestmark = pytest.mark.skipif(not daemon.daemon_supported(), reason="POSIX daemon")
@@ -69,7 +69,7 @@ def test_lifecycle_refuses_unsafe_pid_without_touching_state(
     monkeypatch.setattr(daemon.subprocess, "Popen", lambda *a, **k: pytest.fail("spawned"))
     monkeypatch.setattr(daemon.os, "kill", lambda *a: pytest.fail("signaled"))
     if operation == "spawn":
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         monkeypatch.setattr(daemon.os, "fork", lambda: pytest.fail("forked"))
         fn = daemon.spawn_daemon_via_fork
     else:
@@ -109,21 +109,21 @@ def test_start_refuses_unsafe_socket_before_spawning(short_dir, monkeypatch, kin
 def test_default_paths_use_private_xdg_runtime_directory(tmp_path, monkeypatch):
     tmp_path.chmod(0o700)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    monkeypatch.delenv("AGENTCAD_SOCKET_PATH", raising=False)
-    monkeypatch.delenv("AGENTCAD_PID_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_SOCKET_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_PID_PATH", raising=False)
     sock, pid = daemon._default_socket_path(), daemon._default_pid_path()
-    assert Path(sock).parent == Path(pid).parent == tmp_path / "agentcad"
+    assert Path(sock).parent == Path(pid).parent == tmp_path / "evolve"
     result = daemon.daemon_status(socket_path=sock, pid_path=pid)
     assert result == {"running": False}
-    assert not (tmp_path / "agentcad").exists(), "status must not create state"
+    assert not (tmp_path / "evolve").exists(), "status must not create state"
 
 
 def test_default_fallback_is_a_per_user_directory(monkeypatch):
     monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
-    monkeypatch.delenv("AGENTCAD_SOCKET_PATH", raising=False)
-    monkeypatch.delenv("AGENTCAD_PID_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_SOCKET_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_PID_PATH", raising=False)
     directory = Path(daemon._default_socket_path()).parent
-    assert directory == Path(f"/tmp/agentcad-{os.getuid()}")
+    assert directory == Path(f"/tmp/evolve-{os.getuid()}")
     assert Path(daemon._default_pid_path()).parent == directory
 
 
@@ -132,9 +132,9 @@ def test_worker_entrypoint_refuses_relative_runtime_before_leaving_project(
 ):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("XDG_RUNTIME_DIR", "relative-runtime")
-    monkeypatch.delenv("AGENTCAD_SOCKET_PATH", raising=False)
-    monkeypatch.delenv("AGENTCAD_PID_PATH", raising=False)
-    monkeypatch.setattr(sys, "argv", ["agentcad.daemon"])
+    monkeypatch.delenv("EVOLVE_SOCKET_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_PID_PATH", raising=False)
+    monkeypatch.setattr(sys, "argv", ["evolve.daemon"])
     monkeypatch.setattr(
         daemon, "_leave_start_directory", lambda: pytest.fail("left before validation")
     )
@@ -146,9 +146,9 @@ def test_worker_entrypoint_refuses_relative_runtime_before_leaving_project(
 @pytest.mark.parametrize("kind", ["symlink", "file", "public", "wrong_owner"])
 def test_default_directory_is_checked_before_any_cleanup(short_dir, monkeypatch, kind):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(short_dir))
-    monkeypatch.delenv("AGENTCAD_SOCKET_PATH", raising=False)
-    monkeypatch.delenv("AGENTCAD_PID_PATH", raising=False)
-    directory = short_dir / "agentcad"
+    monkeypatch.delenv("EVOLVE_SOCKET_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_PID_PATH", raising=False)
+    directory = short_dir / "evolve"
     if kind == "symlink":
         target = short_dir / "target"
         target.mkdir(mode=0o700)
@@ -251,13 +251,13 @@ def test_client_never_connects_to_a_public_socket(short_dir, monkeypatch):
 
 def test_private_default_lifecycle_and_overrides(short_dir, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(short_dir))
-    monkeypatch.delenv("AGENTCAD_SOCKET_PATH", raising=False)
-    monkeypatch.delenv("AGENTCAD_PID_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_SOCKET_PATH", raising=False)
+    monkeypatch.delenv("EVOLVE_PID_PATH", raising=False)
     sock, pid = daemon._default_socket_path(), daemon._default_pid_path()
     try:
         started = daemon.start_daemon()
         assert started["started"], started
-        assert stat.S_IMODE((short_dir / "agentcad").stat().st_mode) == 0o700
+        assert stat.S_IMODE((short_dir / "evolve").stat().st_mode) == 0o700
         assert stat.S_IMODE(Path(sock).stat().st_mode) == 0o600
         assert stat.S_IMODE(Path(pid).stat().st_mode) == 0o600
         assert daemon.daemon_status()["running"] is True
@@ -269,8 +269,8 @@ def test_private_default_lifecycle_and_overrides(short_dir, monkeypatch):
     finally:
         daemon.stop_daemon()
     # Overrides keep the exact operator-chosen paths.
-    monkeypatch.setenv("AGENTCAD_SOCKET_PATH", str(short_dir / "custom.sock"))
-    monkeypatch.setenv("AGENTCAD_PID_PATH", str(short_dir / "custom.pid"))
+    monkeypatch.setenv("EVOLVE_SOCKET_PATH", str(short_dir / "custom.sock"))
+    monkeypatch.setenv("EVOLVE_PID_PATH", str(short_dir / "custom.pid"))
     assert daemon._default_socket_path() == str(short_dir / "custom.sock")
     assert daemon._default_pid_path() == str(short_dir / "custom.pid")
 

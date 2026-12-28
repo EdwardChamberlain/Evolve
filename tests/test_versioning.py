@@ -12,7 +12,7 @@ def test_windows_contender_retries_without_writing_a_locked_empty_file(tmp_path,
     import os
     from types import SimpleNamespace
     from unittest.mock import MagicMock
-    from agentcad import versioning
+    from evolve import versioning
 
     path = tmp_path / "write.lock"
     path.touch()
@@ -45,12 +45,12 @@ def test_windows_contender_retries_without_writing_a_locked_empty_file(tmp_path,
 
 
 def test_version_lock_is_released_when_its_process_is_killed(tmp_path):
-    from agentcad.versioning import _version_lock
+    from evolve.versioning import _version_lock
 
     script = """
 import sys, time
 from pathlib import Path
-from agentcad.versioning import _version_lock
+from evolve.versioning import _version_lock
 with _version_lock(Path(sys.argv[1])):
     print('locked', flush=True)
     time.sleep(120)
@@ -73,9 +73,9 @@ with _version_lock(Path(sys.argv[1])):
 
 
 def test_concurrent_reservations_get_unique_numbers_and_directories(tmp_path):
-    from agentcad.versioning import reserve_version
+    from evolve.versioning import reserve_version
 
-    (tmp_path / "agentcad.json").write_text(
+    (tmp_path / "evolve.json").write_text(
         json.dumps(
             {
                 "name": "concurrent",
@@ -96,7 +96,7 @@ def test_concurrent_reservations_get_unique_numbers_and_directories(tmp_path):
 
 
 def test_atomic_json_failure_preserves_previous_document(tmp_path):
-    from agentcad.versioning import atomic_write_json
+    from evolve.versioning import atomic_write_json
 
     target = tmp_path / "meta.json"
     atomic_write_json(target, {"status": "success", "version": 1})
@@ -112,9 +112,9 @@ def test_atomic_json_failure_preserves_previous_document(tmp_path):
 
 
 def test_concurrent_core_commits_merge_manifest_entries(tmp_path):
-    from agentcad.versioning import commit_version, reserve_version
+    from evolve.versioning import commit_version, reserve_version
 
-    manifest_path = tmp_path / "agentcad.json"
+    manifest_path = tmp_path / "evolve.json"
     manifest_path.write_text(
         json.dumps(
             {
@@ -157,13 +157,13 @@ def test_concurrent_core_commits_merge_manifest_entries(tmp_path):
 
 
 def test_commit_version_conflict_does_not_overwrite_metadata(tmp_path):
-    from agentcad.versioning import (
+    from evolve.versioning import (
         VersionConflictError,
         VersionReservation,
         commit_version,
     )
 
-    manifest_path = tmp_path / "agentcad.json"
+    manifest_path = tmp_path / "evolve.json"
     manifest_path.write_text(
         json.dumps(
             {

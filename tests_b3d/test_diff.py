@@ -1,11 +1,11 @@
-"""`agentcad diff` between two versions produced by the build123d runtime."""
+"""`evolve diff` between two versions produced by the build123d runtime."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 B3D_PARAM = """\

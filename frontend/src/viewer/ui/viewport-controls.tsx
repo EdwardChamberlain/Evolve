@@ -278,7 +278,7 @@ export function ViewportControls() {
         }}><Icon name="expand" size={16} />Inspector</button>
       )}
       {state.loadFailed && (
-        <p id="load-failed" role="alert">This model could not be loaded. Reopen it with <code>agentcad viewer open</code>.</p>
+        <p id="load-failed" role="alert">This model could not be loaded. Reopen it with <code>evolve viewer open</code>.</p>
       )}
     </>
   );

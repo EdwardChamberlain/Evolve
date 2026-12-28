@@ -1,7 +1,7 @@
 import json
 
-from agentcad.cli import cli
-from agentcad.manifest import MANIFEST_FILE
+from evolve.cli import cli
+from evolve.manifest import MANIFEST_FILE
 
 
 def _init_project(runner):
@@ -112,7 +112,7 @@ def test_preamble_rotate_available(runner, isolated_dir):
 
 
 def test_docs_preamble_section(runner):
-    """``agentcad docs preamble`` lists the pre-injected names."""
+    """``evolve docs preamble`` lists the pre-injected names."""
     result = runner.invoke(cli, ["docs", "preamble"])
     assert result.exit_code == 0
     data = json.loads(result.stdout)

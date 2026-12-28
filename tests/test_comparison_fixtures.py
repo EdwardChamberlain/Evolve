@@ -15,13 +15,13 @@ from nanocct.GProp import GProp_GProps
 from nanocct.TopAbs import TopAbs_SOLID
 from nanocct.TopExp import TopExp_Explorer
 
-from agentcad.metrics import compute_metrics
-from agentcad.solid_compare import (
+from evolve.metrics import compute_metrics
+from evolve.solid_compare import (
     approximate_compare_solid_volumes,
     compare_solid_volumes,
 )
-from agentcad.step_io import load_cad_shape
-from agentcad.render import render_comparison_source_views, render_diff_overlay
+from evolve.step_io import load_cad_shape
+from evolve.render import render_comparison_source_views, render_diff_overlay
 from scripts.generate_comparison_fixtures import shared_location_pair
 
 

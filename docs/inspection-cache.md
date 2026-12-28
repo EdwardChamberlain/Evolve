@@ -5,7 +5,7 @@ are available by default through the CLI and local MCP. No opt-in is required.
 
 Inspection analysis, image sheets, catalogues and completed job result payloads
 share a **512 MiB cache per selected build root**, with a **30-day** default age
-limit. Configure positive integer limits in the source project's `agentcad.toml`:
+limit. Configure positive integer limits in the source project's `evolve.toml`:
 
 ```toml
 [inspection.cache]
@@ -45,8 +45,8 @@ fresh `inspect --report` or `inspect --id ID --image` to rebuild derived artifac
 against the same baseline and issued IDs.
 
 ```sh
-agentcad inspect v1_supplier/output.step --report
-agentcad inspect v1_supplier/output.step --id face_v1_1 --image
+evolve inspect v1_supplier/output.step --report
+evolve inspect v1_supplier/output.step --id face_v1_1 --image
 ```
 
 The fresh request creates current evidence. It does not recover an evicted
@@ -72,7 +72,7 @@ retry action. Corrupt protected checkpoint bytes require restoration before
 resumption; another request cannot overwrite that evidence.
 
 ```sh
-agentcad inspect v1_supplier/output.step --report --job RETURNED_JOB_ID \
+evolve inspect v1_supplier/output.step --report --job RETURNED_JOB_ID \
   --job-action resume --build-dir /project/build
 ```
 
@@ -83,7 +83,7 @@ this guidance. Its shared source-side cache is outside this project's cleanup.
 It still respects the owning project's resumable checkpoints: a caller from
 another project cannot replace missing or corrupt protected reports or images.
 Use `--build-dir` to create a separate cache without altering that evidence.
-Run the same installed AgentCAD version for cooperating cache writers; older
+Run the same installed Evolve version for cooperating cache writers; older
 processes do not participate in the retention lock.
 
 Saved full-response JSON has its own [snapshot limits](inspection-budgets.md).

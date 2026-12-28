@@ -11,9 +11,9 @@ import pytest
 
 from tests.inspection_helpers import experimental_full_response_args as full_response_args
 
-from agentcad.cli import cli
-from agentcad.geometry_manifest import load_geometry, read_manifest
-from agentcad.inspection_report import inspection_report
+from evolve.cli import cli
+from evolve.geometry_manifest import load_geometry, read_manifest
+from evolve.inspection_report import inspection_report
 
 
 FAST = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
@@ -59,7 +59,7 @@ def test_saved_step_issues_ids_and_lazy_quality_bound_report(runner, isolated_di
     assert response["baseline_sha256"] == identity["baseline"]["sha256"]
     assert saved["timings"]["geometry_manifest_ms"] >= 0
     assert "geometry_manifest" in saved["completed_phases"]
-    assert len(json.loads((isolated_dir / "agentcad.json").read_text())["versions"]) == 1
+    assert len(json.loads((isolated_dir / "evolve.json").read_text())["versions"]) == 1
     assert step.with_name("geometry_manifest.json").read_bytes() == registry
 
 
@@ -80,12 +80,12 @@ def test_generated_quality_rejects_neighbouring_metadata(runner, isolated_dir):
 
 
 def test_real_import_edit_inspect_and_second_edit_preserve_other_solid(runner, isolated_dir):
-    fixture = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
+    fixture = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_evolve.step"
     imported = _json(runner, ["import", str(fixture), "--init", "--no-view", "--no-diff", "--no-inspection-image"])
     old_step = Path(imported["outputs"]["step"])
     old_registry = old_step.with_name("geometry_manifest.json").read_bytes()
     generated = _save(runner, isolated_dir,
-                      "from agentcad.geometry_manifest import load_geometry\n"
+                      "from evolve.geometry_manifest import load_geometry\n"
                       f"base = load_geometry({str(old_step)!r}).shape\n"
                       "show_object(Compound(children=[base, Box(10,10,10).translate((400,0,0))]))", "added")
     step = Path(generated["outputs"]["step"])
@@ -99,7 +99,7 @@ def test_real_import_edit_inspect_and_second_edit_preserve_other_solid(runner, i
     assert looked_up["image"]["annotations"][0]["id"] == edge["id"]
     assert context.pick_edge(edge["id"]).length == pytest.approx(edge["length"])
     second = _save(runner, isolated_dir,
-                   "from agentcad.geometry_manifest import load_geometry\n"
+                   "from evolve.geometry_manifest import load_geometry\n"
                    f"geometry = load_geometry({str(step)!r})\n"
                    f"show_object(geometry.shape.fillet(0.5, [geometry.pick_edge({edge['id']!r})]))", "rounded")
     newest = load_geometry(second["outputs"]["step"])
@@ -110,7 +110,7 @@ def test_real_import_edit_inspect_and_second_edit_preserve_other_solid(runner, i
     original_solid = max(context.shape.solids(), key=lambda s: s.volume)
     retained_solid = max(newest.shape.solids(), key=lambda s: s.volume)
     from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from agentcad.topo_ids import _solid_volume
+    from evolve.topo_ids import _solid_volume
 
     for before, after in ((original_solid, retained_solid), (retained_solid, original_solid)):
         difference = BRepAlgoAPI_Cut(before.wrapped, after.wrapped)
@@ -120,14 +120,14 @@ def test_real_import_edit_inspect_and_second_edit_preserve_other_solid(runner, i
     rounded_box = min(newest.shape.solids(), key=lambda s: s.volume)
     assert rounded_box.volume < original_box.volume
     assert old_step.with_name("geometry_manifest.json").read_bytes() == old_registry
-    assert len(json.loads((isolated_dir / "agentcad.json").read_text())["versions"]) == 3
+    assert len(json.loads((isolated_dir / "evolve.json").read_text())["versions"]) == 3
 
 
 def test_mcp_saved_run_and_inspection_match_cli_with_configured_paths(runner, isolated_dir):
-    from agentcad.mcp.server import run as mcp_run, inspect as mcp_inspect
+    from evolve.mcp.server import run as mcp_run, inspect as mcp_inspect
     from mcp.types import CallToolResult
 
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "artifacts with spaces"\n', encoding="utf-8")
+    (isolated_dir / "evolve.toml").write_text('build_dir = "artifacts with spaces"\n', encoding="utf-8")
     _json(runner, ["init"])
     (isolated_dir / "edit.py").write_text("show_object(Box(10,20,5))", encoding="utf-8")
     saved = mcp_run(script="edit.py", cwd=str(isolated_dir), output="generated", preview=False, diff=False, view=False)
@@ -154,25 +154,25 @@ def test_mcp_saved_run_and_inspection_match_cli_with_configured_paths(runner, is
 @pytest.mark.parametrize("configured", [False, True])
 @pytest.mark.parametrize("transport", ["cli", "mcp"])
 def test_inventory_failure_preserves_committed_step(runner, isolated_dir, monkeypatch, failure, configured, transport):
-    from agentcad.commands.run import _handle_run_timeout
+    from evolve.commands.run import _handle_run_timeout
 
     if configured:
-        (isolated_dir / "agentcad.toml").write_text('build_dir = "artifacts with spaces"\n', encoding="utf-8")
+        (isolated_dir / "evolve.toml").write_text('build_dir = "artifacts with spaces"\n', encoding="utf-8")
     _json(runner, ["init"])
     # Exercise recovery independently of platform alarm support. The timeout
     # below is injected at the phase boundary, not scheduled by a real timer.
-    monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0")
+    monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "0")
 
     def broken(*args, **kwargs):
         if failure == "timeout":
             _handle_run_timeout(None, None)
         raise RuntimeError("inventory unavailable")
 
-    monkeypatch.setattr("agentcad.geometry_manifest.create_manifest", broken)
+    monkeypatch.setattr("evolve.geometry_manifest.create_manifest", broken)
     if transport == "cli":
         saved = _save(runner, isolated_dir, "show_object(Box(10,20,5))", label="saved part")
     else:
-        from agentcad.mcp.server import run as mcp_run
+        from evolve.mcp.server import run as mcp_run
 
         (isolated_dir / "edit.py").write_text("show_object(Box(10,20,5))", encoding="utf-8")
         saved = mcp_run(script="edit.py", cwd=str(isolated_dir), output="saved part", preview=False, diff=False, view=False)
@@ -184,7 +184,7 @@ def test_inventory_failure_preserves_committed_step(runner, isolated_dir, monkey
     assert Path(saved["outputs"]["script"]).is_file()
     assert any("inventory" in warning or "geometry_manifest" in warning for warning in saved["warnings"])
     build = isolated_dir / "artifacts with spaces" if configured else isolated_dir
-    history = (build / "agentcad.json").read_bytes()
+    history = (build / "evolve.json").read_bytes()
     manifest = json.loads(history)
     assert manifest["versions"][0]["status"] == "success"
     if failure == "timeout":
@@ -192,7 +192,7 @@ def test_inventory_failure_preserves_committed_step(runner, isolated_dir, monkey
         assert "inspect --ids" in saved["suggestion"]
         action = shlex.split(saved["next_actions"][0])
         assert "--experimental-inspect" not in action
-        assert action[:2] == ["agentcad", "inspect"]
+        assert action[:2] == ["evolve", "inspect"]
         assert action[2] == saved["outputs"]["step"]
         assert "--ids" in action
         if configured:
@@ -202,7 +202,7 @@ def test_inventory_failure_preserves_committed_step(runner, isolated_dir, monkey
         assert legacy["status"] == "success"
         assert legacy["faces"] and all("object_id" not in face for face in legacy["faces"])
         assert Path(saved["outputs"]["step"]).read_bytes() == step_bytes
-        assert (build / "agentcad.json").read_bytes() == history
+        assert (build / "evolve.json").read_bytes() == history
     failed_lookup = runner.invoke(cli, experimental_args(full_response_args(["inspect", saved["outputs"]["step"], "--id", "face_v1_1"])))
     assert failed_lookup.exit_code == 1
     assert not Path(saved["outputs"]["step"]).with_name("geometry_manifest.json").exists()
@@ -217,7 +217,7 @@ def test_graphics_failure_without_alarm_preserves_generated_ids(runner, isolated
     def broken(*args, **kwargs):
         raise RuntimeError("graphics unavailable")
 
-    monkeypatch.setattr("agentcad.render.render_shape", broken)
+    monkeypatch.setattr("evolve.render.render_shape", broken)
     saved = _save(runner, isolated_dir, "show_object(Box(10,20,5))", extra=["--render", "iso"])
     assert saved["status"] == saved["core"]["status"] == "success"
     assert saved["artifacts"]["renders"]["status"] == "failed"
@@ -231,7 +231,7 @@ def test_dry_invalid_and_failed_runs_do_not_issue_ids(runner, isolated_dir, monk
     def unexpected(*args, **kwargs):
         pytest.fail("No valid saved STEP was committed; IDs must not be issued")
 
-    monkeypatch.setattr("agentcad.geometry_manifest.create_manifest", unexpected)
+    monkeypatch.setattr("evolve.geometry_manifest.create_manifest", unexpected)
     dry = _save(runner, isolated_dir, "show_object(Box(10,20,5))", extra=["--dry-run"])
     assert dry["artifact_created"] is False
     (isolated_dir / "edit.py").write_text("show_object(Box(10,20,5))\nraise RuntimeError('execution failed')", encoding="utf-8")

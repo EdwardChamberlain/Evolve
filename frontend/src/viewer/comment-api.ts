@@ -23,7 +23,7 @@ export function setCommentStatus(message: string) {
 }
 
 export async function reviewFetch(path: string, options: RequestInit = {}) {
-  const headers: Record<string, string> = { 'X-AgentCAD-Review-Token': reviewToken };
+  const headers: Record<string, string> = { 'X-Evolve-Review-Token': reviewToken };
   if (options.body) headers['Content-Type'] = 'application/json';
   const writing = options.method === 'POST';
   if (writing) state.reviewWrites++;
@@ -32,7 +32,7 @@ export async function reviewFetch(path: string, options: RequestInit = {}) {
     try {
       response = await fetch(reviewBase + path, { ...options, headers });
     } catch (_) {
-      throw new Error('Cannot reach local review service. Restart it with `agentcad viewer open` and retry.');
+      throw new Error('Cannot reach local review service. Restart it with `evolve viewer open` and retry.');
     }
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.message || payload.error || `Review request failed (${response.status})`);

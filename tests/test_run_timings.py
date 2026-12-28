@@ -9,7 +9,7 @@ split and the heartbeat elapsed suffix.
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _run(runner, isolated_dir, source, label, extra=()):
@@ -52,7 +52,7 @@ def test_contact_check_time_is_visible_within_metrics(runner, isolated_dir):
 def test_heartbeats_carry_elapsed_seconds(runner, isolated_dir):
     result = _run(runner, isolated_dir, "show_object(Box(10, 20, 5))", "beat")
     assert result.exit_code == 0, result.output
-    lines = [l for l in result.stderr.splitlines() if l.startswith("[agentcad] ")]
+    lines = [l for l in result.stderr.splitlines() if l.startswith("[evolve] ")]
     assert any("running script" in l for l in lines)
     assert any("writing STEP" in l for l in lines)
     assert any("validating the written STEP" in l for l in lines)
@@ -60,7 +60,7 @@ def test_heartbeats_carry_elapsed_seconds(runner, isolated_dir):
 
 
 def test_delivered_validation_timings_survive_a_parse_failure(tmp_path):
-    from agentcad.core_build import validate_delivered_step
+    from evolve.core_build import validate_delivered_step
     bad = tmp_path / "bad.step"
     bad.write_text("ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n")
     timings = {}

@@ -1,17 +1,17 @@
 from click.testing import CliRunner
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def test_cli_group_exists(runner):
     result = runner.invoke(cli, ["--help"])
-    assert "agentcad" in result.output
+    assert "evolve" in result.output
     assert result.exit_code == 0
 
 
 def test_help_flag(runner):
     result = runner.invoke(cli, ["--help"])
     assert result.exit_code == 0
-    assert "agentcad" in result.output
+    assert "evolve" in result.output
 
 
 def test_init_subcommand_registered(runner):

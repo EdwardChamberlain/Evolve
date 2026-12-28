@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from agentcad.viewer import state as live
+from evolve.viewer import state as live
 
 
 def version(root, number, *, ready=True):
@@ -32,7 +32,7 @@ def version(root, number, *, ready=True):
 
 @pytest.fixture
 def service(tmp_path, monkeypatch):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(tmp_path / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(tmp_path / "runtime"))
     yield
     live.stop_service()
 
@@ -217,7 +217,7 @@ def test_service_status_waits_for_config_write(service):
 def test_shutdown_handles_health_response_truncated_by_disconnect(tmp_path, monkeypatch):
     from http.client import IncompleteRead
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(tmp_path / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(tmp_path / "runtime"))
     config = {**live.configuration(), "port": 12345}
     live.atomic_write_json(live.runtime_dir() / "config.json", config)
     routes = []
@@ -244,7 +244,7 @@ def test_service_crash_releases_ownership_and_keeps_url(service, tmp_path):
     original = live.open_project(root, lambda _: True)["url"]
     live.stop_service()
     # Own this exact child, so a simulated crash cannot touch another daemon.
-    child = subprocess.Popen([sys.executable, "-m", "agentcad.viewer.service"],
+    child = subprocess.Popen([sys.executable, "-m", "evolve.viewer.service"],
                              env=os.environ.copy(), stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL)
     try:
@@ -275,7 +275,7 @@ def test_incompatible_protocol_requires_explicit_action(service, monkeypatch):
 
 
 def test_new_cli_stops_running_protocol_three_viewer_and_reopens(service, tmp_path, monkeypatch, runner):
-    from agentcad.cli import cli
+    from evolve.cli import cli
 
     root = tmp_path / "model"
     live.publish(root, version(root, 1), started_ns=1)
@@ -283,8 +283,8 @@ def test_new_cli_stops_running_protocol_three_viewer_and_reopens(service, tmp_pa
     # Run the stable health/stop control API in a separate process advertising
     # the pre-upgrade protocol. The client remains on the new protocol.
     child = subprocess.Popen(
-        [sys.executable, "-c", "from agentcad.viewer import state as live; "
-         "live.PROTOCOL = 3; from agentcad.viewer.service import main; main()"],
+        [sys.executable, "-c", "from evolve.viewer import state as live; "
+         "live.PROTOCOL = 3; from evolve.viewer.service import main; main()"],
         env=os.environ.copy(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     try:
@@ -295,7 +295,7 @@ def test_new_cli_stops_running_protocol_three_viewer_and_reopens(service, tmp_pa
         config = live.configuration()
         state = live.service_status(require_protocol=False)
         assert state["running"] and state["protocol"] == 3
-        with pytest.raises(live.ViewerUnavailable, match="agentcad viewer stop"):
+        with pytest.raises(live.ViewerUnavailable, match="evolve viewer stop"):
             live.service_status()
 
         # A stale/wrong secret does not authorize stopping the listener.
@@ -316,7 +316,7 @@ def test_new_cli_stops_running_protocol_three_viewer_and_reopens(service, tmp_pa
         child.wait(timeout=5)
         assert live.service_status()["protocol"] == live.PROTOCOL
 
-        # Live shell and favicon endpoints expose the inline AgentCAD AC SVG favicon.
+        # Live shell and favicon endpoints expose the inline Evolve AC SVG favicon.
         with urlopen(live_url, timeout=5) as resp:
             shell_html = resp.read().decode("utf-8")
         assert '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,' in shell_html
@@ -324,7 +324,7 @@ def test_new_cli_stops_running_protocol_three_viewer_and_reopens(service, tmp_pa
             with urlopen(f"http://127.0.0.1:{config['port']}{icon_path}", timeout=5) as resp:
                 assert resp.status == 200
                 assert resp.headers.get_content_type() == "image/svg+xml"
-                assert b"AgentCAD AC logo" in resp.read()
+                assert b"Evolve AC logo" in resp.read()
     finally:
         if child.poll() is None:
             child.kill()
@@ -339,13 +339,13 @@ def post(url, payload, **headers):
 
 
 def test_a_person_approves_and_withdraws_a_version(service, tmp_path, monkeypatch, runner):
-    from agentcad import reviews
-    from agentcad.cli import cli
+    from evolve import reviews
+    from evolve.cli import cli
 
     root = tmp_path / "model"
     live.publish(root, version(root, 1), started_ns=1)
     url = live.open_project(root, lambda url: True)["url"]
-    token = {"X-AgentCAD-Review-Token": live.project_token(root)}
+    token = {"X-Evolve-Review-Token": live.project_token(root)}
 
     with pytest.raises(HTTPError) as caught:
         post(url + "review/approve", {"version": 1, "approved": True})
@@ -359,7 +359,7 @@ def test_a_person_approves_and_withdraws_a_version(service, tmp_path, monkeypatc
     saved = post(url + "review/approve", {"version": 1, "approved": True}, **token)
     assert [item["version"] for item in saved["approvals"]] == [1]
     assert json.loads(read(url + "revisions"))["revisions"][0]["approved"] is True
-    (root / "agentcad.json").write_text(json.dumps({"name": "model", "versions": []}))
+    (root / "evolve.json").write_text(json.dumps({"name": "model", "versions": []}))
     monkeypatch.chdir(root)
     listed = json.loads(runner.invoke(cli, ["review", "list"]).stdout)
     assert [item["version"] for item in listed["approvals"]] == [1]

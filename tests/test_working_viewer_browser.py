@@ -6,8 +6,8 @@ import time
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.viewer import state as live
+from evolve.cli import cli
+from evolve.viewer import state as live
 
 SOURCE = """length=60
 plate=Box(length,30,6)-Pos(-20,0,0)*Cylinder(3,12)-Pos(20,0,0)*Cylinder(3,12)
@@ -24,11 +24,11 @@ QUIET = ["--no-preview", "--no-view", "--no-diff", "--no-daemon"]
 def test_candidate_follow_pin_diagnostics_and_acceptance(
     engine, runner, isolated_dir, monkeypatch
 ):
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
 
     def invoke(args, code=0):
         result = runner.invoke(cli, args)
@@ -68,7 +68,7 @@ def test_candidate_follow_pin_diagnostics_and_acceptance(
                 )
 
             frame = displayed(accepted)
-            camera = frame.evaluate("window.agentcadViewer.captureState()")
+            camera = frame.evaluate("window.evolveViewer.captureState()")
             requirements = isolated_dir / "checks.json"
             requirements.write_text(
                 json.dumps(
@@ -94,7 +94,7 @@ def test_candidate_follow_pin_diagnostics_and_acceptance(
                 page.locator("#status").get_attribute("data-accepted-revision")
                 == accepted
             )
-            transferred = frame.evaluate("window.agentcadViewer.captureState()")
+            transferred = frame.evaluate("window.evolveViewer.captureState()")
             assert transferred["autoRotate"] is False
             assert transferred["position"] == pytest.approx(camera["position"])
             page.click("#evidence-toggle")
@@ -155,10 +155,10 @@ def test_candidate_follow_pin_diagnostics_and_acceptance(
 @pytest.mark.browser
 @pytest.mark.timeout(60)
 def test_evidence_ignores_old_baseline_response_and_refreshes_after_reopen():
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
-    from agentcad.viewer.snapshot import built_file
+    from evolve.viewer.snapshot import built_file
 
     selected = "r_" + "1" * 32
     baseline = {"revision_id": "r_" + "2" * 32, "version": 1}
@@ -253,11 +253,11 @@ def test_evidence_ignores_old_baseline_response_and_refreshes_after_reopen():
 def test_ordinary_edit_restores_standard_page_and_keeps_explicit_pin(
     runner, isolated_dir, monkeypatch
 ):
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
 
     def invoke(args):
         result = runner.invoke(cli, args)

@@ -55,7 +55,7 @@ def test_containment_is_overlap():
 
 
 def test_pair_budget_is_explicit(monkeypatch):
-    import agentcad.part_overlap as overlap
+    import evolve.part_overlap as overlap
     actual = overlap.bounded_overlaps
     monkeypatch.setattr(overlap, 'bounded_overlaps', lambda shapes,pairs: actual(shapes,pairs,max_pairs=1))
     _, parts, warnings = diagnose([box(0),box(2),box(1)])
@@ -91,7 +91,7 @@ def test_completed_pairs_survive_timeout(monkeypatch):
     import json
     import subprocess
     from pathlib import Path
-    from agentcad.part_overlap import bounded_overlaps
+    from evolve.part_overlap import bounded_overlaps
     def timeout(argv,**kwargs):
         root=Path(argv[-1])
         (root/'results.jsonl').write_text(json.dumps({'pair':[0,1],'status':'complete','volume_mm3':4,'volume_tolerance_mm3':1e-6})+'\n{"pair":')
@@ -102,8 +102,8 @@ def test_completed_pairs_survive_timeout(monkeypatch):
     assert result[(0,2)]['reason']=='timeout'
 
 
-def test_worker_does_not_import_an_authored_package_named_agentcad(isolated_dir):
-    local=isolated_dir/'agentcad'
+def test_worker_does_not_import_an_authored_package_named_evolve(isolated_dir):
+    local=isolated_dir/'evolve'
     local.mkdir()
     (local/'__init__.py').write_text('raise RuntimeError("authored package must not be imported by diagnostic worker")')
     _,parts,_=diagnose([box(0),box(1)])

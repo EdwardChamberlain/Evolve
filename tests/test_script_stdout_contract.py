@@ -3,7 +3,7 @@
 CAD scripts print debug values, write to fd 1 directly, spawn child
 processes, or use ``sys.stdout.buffer``. CliRunner only sees Python-level
 ``sys.stdout``, so these tests run real processes and parse the complete
-stdout: the CLI for ``agentcad run``, and a real stdio session for the MCP
+stdout: the CLI for ``evolve run``, and a real stdio session for the MCP
 server, whose protocol stream must stay intact.
 """
 
@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 
-import agentcad
-from agentcad.mcp.server import _invoke
-from agentcad.native_io import capture_stdout
+import evolve
+from evolve.mcp.server import _invoke
+from evolve.native_io import capture_stdout
 
-_SRC = str(Path(agentcad.__file__).resolve().parents[1])
+_SRC = str(Path(evolve.__file__).resolve().parents[1])
 
 _WRITES = {
     "print": 'print("print debug")\n',
@@ -50,14 +50,14 @@ if os.name != "nt":
 def _env():
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [_SRC, env.get("PYTHONPATH")]))
-    env["AGENTCAD_NO_LOG"] = "1"
-    env.pop("AGENTCAD_DAEMON", None)
+    env["EVOLVE_NO_LOG"] = "1"
+    env.pop("EVOLVE_DAEMON", None)
     return env
 
 
 def _cli(*args, cwd):
     return subprocess.run(
-        [sys.executable, "-m", "agentcad", *args],
+        [sys.executable, "-m", "evolve", *args],
         capture_output=True, text=True, cwd=str(cwd), env=_env(), timeout=300,
     )
 
@@ -126,7 +126,7 @@ def test_mcp_stdio_session_survives_script_output(project):
         + "show_object(Box(1, 2, 3))\n"
     )
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "agentcad.mcp"], env=_env(),
+        command=sys.executable, args=["-m", "evolve.mcp"], env=_env(),
     )
 
     async def call_run():
@@ -152,7 +152,7 @@ def test_isolate_protocol_stdout_moves_stray_fd_writes_to_stderr():
     original stdout."""
     snippet = (
         "import os, subprocess, sys\n"
-        "from agentcad.mcp.server import isolate_protocol_stdout\n"
+        "from evolve.mcp.server import isolate_protocol_stdout\n"
         "isolate_protocol_stdout()\n"
         "os.write(1, b'stray fd write\\n')\n"
         "subprocess.run([sys.executable, '-c', 'print(\"stray child\")'], check=True)\n"
@@ -175,7 +175,7 @@ def test_silence_native_stdout_flushes_buffered_c_output_to_stderr():
     before fd 1 is restored, not surface after the command's JSON."""
     snippet = (
         "import ctypes, json\n"
-        "from agentcad.native_io import silence_native_stdout\n"
+        "from evolve.native_io import silence_native_stdout\n"
         "with silence_native_stdout():\n"
         "    ctypes.CDLL(None).printf(b'occt diagnostic\\n')\n"
         "print(json.dumps({'status': 'success'}))\n"

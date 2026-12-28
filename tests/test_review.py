@@ -6,11 +6,11 @@ import urllib.request
 
 import pytest
 
-from agentcad import reviews
-from agentcad.cli import cli
-from agentcad.viewer import state as live
-from agentcad.viewer.snapshot import read_payload, write_snapshot
-from agentcad.reviews import (
+from evolve import reviews
+from evolve.cli import cli
+from evolve.viewer import state as live
+from evolve.viewer.snapshot import read_payload, write_snapshot
+from evolve.reviews import (
     create_comment,
     delete_draft_comment,
     get_comment,
@@ -44,7 +44,7 @@ def test_review_store_lifecycle(isolated_dir):
     assert comment["status"] == "draft"
     assert comment["author"] == "human"
     assert comment["anchor"]["point_mm"] == [10.0, 2.0, 3.0]
-    assert comment["screenshot"] == ".agentcad/reviews/screenshots/C1.jpg"
+    assert comment["screenshot"] == ".evolve/reviews/screenshots/C1.jpg"
     assert (isolated_dir / comment["screenshot"]).read_bytes() == b"abc"
 
     batch = submit_drafts(isolated_dir)
@@ -178,7 +178,7 @@ def test_review_cli_and_context_discovery(runner, isolated_dir):
     context = json.loads(runner.invoke(cli, ["context"]).stdout)
     assert context["open_review_comments"] == 1
     assert context["pending_review_batch"] == "R1"
-    assert context["review_next_action"] == "agentcad review list --status open"
+    assert context["review_next_action"] == "evolve review list --status open"
 
     listed = json.loads(runner.invoke(cli, ["review", "list", "--status", "open"]).stdout)
     assert listed["count"] == 1
@@ -201,7 +201,7 @@ def test_cli_default_list_omits_unsent_drafts(runner, isolated_dir):
 def test_review_mark_addressed_requires_saved_version(runner, isolated_dir):
     init = runner.invoke(cli, ["init", "--name", "reviewed"])
     assert init.exit_code == 0
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [{
         "version": 2, "label": "fixed", "status": "success", "path": "v2_fixed/"
@@ -221,7 +221,7 @@ def test_review_mark_addressed_requires_saved_version(runner, isolated_dir):
 def test_agent_cli_can_reply_resolve_and_reopen(runner, isolated_dir):
     init = runner.invoke(cli, ["init", "--name", "reviewed"])
     assert init.exit_code == 0
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [{
         "version": 2, "label": "fixed", "status": "success", "path": "v2_fixed/"
@@ -254,7 +254,7 @@ def test_agent_cli_can_reply_resolve_and_reopen(runner, isolated_dir):
 
 def test_agent_cli_can_initiate_part_comments(runner, isolated_dir):
     assert runner.invoke(cli, ["init", "--name", "reviewed"]).exit_code == 0
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [
         {"version": 1, "label": "first", "status": "success", "path": "v1_first/"},
@@ -307,7 +307,7 @@ def test_agent_cli_can_initiate_part_comments(runner, isolated_dir):
 
 def test_agent_comment_previous_scope_requires_a_predecessor(runner, isolated_dir):
     assert runner.invoke(cli, ["init", "--name", "reviewed"]).exit_code == 0
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [
         {"version": 1, "label": "first", "status": "success", "path": "v1_first/"},
@@ -346,7 +346,7 @@ def _review_request(url, token, route="comments", payload=None, **headers):
     request = urllib.request.Request(
         url + "review/" + route,
         data=json.dumps(payload).encode() if payload is not None else None,
-        headers={"X-AgentCAD-Review-Token": token, "Content-Type": "application/json", **headers},
+        headers={"X-Evolve-Review-Token": token, "Content-Type": "application/json", **headers},
     )
     with urllib.request.urlopen(request, timeout=3) as response:
         return json.load(response)
@@ -378,7 +378,7 @@ def test_live_service_review_threads_and_project_isolation(isolated_dir):
 
 @pytest.mark.parametrize("headers", [
     {"Origin": "https://example.com"}, {"Host": "example.com"},
-    {"Sec-Fetch-Site": "cross-site"}, {"X-AgentCAD-Review-Token": ""},
+    {"Sec-Fetch-Site": "cross-site"}, {"X-Evolve-Review-Token": ""},
 ])
 def test_review_service_rejects_untrusted_writes(isolated_dir, headers):
     url, token = _registered_project(isolated_dir)
@@ -401,7 +401,7 @@ def test_review_service_rejects_invalid_payloads(isolated_dir, payload):
 
 
 def test_reviews_follow_build_directory_from_nested_source(runner, isolated_dir, monkeypatch):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "./build"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "./build"\n')
     assert runner.invoke(cli, ["init", "--name", "configured"]).exit_code == 0
     build = isolated_dir / "build"
     create_comment(build, _surface_payload(), actor="agent")
@@ -417,7 +417,7 @@ def test_reviews_follow_build_directory_from_nested_source(runner, isolated_dir,
     replied = runner.invoke(cli, ["review", "reply", "C1", "--message", "Recorded"])
     assert replied.exit_code == 0, replied.output
     assert len(get_comment(build, "C1")["replies"]) == 1
-    assert not (nested / ".agentcad/reviews").exists()
+    assert not (nested / ".evolve/reviews").exists()
     other = isolated_dir / "other"
     assert runner.invoke(cli, ["init", "--build-dir", str(other)]).exit_code == 0
     result = runner.invoke(cli, ["review", "--build-dir", str(other), "list"])

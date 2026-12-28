@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from agentcad.view_spec import ALL_VIEWS, NAMED_VIEWS, parse_view_spec
+from evolve.view_spec import ALL_VIEWS, NAMED_VIEWS, parse_view_spec
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def recorded_step(isolated_dir):
     (version / "meta.json").write_text(json.dumps({
         "status": "success", "outputs": {"step": "v1_first/output.step"},
     }))
-    (isolated_dir / "agentcad.json").write_text(json.dumps({
+    (isolated_dir / "evolve.json").write_text(json.dumps({
         "name": "validation", "runtime": "build123d", "current": "first",
         "versions": [{"version": 1, "label": "first", "status": "success", "path": "v1_first/"}],
     }))
@@ -58,13 +58,13 @@ import sys
 
 class NoCAD(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] in {{'nanocct', 'build123d'}} or fullname == 'agentcad.render':
+        if fullname.split('.')[0] in {{'nanocct', 'build123d'}} or fullname == 'evolve.render':
             raise AssertionError('Imported CAD/renderer: ' + fullname)
 
 sys.meta_path.insert(0, NoCAD())
 from click.testing import CliRunner
-from agentcad.cli import cli
-render = importlib.import_module('agentcad.commands.render')
+from evolve.cli import cli
+render = importlib.import_module('evolve.commands.render')
 
 def forbidden(*args, **kwargs):
     raise AssertionError('Reached missing-path recovery or daemon routing/startup')
@@ -77,7 +77,7 @@ assert result.exit_code == 1, (result.output, result.exception)
 payload = json.loads(result.stdout)
 assert payload['command'] == 'render' and payload['status'] == 'error', payload
 assert {expected!r} in payload['message'], payload
-assert payload['next_actions'] == ['agentcad render --help'], payload
+assert payload['next_actions'] == ['evolve render --help'], payload
 for action in payload['next_actions']:
     followed = CliRunner().invoke(cli, shlex.split(action)[1:])
     assert followed.exit_code == 0, (followed.output, followed.exception)
@@ -90,7 +90,7 @@ assert not any(name.split('.')[0] in {{'nanocct', 'build123d'}} for name in sys.
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert not list(isolated_dir.rglob("*.png"))
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["current"] == "first"
+    assert json.loads((isolated_dir / "evolve.json").read_text())["current"] == "first"
 
 
 @pytest.mark.parametrize("spec, expected", [
@@ -106,7 +106,7 @@ def test_lightweight_parser_preserves_view_syntax(spec, expected):
 
 
 def test_renderer_reexports_lightweight_parser_and_matches_view_names():
-    from agentcad import render
+    from evolve import render
     assert render.parse_view_spec is parse_view_spec
     assert render.NAMED_VIEWS == set(render.VIEWS) == NAMED_VIEWS
     assert render.ALL_VIEWS == ALL_VIEWS

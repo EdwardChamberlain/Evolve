@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 SIMPLE_BOX_SCRIPT = """\
@@ -21,7 +21,7 @@ def _init_project(runner):
 
 
 def _create_step(runner, isolated_dir):
-    """Create a version directory with a STEP file via agentcad run."""
+    """Create a version directory with a STEP file via evolve run."""
     _init_project(runner)
     path = isolated_dir / "script.py"
     path.write_text(SIMPLE_BOX_SCRIPT)
@@ -223,19 +223,19 @@ def test_render_json_response(runner, isolated_dir):
 def test_render_unavailable_returns_actionable_json(
     runner, isolated_dir, monkeypatch
 ):
-    from agentcad.render import RenderUnavailableError
+    from evolve.render import RenderUnavailableError
 
     step_path = isolated_dir / "model.step"
     step_path.write_text("placeholder")
     monkeypatch.setattr(
-        "agentcad.step_io.load_cad_shape",
+        "evolve.step_io.load_cad_shape",
         lambda _path: object(),
     )
 
     def fail_render(*_args, **_kwargs):
         raise RenderUnavailableError("X11 display unavailable")
 
-    monkeypatch.setattr("agentcad.render.render_shape", fail_render)
+    monkeypatch.setattr("evolve.render.render_shape", fail_render)
     result = runner.invoke(cli, [
         "render", str(step_path), "--view", "iso", "--no-daemon",
     ])
@@ -343,18 +343,18 @@ def test_render_invalid_focus_error(runner, isolated_dir):
 # --- Daemon routing (#177) ---
 
 def test_render_routes_through_daemon_when_available(runner, isolated_dir, monkeypatch):
-    """`agentcad render` routes through the daemon when one is running,
+    """`evolve render` routes through the daemon when one is running,
     stamping `via: daemon` on the JSON output. Issue #177 — without this,
-    a workflow that runs `agentcad run` then `agentcad render` pays the
+    a workflow that runs `evolve run` then `evolve render` pays the
     OCP startup cost twice."""
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     daemon_output = json.dumps({
         "command": "render",
         "status": "success",
         "renders": {"iso": "v1/iso.png"},
     })
     monkeypatch.setattr(
-        "agentcad.daemon.send_request",
+        "evolve.daemon.send_request",
         lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
     )
     # The client checks existence; the daemon mock handles parsing.
@@ -367,7 +367,7 @@ def test_render_routes_through_daemon_when_available(runner, isolated_dir, monke
 
 
 def test_render_forwards_size_and_msaa_to_daemon(runner, isolated_dir, monkeypatch):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     requests = []
 
     def _capture(request, **_kwargs):
@@ -382,7 +382,7 @@ def test_render_forwards_size_and_msaa_to_daemon(runner, isolated_dir, monkeypat
             }),
         }
 
-    monkeypatch.setattr("agentcad.daemon.send_request", _capture)
+    monkeypatch.setattr("evolve.daemon.send_request", _capture)
     (isolated_dir / "any.step").write_text("daemon reads this file")
     result = runner.invoke(cli, [
         "render", "any.step", "--view", "iso", "--size", "2400x1800",
@@ -406,17 +406,17 @@ def test_render_direct_no_via_field(runner, isolated_dir):
 
 def test_render_no_daemon_flag_skips_routing(runner, isolated_dir, monkeypatch):
     """--no-daemon bypasses daemon routing even when a daemon is reachable."""
-    # Set up the STEP file directly (not via agentcad run, which would also
+    # Set up the STEP file directly (not via evolve run, which would also
     # interact with the daemon fork logic and trigger send_request itself).
     step_path = _create_standalone_step(isolated_dir)
 
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     calls: list[tuple] = []
 
     def _track(*a, **kw):
         calls.append((a, kw))
         return None  # Simulate "no daemon reachable"
-    monkeypatch.setattr("agentcad.daemon.send_request", _track)
+    monkeypatch.setattr("evolve.daemon.send_request", _track)
 
     result = runner.invoke(cli, ["render", str(step_path), "--view", "iso", "--no-daemon"])
     assert result.exit_code == 0, result.stdout

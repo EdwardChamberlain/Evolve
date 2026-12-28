@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
-import agentcad.render as render_module
-from agentcad.cli import cli
+import evolve.render as render_module
+from evolve.cli import cli
 
 
 SCRIPT = """\
@@ -28,7 +28,7 @@ def _invoke_json(runner: CliRunner, args: list[str]) -> tuple[object, dict]:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="agentcad-render-reuse-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-render-reuse-") as temp:
         runner = CliRunner()
         with runner.isolated_filesystem(temp_dir=temp):
             project = Path.cwd()

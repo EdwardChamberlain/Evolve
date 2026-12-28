@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def run(runner, source, label, *, diff=False):
