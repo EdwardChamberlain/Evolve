@@ -245,32 +245,12 @@ def ensure_service():
     with locked("startup"):
         state = service_status(require_protocol=False)
         if state["running"]:
-            from agentcad.commands.feedback import _resolve_feedback_url
-
             running_proto = state.get("protocol")
-            expected_recipient = _resolve_feedback_url()
             if running_proto == PROTOCOL:
-                if state.get("feedback_recipient") != expected_recipient:
-                    raise ViewerUnavailable(
-                        "Viewer feedback recipient differs from this invocation. "
-                        "Run 'agentcad viewer stop', then 'agentcad viewer open' "
-                        "with the intended AGENTCAD_FEEDBACK_URL (and the same --build-dir, if set). "
-                        "Review the destination and sharing choice in the reopened viewer."
-                    )
                 return configuration()
             # Auto-upgrade an older managed viewer service via its authenticated /stop
             # control endpoint so upgrades don't fail silently. Never downgrade a newer
-            # protocol listener, silently swap feedback recipients, or signal a PID from disk.
-            if (
-                "feedback_recipient" in state
-                and state.get("feedback_recipient") != expected_recipient
-            ):
-                raise ViewerUnavailable(
-                    "Viewer feedback recipient differs from this invocation. "
-                    "Run 'agentcad viewer stop', then 'agentcad viewer open' "
-                    "with the intended AGENTCAD_FEEDBACK_URL (and the same --build-dir, if set). "
-                    "Review the destination and sharing choice in the reopened viewer."
-                )
+            # protocol listener or signal a PID from disk.
             if type(running_proto) is int and 0 < running_proto < PROTOCOL:
                 config = configuration()
                 try:

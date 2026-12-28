@@ -69,7 +69,7 @@ def test_docs_lists_sections(runner):
     assert "inspect" in sections
     assert "parts" in sections
     assert "review" in sections
-    assert "feedback" in sections
+    assert not {"account", "cloud", "feedback"} & set(sections)
     assert "recovery" in sections
 
 
@@ -100,7 +100,7 @@ def test_docs_commands_section(runner):
     content = data["content"]
     for cmd in [
         "init", "run", "render", "measure", "check-spec", "parts",
-        "context", "recover", "review", "docs", "diff", "feedback",
+        "context", "recover", "review", "docs", "diff",
     ]:
         assert cmd in content
     assert "part review viewers" in content

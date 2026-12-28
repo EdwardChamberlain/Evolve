@@ -106,10 +106,7 @@ an explicit error. Request a fresh report/image for new evidence; retrieval
 never regenerates an old reference or repeats CAD work.
 
 This works over a tool connection to the process running AgentCAD, including
-stdio forwarded to another machine. It does not add a hosted MCP endpoint or
-extend the separate `cloud_*` HTTPS service. Its deployed inspection API still
-has its own capabilities. The full cloud/remote capability matrix remains
-separate release work.
+stdio forwarded to another machine.
 
 ## Older face-normal measurements
 

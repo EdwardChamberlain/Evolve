@@ -84,7 +84,6 @@ iframe.pending { opacity: 0; pointer-events: none; }
 .side-panel p, .side-panel label { display: block; margin: 10px 0; overflow-wrap: anywhere; }
 .side-panel h3 { margin-top: 18px; }
 .side-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
-#feedback-payload { width: 100%; height: 220px; margin-top: 10px; font: 12px ui-monospace, monospace; white-space: pre; overflow: auto; }
 
 @media (prefers-reduced-motion: no-preference) {
   .turn.claude i, #building i { animation: pulse 1.6s ease-in-out infinite; }

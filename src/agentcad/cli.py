@@ -15,14 +15,11 @@ from agentcad.viewer import ViewerUnavailable
 from agentcad.session_log import SessionLogger
 from agentcad.commands.check_spec import check_spec
 from agentcad.commands.changes import changes
-from agentcad.commands.cloud import cloud
-from agentcad.commands.account import account
 from agentcad.commands.context import context
 from agentcad.commands.daemon_cmd import daemon
 from agentcad.commands.diff import diff
 from agentcad.commands.docs import docs
 from agentcad.commands.export_cmd import export_cmd
-from agentcad.commands.feedback import feedback
 from agentcad.commands.import_cmd import import_cmd
 from agentcad.commands.init import init
 from agentcad.commands.instructions import instructions
@@ -36,7 +33,6 @@ from agentcad.commands.promote import promote
 from agentcad.commands.review import review_cmd
 from agentcad.commands.run import _OUTPUT_DEPRECATION, candidate_scripts, run
 from agentcad.commands.skill import skill
-from agentcad.commands.subscribe import subscribe
 from agentcad.commands.view import view
 from agentcad.commands.viewer import viewer
 
@@ -319,8 +315,7 @@ COMMAND REFERENCE: PROJECT AND INTEGRATIONS
   agentcad docs [SECTION]
     Read the full built-in documentation or one section. Useful sections include
     quickstart, preamble, commands, workflow, recovery, render, measure,
-    check-spec, inspect, parts, editing, helpers, patterns, porting, feedback,
-    and mcp.
+    check-spec, inspect, parts, editing, helpers, patterns, porting, and mcp.
 
   agentcad instructions install
     Install or refresh the full agent guide in AGENTS.md/CLAUDE.md so future
@@ -331,23 +326,6 @@ COMMAND REFERENCE: PROJECT AND INTEGRATIONS
     Install or refresh the Claude Code skill in the current project (also run
     by `agentcad init` by default), or return its content as JSON for another
     agent integration.
-
-  agentcad feedback
-  agentcad feedback --template --output feedback.md
-  agentcad feedback --file feedback.md [--local-only | --send]
-  agentcad feedback "MESSAGE" [--local-only | --send]
-  agentcad feedback "MESSAGE" --diagnostics [--max-entries N]
-  agentcad feedback --send-diagnostics reviewed.json --send
-    Record quick notes or guided reports locally. The human can enable/revoke
-    brief observation + version sharing in the viewer's Feedback sharing panel.
-    --send is for a human-requested one-off upload; no diagnostics are attached.
-    --diagnostics previews the complete LOCAL payload for review and redaction.
-    --send-diagnostics requires explicit human authorization of that payload.
-    --local-only suppresses automatic sharing. --file - reads stdin.
-    Explicit --template without --output exports Markdown rather than JSON.
-
-  agentcad subscribe EMAIL
-    Request product updates. Subscription uses email confirmation (double opt-in).
 
 JSON RESPONSE CONTRACT
   Agent-facing command results are JSON with "command" and "status" keys.
@@ -966,7 +944,7 @@ class _LoggingGroup(click.Group):
             return
         # Find the subcommand name and args
         cmd_name = ctx.invoked_subcommand
-        if not cmd_name or cmd_name in ("feedback", "subscribe", "cloud", "account", "changes"):
+        if not cmd_name or cmd_name == "changes":
             return
         if ctx.meta.get("working_viewer_status"):
             return
@@ -1004,16 +982,13 @@ def cli():
     """agentcad — CLI CAD tool for AI agents. Command results are JSON."""
 
 
-cli.add_command(account)
 cli.add_command(context)
 cli.add_command(check_spec)
 cli.add_command(changes)
-cli.add_command(cloud)
 cli.add_command(daemon)
 cli.add_command(diff)
 cli.add_command(docs)
 cli.add_command(export_cmd)
-cli.add_command(feedback)
 cli.add_command(import_cmd)
 cli.add_command(init)
 cli.add_command(instructions)
@@ -1026,7 +1001,6 @@ cli.add_command(promote)
 cli.add_command(review_cmd)
 cli.add_command(run)
 cli.add_command(skill)
-cli.add_command(subscribe)
 cli.add_command(view)
 cli.add_command(views)
 cli.add_command(section)

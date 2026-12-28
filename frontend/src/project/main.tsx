@@ -4,7 +4,6 @@ import { StrictMode } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { byId, isTyping } from '../viewer/dom';
-import { FeedbackPanel } from './feedback';
 import { EvidencePanel } from './evidence';
 import { BuildError, Header } from './header';
 import { Revisions } from './revisions';
@@ -16,7 +15,7 @@ const show = (id: string, content: ReactNode) =>
 show('header', <Header />);
 show('build-error', <BuildError />);
 show('revisions', <Revisions />);
-show('panels', <><EvidencePanel /><FeedbackPanel /></>);
+show('panels', <EvidencePanel />);
 startSession();
 
 // The model is in a frame; shortcuts should work wherever the focus is.

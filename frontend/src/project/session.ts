@@ -3,7 +3,6 @@
  * shows that build's viewer in a frame, carrying the engineer's view across.
  */
 import { refresh } from '../shared/store';
-import { feedbackPolicyLoaded, loadFeedbackPolicy } from './feedback';
 
 export interface Build {
   artifact?: string;
@@ -622,7 +621,6 @@ async function poll({ allowArchived = false } = {}) {
     if (requestedPin !== pinnedRevision || requestedView !== pinnedView || requestedVersion !== pinnedVersion) {
       nextDelay = 0;
     } else {
-      const wasOffline = connectionState !== 'live';
       latestState = result;
       connectionState = 'live';
       archivedReason = '';
@@ -633,7 +631,6 @@ async function poll({ allowArchived = false } = {}) {
       }
       refreshRevisions();
       if (evidenceOpen) loadEvidence();
-      if (wasOffline && !feedbackPolicyLoaded()) loadFeedbackPolicy();
       const latest = result.latest?.artifact ? { ...result.latest, artifact: result.latest.artifact } : null;
       if (pending && latest && pending.source !== sourceOf(latest)) discardPending('');
       if (latest && sourceOf(latest) !== current?.source && !pending) load(latest);
@@ -661,7 +658,6 @@ async function poll({ allowArchived = false } = {}) {
 }
 
 export function startSession() {
-  loadFeedbackPolicy();
   poll();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

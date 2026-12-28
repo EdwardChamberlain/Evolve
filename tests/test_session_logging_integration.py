@@ -49,19 +49,13 @@ def test_logged_entry_has_args(runner, isolated_dir):
     assert entries[0]["args"]["argv"] is not None
 
 
-def test_feedback_reads_auto_logged_session(runner, isolated_dir):
-    """End-to-end: run commands, then feedback bundles them."""
+def test_commands_are_logged_in_order(runner, isolated_dir):
     runner.invoke(cli, ["init", "--name", "testproj"])
     runner.invoke(cli, ["context"])
 
-    result = runner.invoke(cli, ["feedback", "init was smooth"])
-    assert result.exit_code == 0
-
-    output = json.loads(result.stdout)
-    # Should include the 2 auto-logged entries
-    assert len(output["bundle"]["session_log"]) == 2
-    assert output["bundle"]["session_log"][0]["command"] == "init"
-    assert output["bundle"]["session_log"][1]["command"] == "context"
+    from agentcad.session_log import SessionLogger
+    entries = SessionLogger(isolated_dir).get_recent(10)
+    assert [entry["command"] for entry in entries] == ["init", "context"]
 
 
 def test_cli_logs_actual_invocation_args(runner, isolated_dir, monkeypatch):

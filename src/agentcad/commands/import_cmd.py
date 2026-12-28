@@ -1164,8 +1164,7 @@ def _emit_non_tier0(file: str, detection: dict) -> None:
                 f"Format '{fmt}' is recognized but not in agentcad's v0 import scope."
             ),
             "suggestion": (
-                "Convert to STEP (lossless for B-rep formats) or run "
-                "`agentcad feedback` if support would unblock you."
+                "Convert to STEP (lossless for B-rep formats)."
             ),
         }, exit_code=1)
         return

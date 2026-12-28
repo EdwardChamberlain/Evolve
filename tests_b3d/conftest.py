@@ -26,13 +26,6 @@ def _no_daemon(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_remote_feedback(monkeypatch):
-    from agentcad.commands import feedback as feedback_mod
-
-    monkeypatch.setattr(feedback_mod, "_send_remote", lambda bundle: None)
-
-
-@pytest.fixture(autouse=True)
 def _no_browser_launch(monkeypatch):
     """Stub `webbrowser.open` so view/diff tests never spawn a real browser."""
     import webbrowser

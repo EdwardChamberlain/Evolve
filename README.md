@@ -8,44 +8,13 @@ Your agent writes build123d Python scripts. agentcad handles execution, STEP exp
 
 agentcad is open source under the Apache License 2.0. It runs locally and requires no signup.
 
-[![Featured on Product Hunt](https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1165633&theme=light)](https://www.producthunt.com/products/agentcad?utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-agentcad)
-
-## Demo
-
-[![Watch a coding agent design in agentcad](https://img.youtube.com/vi/Zsn31-IilWM/maxresdefault.jpg)](https://www.youtube.com/watch?v=Zsn31-IilWM)
-
-A coding agent designing in agentcad, live. See more at [agentcad.dev](https://agentcad.dev).
-
-## Recently from agentcad
-
-- **November 11, 2026 — [From PDFs, images, and drawings to Revit](https://agentcad.dev/revit):** Model from drawings, photos, and measurements, review the geometry, and bring checked STEP files into Revit.
-- **November 6, 2026 — [v0.7.2: Retry builds without creating duplicate versions](https://agentcad.dev/changelog/v0.7.2):** Recover saved results after a lost response, keep projects separate, and preserve non-English text on Windows.
-- **October 28, 2026 — [Measuring agentcad's effectiveness, again](https://agentcad.dev/measuring-agentcad-effectiveness-again):** The workflow candidate behind v0.7.0 scored 33% higher overall than the previous agentcad result, with editing up 42% and 80 of 81 valid outputs.
-- **September 29, 2026 — [Using Meta's Muse agent for 3D printing and CAD](https://agentcad.dev/muse-3d-printing):** A CAD workflow from a phone with Meta's Muse agent, including a video walkthrough.
-- **September 3, 2026 — [The original effectiveness benchmark](https://agentcad.dev/measuring-agentcad-effectiveness):** The earlier comparison against direct build123d, with its [video walkthrough](https://www.youtube.com/watch?v=IacqGZH8Gu4).
-
-Browse the [change log](https://agentcad.dev/changelog) for more updates.
-
-The five-stage workflow below was evaluated in the v0.7.0
-[Candidate L CADGenBench run](https://huggingai4engineering-cadgenbench.hf.space/reports/james-dillard_gpt-5-nano-candidate-l-pi-harness-five-s_20261001-001100.html).
-GPT-5 Nano scored .245 overall (.175 generation, .353 editing) with 80 of 81
-valid outputs. This was a single release-candidate run, not an evaluation of
-the current release or a fresh matched direct-build123d comparison; see the
-[experiment closeout](docs/product-plans/agentcad-performance-next-steps.md)
-for the baseline, caveats, and next evaluations.
+Evolve is a fork of [agentcad](https://github.com/jdilla1277/agentcad). The command is still named `agentcad`.
 
 ## Quick start
 
-For separate local CLI, local MCP, remote CLI, remote MCP, and API instructions,
-see [Choose an AgentCAD setup](docs/setup/README.md). Cloud guides describe the
-production API, self-service keys, and mode-specific capabilities.
-
-Install agentcad, then paste this into Claude Code, Cursor, or any coding agent:
+Install from a source checkout (see [Work on Evolve from source](#work-on-evolve-from-source)), then paste this into Claude Code:
 
 ```
-Create a Python 3.12 virtual environment, then:
-
-pip install agentcad
 agentcad init --name phone-stand
 
 Design me a phone stand: a simple angled cradle that holds a phone
@@ -53,11 +22,7 @@ at 60 degrees. About 80mm wide, 50mm deep, with a 5mm lip at the bottom
 to keep the phone from sliding. Show me a preview when you're done.
 ```
 
-To install the reusable agent skill separately, use
-[`npx skills add jdilla1277/agentcad-skill`](https://skills.sh/jdilla1277/agentcad-skill/agentcad)
-or [`clawhub install agentcad`](https://clawhub.ai/jdilla1277/skills/agentcad).
-Both install guidance, not the CAD executable; install `agentcad` with pip as
-shown above. For a project-local guide, run `agentcad skill install` instead.
+For a project-local guide, run `agentcad skill install`.
 
 ### Keep generated files in a build directory
 
@@ -249,11 +214,6 @@ problem without silently changing the URL. Use `agentcad viewer status` and
 For incompatible viewer protocols, the new installation can authenticate and
 stop the old service with `agentcad viewer stop`, then start its replacement with
 `agentcad viewer open`. The saved port and project bookmarks are preserved.
-If a reused viewer has a different feedback recipient from the current
-`AGENTCAD_FEEDBACK_URL`, opening reports the mismatch and requests the same
-stop/open sequence. Run both commands with the intended environment and the same
-`--build-dir`, if configured. Review the recipient and sharing choice after the
-restart; approval for the previous recipient does not enable the new one.
 
 ## No boilerplate
 
@@ -309,8 +269,7 @@ environment's Python:
 {"mcpServers": {"agentcad": {"command": "/absolute/path/to/.venv/bin/python", "args": ["-m", "agentcad.mcp"]}}}
 ```
 
-Other hosts use their own configuration format. See the
-[local MCP guide](docs/setup/local-mcp.md) for a Codex example and connection checks.
+Other hosts use their own configuration format.
 
 For local STEP/STP/BREP files, call `import_cad` with `file`, `cwd`, and
 `initialize=True` to start a project. Imports prepare typed geometry IDs,
@@ -373,57 +332,7 @@ To retrieve the complete inventory without opening server-side files, call
 `inspect(artifact="manifest", file=..., cwd=...)` (CLI: `inspect FILE --artifact
 manifest`). Saved report/image paths and `artifact="baseline"` use the same
 bounded byte transfer, with checksums and copyable continuations. See
-[inspection artifacts](docs/inspection-artifacts.md). This works through the
-existing MCP tool connection; the separate `cloud_*` API is unchanged.
-
-### Cloud projects
-
-For setup and a complete agent build-and-edit loop, see the
-[cloud workflow guide](docs/cloud-workflow.md).
-
-If your host supplies a hosted MCP URL, a supported agent can connect directly
-with the issued key pair, without installing AgentCAD locally. Call `cloud_help`
-for remote tools and explicit content uploads. The guide covers URL setup and
-retrieving private evidence through MCP.
-
-If your host has issued an AgentCAD API address and key pair, the same local
-MCP server also offers `cloud_run`, `cloud_import`, `cloud_measure`,
-`cloud_inspect`, `cloud_check_spec`, `cloud_render`, and `cloud_diff`. Project,
-job, and download tools support that workflow. Set `AGENTCAD_API_URL`,
-`AGENTCAD_KEY_ID`, and `AGENTCAD_KEY_SECRET` in the server process environment.
-Keep credentials in a password manager, outside project files and agent prompts.
-
-For the local cloud CLI, install
-`pip install 'agentcad[cloud]==0.8.2'` (also included in `agentcad[mcp]`),
-as shown in the guide above:
-
-```bash
-agentcad cloud projects create --name Bracket
-agentcad cloud run PROJECT examples/cloud/bracket.py --label first
-agentcad cloud job PROJECT JOB --wait
-agentcad cloud measure PROJECT 1
-agentcad cloud inspect PROJECT 1 --summary
-agentcad cloud check-spec PROJECT 1 examples/cloud/spec.json
-agentcad cloud render PROJECT 1
-agentcad cloud download PROJECT iso.png --job RENDER_JOB --kind render
-```
-
-Replace `PROJECT` and `JOB` with the returned IDs. Submissions return immediately;
-poll the same job until it completes. Keep its `idempotency_key` for an identical
-retry after a lost response. Upload an edited script with a new key and label to
-create another version, then compare with `agentcad cloud diff PROJECT 1 2`.
-
-Only the named script, STEP, or spec file is uploaded. No local project is needed.
-With matching client/host export support, `agentcad cloud export PROJECT VERSION
---format stl,obj,glb` exports a saved whole model without rebuilding it. Poll
-that export job, read its per-format mesh validation, and download with
-`--kind stl`, `obj`, or `glb`. See the [export workflow](docs/cloud-workflow.md#export-a-saved-model)
-for availability, units, private retrieval, and limits.
-Downloads require an explicit destination and preserve existing files by default.
-Job completion, geometry validity, spec verdicts, and human approval remain
-separate. Run `agentcad docs cloud` for all commands, limits, and MCP tool names.
-Cloud access uses your host's installed CAD engine and credentials; it is not a
-hosted remote MCP endpoint or a general remote mode for local commands.
+[inspection artifacts](docs/inspection-artifacts.md).
 
 ## Requirements
 
@@ -445,33 +354,6 @@ Node is not needed to use an installed wheel.
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
-
-## Feedback
-
-If your agent struggles, run `agentcad feedback "what happened"` to capture a friction log.
-
-For a detailed session report, create and fill in a guided feedback template:
-
-```bash
-agentcad feedback --template --output feedback.md
-# Fill in the task, what happened, evidence, and any workaround.
-agentcad feedback --file feedback.md
-```
-
-After upgrading, stop the old viewer with `agentcad viewer stop`, then reopen it
-to load the new sharing controls. Feedback stays local by default. The human can enable or revoke automatic
-sharing in the live viewer's **Feedback sharing** panel for that build root.
-Automatic uploads contain only brief observation text and the AgentCAD version;
-agents should omit private design details. Files and longer reports stay local.
-`--local-only` suppresses automatic sharing; `--send` shares a particular note or
-report once when requested by the human, without changing future sharing.
-
-Diagnostics require a separate review: `agentcad feedback "what happened" --diagnostics` shows the complete local payload. Review all fields, exclude or
-redact unwanted information, then explicitly authorize the edited JSON upload
-using `--send-diagnostics reviewed.json --send`, or use the viewer's diagnostic
-panel. No diagnostics are automatically attached to observations. Local MCP's
-`feedback` tool follows the same policy and accepts report text directly.
-See `agentcad docs feedback` for scope, file/stdin input and upload receipts.
 
 ## Experimental local geometry search
 

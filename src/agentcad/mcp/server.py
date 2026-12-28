@@ -16,7 +16,6 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations, CallToolResult, ImageContent, TextContent
 
 from agentcad.cli import cli
-from agentcad.cloud import CloudError, cloud_call
 from agentcad.mcp import image_ui
 
 _CLOSED_LOCAL_TOOLS = frozenset({
@@ -43,7 +42,6 @@ _CLOSED_LOCAL_TOOLS = frozenset({
     "review_mark_addressed",
     "review_resolve",
     "review_reopen",
-    "feedback",
 })
 
 
@@ -61,7 +59,7 @@ class AgentCADMCP(FastMCP):
                     "Explicit per-call WIP opt-in. Must be true for retained changes, declared checks, stage, promote and authored-run retry/status; default false."
                 )
                 tool.description += "\nWIP change workflows require experimental_changes=true on every call; ordinary CAD calls default to false."
-            if tool.name.startswith("cloud_") or tool.name in _CLOSED_LOCAL_TOOLS:
+            if tool.name in _CLOSED_LOCAL_TOOLS:
                 tool.inputSchema["additionalProperties"] = False
         return tools
 
@@ -74,7 +72,7 @@ class AgentCADMCP(FastMCP):
             raise ValueError(f"Invalid {name} arguments: experimental_changes must be a boolean.")
         # FastMCP otherwise drops unknown arguments before calling a tool.
         # Closed tool contracts must reject unsupported options before work.
-        if name.startswith("cloud_") or name in _CLOSED_LOCAL_TOOLS:
+        if name in _CLOSED_LOCAL_TOOLS:
             import jsonschema
 
             tool = self._tool_manager.get_tool(name)
@@ -82,21 +80,17 @@ class AgentCADMCP(FastMCP):
                 try:
                     jsonschema.validate(arguments, {**tool.parameters, "additionalProperties": False})
                 except jsonschema.ValidationError:
-                    message = ("Invalid cloud arguments. Use the tool's declared parameters; local-only options are unavailable."
-                               if name.startswith("cloud_") else f"Invalid {name} arguments. Use the tool's declared parameters.")
+                    message = f"Invalid {name} arguments. Use the tool's declared parameters."
                     raise ValueError(message) from None
         return await super().call_tool(name, arguments)
 
 
 mcp = AgentCADMCP(name="agentcad", instructions=(
-    "AgentCAD local and cloud CAD tools. Models are build123d scripts. "
+    "AgentCAD CAD tools. Models are build123d scripts. "
     "Follow the five-stage workflow: "
-    "Inspect -> Specify -> Build -> Validate -> Deliver. A successful command or accepted cloud "
-    "job does not authorize delivery: verify valid geometry, delivery_readiness.ready, any "
-    "spec.json verdict, and rendered views separately. Local tools run offline with no account; "
-    "cloud_* tools target AgentCAD Cloud and never require users to paste API keys into chat. "
-    "Live agent docs, setup chooser, and recipes: https://agentcad.dev/agents and "
-    "https://agentcad.dev/llms.txt. "
+    "Inspect -> Specify -> Build -> Validate -> Deliver. A successful command does not "
+    "authorize delivery: verify valid geometry, delivery_readiness.ready, any "
+    "spec.json verdict, and rendered views separately. Everything runs offline with no account. "
     "Local inspect and render include an image viewer in MCP Apps-capable hosts. "
     "Use that attached viewer for human-visible images; do not replace it with Markdown file links. "
     "PNG attachments let the agent inspect images; a successful tool response does not prove human display. "
@@ -106,16 +100,12 @@ mcp = AgentCADMCP(name="agentcad", instructions=(
     "or remember another chat's directory. Retry saved PNG bytes with deliver_image and "
     "their hash. Use the returned delivered_path in the host's supported presentation; "
     "do not invent sandbox: URLs for Mac paths. Verify final links and inline display "
-    "separately. Remote/cloud filesystems are not automatically shared."
+    "separately. Remote filesystems are not automatically shared."
 ))
 
 _READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 _WRITE_IDEMPOTENT = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 _WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
-_CLOUD_READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
-_CLOUD_WRITE_IDEMPOTENT = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)
-_CLOUD_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
-_CLOUD_DESTRUCTIVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True)
 
 
 @mcp.resource(image_ui.URI, name="AgentCAD inspection and render images", mime_type=image_ui.MIME_TYPE,
@@ -124,264 +114,6 @@ _CLOUD_DESTRUCTIVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, i
 def image_viewer() -> str:
     """Self-contained viewer; image bytes arrive with the tool result, not URLs."""
     return image_ui.html()
-
-
-async def _cloud_tool(operation, **kwargs):
-    if operation in {"run", "import_step", "check_spec", "download", "stage", "change_download"}:
-        # Local tools temporarily chdir on this event loop. Freeze the caller's
-        # base directory before yielding so a worker cannot use that temporary cwd.
-        try:
-            kwargs["cwd"] = str(Path(kwargs.get("cwd") or Path.cwd()).expanduser().resolve())
-        except (OSError, RuntimeError, ValueError):
-            error = CloudError("invalid_directory", "cwd must resolve to a local directory.")
-            return {**error.payload(operation), "_exit_code": 1}
-    # HTTP requests, polling sleeps, and local file I/O must not block MCP's
-    # event loop: discovery, pings, and cancellation still need to be served.
-    result = await asyncio.to_thread(cloud_call, operation, client_mode="local_mcp", **kwargs)
-    return {**result, "_exit_code": 1 if result.get("status") in {"error", "failed"} else 0}
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_create_project(name: str, runtime: Literal["build123d", "cadquery"] = "build123d") -> dict:
-    """Create an account-owned cloud project. Runtime is build123d or cadquery.
-
-    Requires AGENTCAD_API_URL, AGENTCAD_KEY_ID, AGENTCAD_KEY_SECRET in the server
-    process environment. A lost response may still have created the project;
-    check cloud_projects before creating another one.
-    """
-    return await _cloud_tool("create_project", name=name, runtime=runtime)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_projects() -> dict:
-    """List cloud projects owned by the configured API account."""
-    return await _cloud_tool("projects")
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_billing_prices() -> dict:
-    """Read the compute rate, minimum, and maximum charge before submitting a job."""
-    return await _cloud_tool("billing_prices")
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_billing() -> dict:
-    """Read promotional/paid cloud credits and reservations in USD. Does not start payment."""
-    return await _cloud_tool("billing")
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_billing_statement(limit: int = 50, before: str | None = None) -> dict:
-    """Read credit and usage ledger entries. Use returned next_cursor as before. No payment action."""
-    return await _cloud_tool("billing_statement", limit=limit, before=before)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE_IDEMPOTENT)
-async def cloud_billing_top_up(amount_usd: str, idempotency_key: str, accepted_credit_terms_version: str, test_mode: bool = False) -> dict:
-    """Create a Stripe Checkout link after the owner agrees the amount and prepaid credit terms (https://agentcad.dev/terms/credits). Save/reuse the request key. Defaults to live mode; pass test_mode=True only for test checkouts."""
-    return await _cloud_tool("billing_top_up", amount_usd=amount_usd, idempotency_key=idempotency_key, accepted_credit_terms_version=accepted_credit_terms_version, test_mode=test_mode)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_billing_top_up_status(top_up_id: str, test_mode: bool = False) -> dict:
-    """Read Stripe checkout confirmation and credited USD. A return URL is not proof of payment. Defaults to live mode."""
-    return await _cloud_tool("billing_top_up_status", top_up_id=top_up_id, test_mode=test_mode)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_retention() -> dict:
-    """Read account retention and daily deletion status."""
-    return await _cloud_tool("retention")
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_retention_preview(delete_after_seconds: Literal[3600, 86400, 604800, 2592000] | None) -> dict:
-    """Preview an account-wide policy. Null means Keep. Obtain owner confirmation before applying deletion."""
-    return await _cloud_tool("retention_preview", delete_after_seconds=delete_after_seconds)
-
-
-@mcp.tool(annotations=_CLOUD_DESTRUCTIVE)
-async def cloud_retention_set(delete_after_seconds: Literal[3600, 86400, 604800, 2592000] | None,
-                              expected_revision: int, confirmation: str) -> dict:
-    """Apply the exact owner-approved preview. Existing files are affected; expiration is irreversible."""
-    return await _cloud_tool("retention_set", delete_after_seconds=delete_after_seconds,
-                             expected_revision=expected_revision, confirmation=confirmation)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_activity(limit: int = 25, cursor: str | None = None) -> dict:
-    """Read account-owned cloud job activity, newest first. Use next_cursor for another page, limit 1–100."""
-    return await _cloud_tool("activity", limit=limit, cursor=cursor)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_project(project: str) -> dict:
-    """Read a returned cloud project ID and its version count."""
-    return await _cloud_tool("project", project=project)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_run(project: str, script: str, label: str, cwd: str | None = None, idempotency_key: str | None = None,
-                    export_glb: bool = False) -> dict:
-    """Upload one explicit UTF-8 .py CAD script (at most 256 KiB) to a cloud project.
-
-    Returns a job immediately. Call cloud_job with the returned project/job IDs.
-    Keep idempotency_key for an identical retry after a lost response; never
-    resubmit a running job. Edit the local script and use a new key/label for a
-    new version. Only this file is uploaded, not its folder or dependencies.
-    cwd resolves the local file; no local AgentCAD project is required.
-    Labels allow 1 to 64 ASCII letters/digits/spaces/_/-, start with a letter,
-    and cannot end with a space. Preserve the exact label for retries.
-    Set export_glb=True for a part-aware GLB generated during the build.
-    Inspect cloud_job.mesh_exports; download using the build job and kind='glb'.
-    """
-    return await _cloud_tool("run", project=project, script=script, label=label, cwd=cwd, idempotency_key=idempotency_key, export_glb=export_glb)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_import(project: str, file: str, cwd: str | None = None, idempotency_key: str | None = None) -> dict:
-    """Upload one explicit .step/.stp file (at most 20 MiB) to a cloud project.
-
-    Returns a job immediately. Poll cloud_job; preserve the retry key for an
-    identical lost-response retry. cwd resolves this one local file.
-    """
-    return await _cloud_tool("import_step", project=project, file=file, cwd=cwd, idempotency_key=idempotency_key)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_measure(project: str, version: int) -> dict:
-    """Read stored cloud-version measurements using returned project/version IDs.
-
-    Read metrics.is_valid separately from spec pass/fail and human acceptance.
-    """
-    return await _cloud_tool("measure", project=project, version=version)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_inspect(project: str, version: int, ids: bool = False, summary: bool = False, limit: int = 100,
-                  validate_only: bool = False, idempotency_key: str | None = None) -> dict:
-    """Inspect a stored cloud version; returns a job to poll with cloud_job.
-
-    limit is 1..1000. validate_only cannot combine with ids/summary. Completed
-    inspection and geometry_valid are separate; invalid geometry can be inspected.
-    """
-    return await _cloud_tool("inspect", project=project, version=version, ids=ids, summary=summary, limit=limit,
-                       validate_only=validate_only, idempotency_key=idempotency_key)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_check_spec(project: str, version: int, spec_file: str, cwd: str | None = None, idempotency_key: str | None = None) -> dict:
-    """Upload one explicit JSON spec (at most 256 KiB); returns a verification job.
-
-    Poll cloud_job. Supported solid/shell counts and cylinder checks can pass or
-    fail; unsupported requirements remain listed and passed can be null. Job
-    completion, geometry_valid, and passed are separate. cwd resolves spec_file.
-    """
-    return await _cloud_tool("check_spec", project=project, version=version, spec_file=spec_file, cwd=cwd, idempotency_key=idempotency_key)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_render(project: str, version: int, idempotency_key: str | None = None) -> dict:
-    """Request the fixed 800x600 isometric PNG of a cloud version; returns a job.
-
-    Poll cloud_job then use cloud_download(kind='render', job=ID) to open the
-    picture locally. Rendering does not establish geometry validity or approval.
-    """
-    return await _cloud_tool("render", project=project, version=version, idempotency_key=idempotency_key)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_diff(project: str, from_version: int, to_version: int, idempotency_key: str | None = None) -> dict:
-    """Compare two stored versions in one cloud project; returns a job.
-
-    Poll cloud_job for metric changes and comparison_3d. Preserve its exact or
-    approximate method, error estimates, and unavailable/timeout states. An
-    unavailable comparison does not establish unchanged geometry. Files are
-    compared in their stored positions, without alignment or an interactive viewer.
-    """
-    return await _cloud_tool("diff", project=project, from_version=from_version, to_version=to_version, idempotency_key=idempotency_key)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_job(project: str, job: str, wait_seconds: int = 0, experimental_changes: bool = False) -> dict:
-    """Read a cloud job and, when complete, its nested result or measurement.
-
-    wait_seconds is 0..60. Queued/running means poll this same job again, not
-    resubmit it. Job status is distinct from result.geometry_valid, result.passed,
-    and result.comparison_3d.status. A failed job returns its reason.
-    Staged jobs require experimental_changes=True on every poll and include
-    retained change evidence when available. Passing candidates remain unaccepted.
-    """
-    return await _cloud_tool("job", project=project, job=job, wait_seconds=wait_seconds, experimental_changes=experimental_changes)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_export(project: str, version: int, formats: list[Literal["stl", "obj", "glb"]],
-                       idempotency_key: str | None = None) -> dict:
-    """Export a saved cloud version to whole-model meshes without rebuilding CAD.
-
-    Supply 1..3 unique formats. Poll cloud_job, then read result.mesh_validation
-    separately from job completion and geometry_valid. Use cloud_download with
-    that export job and kind='stl', 'obj', or 'glb'. Limits: 32 MiB per file,
-    64 MiB total. No component selector or source metadata preservation.
-    """
-    return await _cloud_tool("export", project=project, version=version, formats=formats, idempotency_key=idempotency_key)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_download(project: str, destination: str, job: str | None = None, kind: Literal["step", "render", "report", "stl", "obj", "glb"] = "step",
-                   version: int | None = None, path: str | None = None, cwd: str | None = None, overwrite: bool = False) -> dict:
-    """Download a private STEP, PNG, JSON report, or exported mesh to a local file.
-
-    Use job plus kind='step'/'render'/'report', OR a returned version/path STEP
-    artifact reference. Mesh kinds stl/obj/glb require the export job ID and
-    have a 32 MiB limit. Pass project IDs and relative paths, not URLs.
-    cwd resolves destination. Existing files are preserved unless overwrite=True.
-    Returns byte count and SHA-256; interrupted downloads leave no partial file.
-    """
-    return await _cloud_tool("download", project=project, destination=destination, job=job, kind=kind,
-                       version=version, path=path, cwd=cwd, overwrite=overwrite)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_stage(project: str, script: str, label: str, idempotency_key: str,
-                      requirements_file: str | None = None, experimental_changes: bool = False,
-                      cwd: str | None = None) -> dict:
-    """WIP: upload one local Python file into a retained staged attempt, not accepted history.
-
-    Save idempotency_key first; identical retries do not rerun terminal CAD. Optional
-    requirements_file contains declared checks (not version-level check-spec JSON).
-    Omission inherits the selected policy. Poll cloud_job with experimental_changes=True.
-    Job succeeded only means assessment finished; read change.receipt and execution_status.
-    Passing means eligible, not accepted. No hosted promotion is available yet.
-    """
-    return await _cloud_tool("stage", project=project, script=script, label=label,
-                             idempotency_key=idempotency_key, requirements_file=requirements_file,
-                             experimental_changes=experimental_changes, cwd=cwd)
-
-
-@mcp.tool(annotations=_CLOUD_READ)
-async def cloud_change(project: str, revision: str, experimental_changes: bool = False) -> dict:
-    """WIP: read exact retained checks, source and geometry references, including incomplete attempts.
-
-    Missing geometry stays absent; accepted geometry is never substituted.
-    """
-    return await _cloud_tool("change", project=project, revision=revision, experimental_changes=experimental_changes)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def cloud_change_download(project: str, revision: str, destination: str,
-                                kind: Literal["step", "source"] = "step",
-                                experimental_changes: bool = False, overwrite: bool = False,
-                                cwd: str | None = None) -> dict:
-    """WIP: save exact diagnostic STEP or source to an explicit local file.
-
-    Verify saved size/hash before publishing; preserve existing files unless overwrite=True.
-    These are candidate diagnostics, not accepted deliverables. Missing artifacts fail explicitly.
-    """
-    return await _cloud_tool("change_download", project=project, revision=revision,
-                             destination=destination, kind=kind, experimental_changes=experimental_changes,
-                             overwrite=overwrite, cwd=cwd)
 
 
 def isolate_protocol_stdout() -> None:
@@ -489,50 +221,6 @@ def _with_region_map_image(result, *, cwd):
     attachment = ImageContent(type="image", mimeType="image/png", data=base64.b64encode(png).decode("ascii"))
     return CallToolResult(content=[TextContent(type="text", text=json.dumps(result)), attachment],
                           structuredContent=result)
-
-
-@mcp.tool(annotations=_CLOUD_WRITE)
-async def feedback(message: str | None = None, report: str | None = None,
-                   local_only: bool = False, send: bool = False, diagnostics: bool = False,
-                   reviewed_payload: dict | None = None, max_entries: int = 10,
-                   build_dir: str | None = None, cwd: str | None = None) -> dict:
-    """Record local feedback; no input returns guided questions/template without sending.
-
-    Brief messages upload automatically ONLY if the human enabled sharing for
-    this build root in the viewer. Payload: observation and AgentCAD version;
-    no command history, paths or runtime bundle. Avoid private design details.
-    Agents must never enable sharing for the human. local_only suppresses upload.
-    report accepts complete report text without a client-side file; stays local
-    unless send=True. send=True is only for a human-requested one-off submission
-    and never changes future sharing. Supply message OR report.
-
-    diagnostics=True prepares/displays the COMPLETE local diagnostic payload;
-    it never uploads. Have the human review all fields and exclude/redact them.
-    Only with explicit human authorization, pass the reviewed JSON object in
-    reviewed_payload with send=True; exactly that object uploads, no additions.
-    Receipts distinguish local storage, upload failure (partial), remote storage
-    and notification delivery. cwd/build_dir select the project as in CLI.
-    """
-    if reviewed_payload is not None and (message is not None or report is not None):
-        return {"command": "feedback", "status": "error", "_exit_code": 2,
-                "message": "Supply reviewed_payload alone with send=True."}
-    args = ["feedback"]
-    stdin = None
-    if reviewed_payload is not None:
-        args.extend(["--send-diagnostics", "-"])
-        stdin = json.dumps(reviewed_payload)
-    if report is not None:
-        args.extend(["--file", "-"])
-        stdin = report
-    options = ["--max-entries", str(max_entries)]
-    for enabled, flag in ((local_only, "--local-only"), (send, "--send"), (diagnostics, "--diagnostics")):
-        if enabled:
-            options.append(flag)
-    if build_dir is not None:
-        options.extend(["--build-dir", build_dir])
-    if message is not None:
-        args.extend(["--", message])
-    return _invoke([args[0], *options, *args[1:]], cwd=cwd, input=stdin)
 
 
 def _with_images(result, media, *, cwd, image_root=None, keep_core=False, full_response=False):
@@ -647,8 +335,7 @@ def import_cad(
 ) -> Any:
     """Import a local STEP/STP/BREP baseline with inspection images and measured IDs.
 
-    file and cwd refer to the MCP execution filesystem. No cloud account is
-    needed; cloud_import uploads to a hosted project instead. initialize=True
+    file and cwd refer to the MCP execution filesystem. initialize=True
     maps to CLI --init and can create the selected project/build root. New
     projects use build123d.
 
@@ -914,7 +601,7 @@ def deliver_image(file: str, sha256: str, delivery_dir: str, cwd: str) -> dict:
     Returns source_path, delivered_path, hash and copy outcome. The host must
     separately verify that the final link opens; inline display is another
     check. Never fabricate a sandbox: URL for a local Mac path. Remote/client
-    filesystems are not automatically shared. Import/cloud tools are unchanged.
+    filesystems are not automatically shared. Import tools are unchanged.
     """
     source = str(Path(os.path.abspath(Path(cwd) / file)))
     reference = {'source_path': source, 'sha256': sha256, 'mime_type': 'image/png'}
@@ -1112,7 +799,7 @@ def measure(
     """Measure dimensions and feature sizes in a STEP/BREP file.
 
     Returns fresh full-policy delivery_readiness bound to the file hash, using
-    the same geometry gates as run and the trusted cloud measurement worker.
+    the same geometry gates as run.
     Known failed, pending or stale specification checks still block delivery;
     geometry_readiness remains separate. Recheck the same spec to clear it.
 

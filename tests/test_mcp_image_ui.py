@@ -18,13 +18,12 @@ def attachment():
     return ImageContent(type='image', mimeType='image/png', data=base64.b64encode(PNG).decode())
 
 
-def test_ui_resource_and_tool_metadata_are_discoverable_without_changing_cloud():
+def test_ui_resource_and_tool_metadata_are_discoverable_without_changing_other_tools():
     tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
     for name in ('inspect', 'render'):
         assert tools[name].meta['ui']['resourceUri'] == image_ui.URI
     assert tools['inspect'].outputSchema is None
     assert tools['render'].outputSchema is None
-    assert not tools['cloud_inspect'].meta
     assert not tools['import_cad'].meta
     resources = asyncio.run(server.mcp.list_resources())
     ui = next(row for row in resources if str(row.uri) == image_ui.URI)
