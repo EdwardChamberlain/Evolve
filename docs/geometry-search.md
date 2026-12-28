@@ -5,7 +5,7 @@ or local MCP `inspect` tool. Every search, page and search-manifest read require
 `--experimental-geometry-search` (MCP: `experimental_geometry_search=true`).
 This flag applies to that invocation only. Ordinary Inspect remains available
 without opt-in. The deprecated `--experimental-inspect` flag does not enable
-search. The hosted `cloud_*` tools do not expose this feature.
+search.
 
 Use the saved `outputs.step` that has a companion `geometry_manifest.json`.
 Search never re-imports geometry or creates CAD versions. IDs retain their

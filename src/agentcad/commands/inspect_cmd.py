@@ -666,8 +666,7 @@ def inspect_cmd(
                 f"Format '{fmt}' is recognized but not in agentcad's v0 edit scope."
             ),
             "suggestion": (
-                "Convert to STEP (lossless for B-rep formats) or run "
-                "`agentcad feedback` if support would unblock you."
+                "Convert to STEP (lossless for B-rep formats)."
             ),
         }, exit_code=0)
         return

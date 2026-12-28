@@ -62,8 +62,7 @@ xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" pytest
 
 ## Product Contract
 
-- Commands return structured JSON, except live `agentcad cloud docs` reads:
-  those default to Markdown, with `--format json` available. Errors remain JSON.
+- Commands return structured JSON, errors included.
 - `agentcad run` creates versioned output directories and records metadata.
 - `agentcad docs` and `agentcad --help` are part of the agent-facing API.
 - Keep error messages concise and actionable for coding agents.

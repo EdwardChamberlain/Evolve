@@ -48,8 +48,8 @@ MODELS = {
 
 def _sources() -> dict[str, tuple[str, str]]:
     sources = {f"model/{name}": ("source", source) for name, source in MODELS.items()}
-    sources["example/cloud-bracket"] = (
-        "script", str(ROOT / "examples" / "cloud" / "bracket.py")
+    sources["example/bracket"] = (
+        "script", str(ROOT / "examples" / "bracket.py")
     )
     sources["recipe/pcb-enclosure"] = (
         "project", str(ROOT / "recipes" / "pcb_enclosure" / "example.py")

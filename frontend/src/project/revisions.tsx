@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../shared/icons';
 import { usePageState } from '../shared/store';
-import { FeedbackToggle } from './feedback';
 import { compareWith, followLatest, showRevision, showVersion, snapshotOfPage, toggleEvidence } from './session';
 import type { Revision } from './session';
 
@@ -129,7 +128,6 @@ export function Revisions() {
           <button id="latest-build" type="button" className="button" onClick={followLatest}>Follow the latest build</button>
         )}
         {latest?.source && <p>Claude built v{latest.version} from <strong>{latest.source}</strong></p>}
-        <FeedbackToggle />
       </footer>
     </>
   );

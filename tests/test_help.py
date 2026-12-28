@@ -63,7 +63,7 @@ def test_help_documents_all_commands(runner):
     guide = output.split("REQUIRED WORKFLOW", 1)[1]
     for cmd in ["init", "run", "import", "render", "export", "measure",
                 "check-spec", "inspect", "parts", "diff", "context", "recover", "view",
-                "review", "docs", "skill", "feedback", "subscribe"]:
+                "review", "docs", "skill"]:
         assert f"agentcad {cmd}" in guide
     assert "parts view" in output
     assert "--spec spec.json" in output
@@ -121,7 +121,6 @@ def test_help_documents_feature_flags_missing_from_old_guide(runner):
         "--force", "--label LABEL", "--init", "--diameter N",
         "--tolerance N", "--axis", "--visual", "--overlay", "--measure",
         "--spec spec.json", "--focus-group GROUP", "--no-open",
-        "--max-entries N", "--local-only",
     ]:
         assert flag in output
     assert "Passing a STEP/STP/BREP path dispatches" in output

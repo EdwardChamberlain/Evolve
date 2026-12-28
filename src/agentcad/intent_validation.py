@@ -1,6 +1,6 @@
 """Durable specification evidence; geometry validity stays independent.
 
-Pure receipt/aggregation functions are also used by the trusted cloud worker.
+Pure receipt/aggregation functions live here.
 Local receipts are indexed beside the artifact (or in its registered project)
 so reading the same file from another working directory finds the same checks.
 """

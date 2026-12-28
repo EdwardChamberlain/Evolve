@@ -1,6 +1,6 @@
 {
  "cases": {
-  "example/cloud-bracket": {
+  "example/bracket": {
    "bounding_box": {
     "x": [
      -50.0,

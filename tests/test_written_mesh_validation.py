@@ -151,7 +151,7 @@ def test_real_manifold_written_mesh(tmp_path, real_world_step, fmt):
 
 def test_public_bracket_exports_closed_meshes(runner, isolated_dir):
     """The published bracket/spacer example must survive the GLB handoff."""
-    source = Path(__file__).parents[1] / "examples/cloud/bracket.py"
+    source = Path(__file__).parents[1] / "examples/bracket.py"
     (isolated_dir / "bracket.py").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
     assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
     result = runner.invoke(cli, [
@@ -177,7 +177,7 @@ def test_bracket_glb_preserves_closed_components_orientation_and_parts(tmp_path,
 
     captured = []
     runpy.run_path(
-        str(Path(__file__).parents[1] / "examples/cloud/bracket.py"),
+        str(Path(__file__).parents[1] / "examples/bracket.py"),
         init_globals={"show_object": captured.append},
     )
     [compound] = captured

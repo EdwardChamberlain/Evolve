@@ -38,18 +38,6 @@ def _no_daemon(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_remote_feedback(monkeypatch):
-    """Stub the feedback remote POST so pytest never hits the production endpoint."""
-    from agentcad.commands import feedback as feedback_mod
-
-    monkeypatch.setattr(
-        feedback_mod,
-        "_send_remote",
-        lambda bundle: {"err": None, "discord": "ok", "neon_row_id": 0},
-    )
-
-
-@pytest.fixture(autouse=True)
 def _no_browser_launch(monkeypatch):
     """Stub `webbrowser.open` so view/diff tests never spawn a real browser."""
     import webbrowser
@@ -57,13 +45,3 @@ def _no_browser_launch(monkeypatch):
     monkeypatch.setattr(webbrowser, "open", lambda _url: True)
 
 
-@pytest.fixture(autouse=True)
-def _no_remote_subscribe(monkeypatch):
-    """Stub the subscribe remote POST so pytest never hits the production endpoint."""
-    from agentcad.commands import subscribe as subscribe_mod
-
-    monkeypatch.setattr(
-        subscribe_mod,
-        "_send_remote",
-        lambda payload: (None, {"status": "pending_confirmation"}),
-    )

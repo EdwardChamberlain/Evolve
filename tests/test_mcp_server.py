@@ -37,8 +37,10 @@ def test_mcp_no_daemon_tool():
     assert "daemon" not in _tool_names()
 
 
-def test_mcp_feedback_tool_registered():
-    assert "feedback" in _tool_names()
+def test_mcp_offers_local_tools_only():
+    names = _tool_names()
+    assert "feedback" not in names
+    assert not [name for name in names if name.startswith("cloud_")]
 
 
 def test_mcp_no_init_tool():
@@ -412,7 +414,6 @@ def test_render_workspace_parameter_and_delivery_retry_are_discoverable():
     assert 'delivery_dir' in tools['inspect'].inputSchema['properties']
     assert 'delivery_dir' in tools['render'].inputSchema['properties']
     assert tools['deliver_image'].inputSchema['additionalProperties'] is False
-    assert 'delivery_dir' not in tools['cloud_render'].inputSchema['properties']
 
 
 def test_mcp_instructions_include_workflow_scope_and_agent_docs():
@@ -421,8 +422,6 @@ def test_mcp_instructions_include_workflow_scope_and_agent_docs():
         "Inspect -> Specify -> Build -> Validate -> Deliver",
         "build123d",
         "delivery_readiness.ready",
-        "https://agentcad.dev/agents",
-        "https://agentcad.dev/llms.txt",
         "delivery_dir",
     ):
         assert needle in instructions, f"Missing expected instruction guidance: {needle}"
@@ -440,24 +439,17 @@ def test_every_mcp_tool_declares_explicit_annotations():
         assert ann.idempotentHint is not None, f"Tool {name} missing idempotentHint"
         assert ann.openWorldHint is not None, f"Tool {name} missing openWorldHint"
 
-    for ro_name in ("docs", "context", "measure", "changes_list", "run_status", "cloud_projects", "cloud_job", "review_list", "review_show"):
+    for ro_name in ("docs", "context", "measure", "changes_list", "run_status", "review_list", "review_show"):
         assert tools[ro_name].annotations.readOnlyHint is True, ro_name
         assert tools[ro_name].annotations.destructiveHint is False, ro_name
 
-    for mut_name in ("run", "check_spec", "cloud_run", "cloud_inspect", "cloud_create_project", "cloud_download", "cloud_change_download", "feedback"):
+    for mut_name in ("run", "check_spec"):
         assert tools[mut_name].annotations.readOnlyHint is False, mut_name
 
     assert tools["check_spec"].annotations.idempotentHint is True
-    assert tools["cloud_download"].annotations.idempotentHint is False
-    assert tools["cloud_change_download"].annotations.idempotentHint is False
 
-    for local_name in ("docs", "context", "measure", "run", "check_spec", "review_list"):
-        assert tools[local_name].annotations.openWorldHint is False, local_name
-
-    for ext_name in ("feedback", "cloud_projects", "cloud_billing_top_up", "cloud_run", "cloud_download", "cloud_retention_set"):
-        assert tools[ext_name].annotations.openWorldHint is True, ext_name
-
-    assert tools["cloud_retention_set"].annotations.destructiveHint is True
+    # Nothing reaches beyond this computer.
+    assert not [name for name, tool in tools.items() if tool.annotations.openWorldHint]
 
 
 @pytest.mark.parametrize("call, expected", [

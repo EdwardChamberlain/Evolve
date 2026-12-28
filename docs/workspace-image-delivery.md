@@ -2,7 +2,7 @@
 
 AgentCAD can return an image to an agent without the chat showing a usable image to the human. Local MCP workspace delivery copies the saved PNG into a directory supplied by the current client, so the agent can use that copy in its final reply. It preserves the original render and image bytes.
 
-Available in AgentCAD 0.8.5 and later. Check MCP discovery after upgrading and restarting the client; earlier releases do not support these parameters. This implementation covers `inspect(image=True)`, `render`, and independent retries. `import_cad`, cloud tools and the CLI are unchanged.
+Available in AgentCAD 0.8.5 and later. Check MCP discovery after upgrading and restarting the client; earlier releases do not support these parameters. This implementation covers `inspect(image=True)`, `render`, and independent retries. `import_cad` and the CLI are unchanged.
 
 ## Prefer the built-in image viewer
 

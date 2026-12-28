@@ -338,13 +338,6 @@ def project_options(function):
             validate(ctx, kwargs)
         from agentcad.experimental_changes import validate
         validate(ctx, kwargs)
-        if name == "feedback" and (
-            kwargs.get("show_template")
-            or (kwargs.get("message") is None and kwargs.get("feedback_file") is None)
-        ):
-            # Template discovery/export needs no initialized or writable build
-            # root and must not create .agentcad state just to show questions.
-            return function(*args, **kwargs)
         initialize = name == "init" or (name == "import" and kwargs.get("init_flag"))
         writes = name in {
             "init",
@@ -356,7 +349,6 @@ def project_options(function):
             "export",
             "view",
             "recover",
-            "feedback",
         } or (name == "diff" and kwargs.get("visual")) or (
             name == "inspect" and (kwargs.get("with_image") or kwargs.get("with_report") or kwargs.get("query") is not None)
         ) or (name == "check-spec" and kwargs.get("complete")) or (
