@@ -303,7 +303,7 @@ def test_successful_comparison_writes_colored_glb_and_png(tmp_path):
     assert glb_path.exists()
     assert glb_path.stat().st_size > 0
     with Image.open(png_path) as image:
-        assert image.size == (1024, 1216)
+        assert image.size == (1536, 1216)
 
 
 def test_bounded_comparison_returns_exact_shapes_from_worker(monkeypatch):

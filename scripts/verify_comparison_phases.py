@@ -121,7 +121,7 @@ def main() -> int:
                     == "success"
                     and failed_exact.get("diff", {}).get(
                         "projection_comparison", {}
-                    ).get("method") == "four_view_image_mask"
+                    ).get("method") == "six_view_image_mask"
                 ),
                 "failed_exact_version_registered": (
                     context_result.exit_code == 0

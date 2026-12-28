@@ -154,7 +154,7 @@ def test_manifest_and_scaffold_survive_render_failure(runner, isolated_dir, monk
         assert (isolated_dir / "edit.py").exists()
         raise RuntimeError("render unavailable")
 
-    monkeypatch.setattr("agentcad.render.render_composite_4view", broken)
+    monkeypatch.setattr("agentcad.render.render_preview_sheet", broken)
     imported = _import(runner, _nested_step(isolated_dir / "supplier.step"))
     assert imported["status"] == "success"
     assert imported["artifacts"]["preview"]["status"] == "failed"

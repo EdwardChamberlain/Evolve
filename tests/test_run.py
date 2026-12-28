@@ -437,7 +437,7 @@ def test_run_preview_failure_preserves_registered_core(
         raise RuntimeError("injected preview failure")
 
     monkeypatch.setattr(
-        "agentcad.render.render_composite_4view",
+        "agentcad.render.render_preview_sheet",
         fail_preview,
     )
 
@@ -481,7 +481,7 @@ def test_run_preview_timeout_preserves_registered_core(
         _handle_run_timeout(None, None)
 
     monkeypatch.setattr(
-        "agentcad.render.render_composite_4view",
+        "agentcad.render.render_preview_sheet",
         timed_out_preview,
     )
 
@@ -518,7 +518,7 @@ def test_run_preview_timeout_preserves_registered_core(
         ),
         (
             "preview",
-            "agentcad.render.render_composite_4view",
+            "agentcad.render.render_preview_sheet",
             [],
         ),
         (
@@ -1221,7 +1221,7 @@ def test_run_no_preview_second_run_still_writes_diff(runner, isolated_dir):
     assert "diff" in parsed
     assert parsed["diff"]["against"] == "first"
     projection = parsed["diff"]["projection_comparison"]
-    assert projection["method"] == "four_view_image_mask"
+    assert projection["method"] == "six_view_image_mask"
     assert "score" in projection
     assert (
         parsed["diff"]["comparison_3d"]["method"]
@@ -1323,7 +1323,7 @@ def test_run_exact_diff_failure_is_attributed_without_losing_projection(
     assert parsed["artifacts"]["diff"]["status"] == "success"
     assert (
         parsed["diff"]["projection_comparison"]["method"]
-        == "four_view_image_mask"
+        == "six_view_image_mask"
     )
     assert parsed["diff"]["comparison_3d"]["method"] == "approximate_voxel_volume"
     assert parsed["diff"]["comparison_3d"]["exact_attempt"]["status"] == "unavailable"
@@ -1643,16 +1643,16 @@ def test_run_viewer_glb_uses_requested_part_colors(runner, isolated_dir):
     assert (1.0, 0.0, 0.0, 1.0) in colors
 
 
-def test_run_preview_is_4view_composite_1024(runner, isolated_dir):
-    """Preview is a balanced 2x2 composite with 512px per quadrant."""
+def test_run_preview_is_6view_composite(runner, isolated_dir):
+    """Preview is a 3x2 composite with 512px per panel."""
     _init_project(runner)
     _write_script(isolated_dir)
     runner.invoke(cli, ["run", "script.py", "--output", "label", "--preview"])
     png = isolated_dir / "v1_label" / "preview.png"
     data = png.read_bytes()
     width, height = struct.unpack(">II", data[16:24])
-    # 2 panels wide x 512px, plus two 30px label bars.
-    assert width == 1024
+    # 3 panels wide x 512px, plus two 30px label bars.
+    assert width == 1536
     assert height == 1084
 
 
@@ -1679,7 +1679,7 @@ def test_run_auto_diff_png_when_prior_success(runner, isolated_dir):
     assert p2["diff"]["overlay"] == "v2_second/diff_overlay.png"
     projection = p2["diff"]["projection_comparison"]
     assert projection["alignment"]["mode"] == "bounding_box_center"
-    assert len(projection["views"]) == 4
+    assert len(projection["views"]) == 6
     assert p2["diff"]["comparison_3d"]["alignment"]["mode"] == "source_frame"
     assert p2["diff"]["volume_png"] == "v2_second/diff_volume.png"
     assert p2["diff"]["volume_glb"] == "v2_second/diff_volume.glb"

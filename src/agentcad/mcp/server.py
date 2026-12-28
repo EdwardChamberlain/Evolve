@@ -21,6 +21,8 @@ from agentcad.mcp import image_ui
 
 _CLOSED_LOCAL_TOOLS = frozenset({
     "render",
+    "views",
+    "section",
     "deliver_image",
     "import_cad",
     "inspect",
@@ -985,11 +987,74 @@ def render(
     if no_fit:
         args.append("--no-fit")
     result = _invoke(_build_args(args, build_dir), cwd=cwd)
+    return _deliver_renders(result, cwd=cwd, delivery_dir=delivery_dir)
+
+
+@mcp.tool(meta=image_ui.TOOL_META, annotations=_WRITE_IDEMPOTENT)
+def views(step_file: str, cwd: str, up: Literal["y", "z"] | None = None, perspective: bool = False,
+          size: int | None = None, build_dir: str | None = None, delivery_dir: str | None = None) -> dict:
+    """Draw the standard views of a STEP file, to check it against a drawing.
+
+    One call returns a labelled `sheet` PNG and each view on its own in
+    `renders`: front, back, left, right, top, bottom and two angled views from
+    opposite corners, with edge lines. Read the sheet first. Use section to see
+    inside the part.
+
+    Args:
+        step_file: Path to the STEP file.
+        cwd: Source project directory (or a subdirectory).
+        up: Model axis that points up in the pictures (default: render.up in agentcad.toml, else z).
+        perspective: Perspective for the angled views; straight views stay parallel.
+        size: Pixels along each side of one view (default 512).
+        build_dir: Optional artifact/history root, relative to the project root.
+        delivery_dir: As for render.
+    """
+    args = ["views", step_file, *_view_options(up, perspective, size)]
+    return _deliver_renders(_invoke(_build_args(args, build_dir), cwd=cwd), cwd=cwd, delivery_dir=delivery_dir)
+
+
+@mcp.tool(meta=image_ui.TOOL_META, annotations=_WRITE_IDEMPOTENT)
+def section(step_file: str, plane: str, cwd: str, up: Literal["y", "z"] | None = None, perspective: bool = False,
+            size: int | None = None, build_dir: str | None = None, delivery_dir: str | None = None) -> dict:
+    """Cut a STEP file and look at the cut face, to check walls, bores, ribs and depths.
+
+    The camera always stands on the side that was removed, so the picture shows
+    the cut, never the uncut outside. An angled view of the cut comes with it.
+    The STEP file is not changed.
+
+    Args:
+        step_file: Path to the STEP file.
+        plane: x, y or z with an optional offset in model units ("x", "z=12.5").
+            No offset cuts through the middle. Larger coordinates are removed;
+            "-x=25" removes the other half.
+        cwd: Source project directory (or a subdirectory).
+        up: Model axis that points up in the pictures (default: render.up in agentcad.toml, else z).
+        perspective: Perspective for the angled view.
+        size: Pixels along each side of one view (default 512).
+        build_dir: Optional artifact/history root, relative to the project root.
+        delivery_dir: As for render.
+    """
+    args = ["section", step_file, plane, *_view_options(up, perspective, size)]
+    return _deliver_renders(_invoke(_build_args(args, build_dir), cwd=cwd), cwd=cwd, delivery_dir=delivery_dir)
+
+
+def _view_options(up, perspective, size):
+    options = ["--up", up] if up else []
+    if perspective:
+        options.append("--perspective")
+    if size is not None:
+        options.extend(["--size", str(size)])
+    return options
+
+
+def _deliver_renders(result, *, cwd: str, delivery_dir: str | None = None):
+    """Attach saved PNG references, workspace copies and the image viewer."""
     if result.get('status') == 'success' and result.get('renders'):
         from agentcad.image_delivery import ImageDeliveryError, image_reference
 
         references, failures = [], []
-        for name, path in result['renders'].items():
+        sheet = {'sheet': result['sheet']} if result.get('sheet') else {}
+        for name, path in {**sheet, **result['renders']}.items():
             source = str(Path(os.path.abspath(Path(cwd) / path)))
             try:
                 references.append({**image_reference(source), 'view': name})

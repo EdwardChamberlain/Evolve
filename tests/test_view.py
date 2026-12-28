@@ -206,9 +206,9 @@ def test_view_two_files_step_auto_converts(runner, isolated_dir, monkeypatch):
     assert overlay_png_path.exists()
     assert overlay_png_path.stat().st_size > 0
     projection = parsed["projection_comparison"]
-    assert projection["method"] == "four_view_image_mask"
+    assert projection["method"] == "six_view_image_mask"
     assert projection["alignment"]["mode"] == "bounding_box_center"
-    assert len(projection["views"]) == 4
+    assert len(projection["views"]) == 6
     assert parsed["comparison_3d"]["method"] == "source_frame_boolean_volume"
     assert parsed["comparison_3d"]["volumes"]["shared"] == 1000.0
     assert Path(parsed["volume_glb"]).exists()
@@ -283,7 +283,7 @@ def test_view_exact_exception_is_attributed_and_projection_survives(
     assert phases["approximate_3d_comparison"]["status"] == "success"
     assert phases["difference_artifact_export"]["status"] == "success"
     assert phases["viewer_generation"]["status"] == "success"
-    assert parsed["projection_comparison"]["method"] == "four_view_image_mask"
+    assert parsed["projection_comparison"]["method"] == "six_view_image_mask"
     assert parsed["comparison_3d"]["method"] == "approximate_voxel_volume"
     assert parsed["comparison_3d"]["exact_attempt"]["status"] == "unavailable"
 
@@ -320,7 +320,7 @@ def test_view_exact_timeout_preserves_projection(
     assert result.exit_code == 0, result.output
     parsed = json.loads(result.stdout)
     assert parsed["status"] == "success"
-    assert parsed["projection_comparison"]["method"] == "four_view_image_mask"
+    assert parsed["projection_comparison"]["method"] == "six_view_image_mask"
     assert parsed["comparison_3d"]["status"] == "success"
     assert parsed["comparison_3d"]["method"] == "approximate_voxel_volume"
     assert parsed["comparison_3d"]["exact_attempt"]["status"] == "timeout"
@@ -600,7 +600,7 @@ def test_diff_visual_flag_produces_diff_html_and_png(runner, isolated_dir, monke
     assert overlay_png_path.exists()
     assert overlay_png_path.stat().st_size > 0
     projection = parsed["visual"]["projection_comparison"]
-    assert projection["method"] == "four_view_image_mask"
+    assert projection["method"] == "six_view_image_mask"
     assert "score" in projection
     for name in (
         "source_loading",

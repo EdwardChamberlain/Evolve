@@ -48,6 +48,7 @@ class ProjectLayout:
     project_root: Path
     build_root: Path
     source: str = "default"
+    up: str = "z"
 
     @property
     def manifest_path(self) -> Path:
@@ -244,6 +245,7 @@ def resolve_project(
         except (OSError, ValueError, TypeError, KeyError):
             pass  # read_manifest retains the normal invalid-manifest errors.
     configured = None
+    up = "z"
     config_path = root / "agentcad.toml"
     if config_path.exists():
         try:
@@ -253,11 +255,15 @@ def resolve_project(
                 not isinstance(configured, str) or not configured.strip()
             ):
                 raise ValueError("build_dir must be a non-empty string")
+            render = data.get("render", {})
+            up = render.get("up", "z") if isinstance(render, dict) else None
+            if up not in ("y", "z"):
+                raise ValueError('render.up must be "y" or "z"')
         except (OSError, ValueError) as exc:
             raise ProjectError(
                 "invalid_project_config",
                 f"Cannot read {config_path}: {exc}",
-                'Set build_dir to a directory string, for example build_dir = "./build".',
+                'Set build_dir to a directory string (build_dir = "./build") and, under [render], up to "y" or "z".',
             ) from exc
     if build_dir is not None:
         value, source = build_dir, "command"
@@ -281,7 +287,7 @@ def resolve_project(
             "Choose a directory with --build-dir, for example --build-dir ./build; "
             "initialize it with agentcad init --build-dir ./build before running.",
         ) from exc
-    return ProjectLayout(root, build_root, source)
+    return ProjectLayout(root, build_root, source, up)
 
 
 def get_project() -> ProjectLayout:
@@ -345,6 +351,8 @@ def project_options(function):
             "run",
             "import",
             "render",
+            "views",
+            "section",
             "export",
             "view",
             "recover",

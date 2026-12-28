@@ -68,10 +68,12 @@ def _parse_size(_ctx, _param, value):
 @click.argument("step_file")
 @click.option(
     "--view",
-    required=True,
+    default=None,
     help=(
         "Named view(s), 'all', custom azimuth:elevation, or a mix such as "
-        "front,45:30. A legacy single 'azimuth,elevation' pair is also accepted."
+        "front,45:30. A negative elevation looks from above. A legacy single "
+        "'azimuth,elevation' pair is also accepted. Optional with --section, "
+        "which defaults to looking square at the cut."
     ),
 )
 @click.option("--zoom", default=1.0, type=float, help="Zoom factor (applied after FitAll).")
@@ -127,7 +129,9 @@ def render(
         if no_fit and not focus:
             raise ValueError("--no-fit requires --focus")
         focus_point = _parse_focus(focus) if focus is not None else None
-        view_specs = parse_view_spec(view)
+        if view is None and section_spec is None:
+            raise ValueError("--view is required unless --section is given")
+        view_specs = parse_view_spec(view) if view is not None else []
         if name and len(view_specs) > 1:
             raise ValueError("--name cannot be used with multiple views")
         parsed_section = None
@@ -137,6 +141,12 @@ def render(
                 raise ValueError("--section for render requires an axis such as 'x', 'y=0', or 'z=10'.")
         elif section_flip:
             raise ValueError("--section-flip requires --section")
+        if view is None:
+            from agentcad.commands.views import _section_views
+            from agentcad.render import current_up
+
+            face = _section_views(parsed_section["axis"], parsed_section.get("flip", False), current_up())[0][1]
+            view, view_specs = face, [("named", face)]
     except ValueError as exc:
         click.echo(json.dumps({
             "command": "render", "status": "error", "message": str(exc),

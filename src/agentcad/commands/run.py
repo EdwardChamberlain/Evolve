@@ -67,6 +67,9 @@ _PHASE_ARTIFACTS = {
 }
 
 
+VIEW_TOOLS_HINT = "To check against a drawing: agentcad views STEP, or agentcad section STEP x"
+
+
 def _run_contract_payload(payload: dict) -> dict:
     """Apply the stable label/artifact contract to one run response."""
     from agentcad.core_build import delivery_readiness, readiness_message
@@ -1493,7 +1496,7 @@ def _run_sketch_only(
     "--preview/--no-preview",
     default=True,
     help=(
-        "4-view composite PNG + per-part previews (default on in normal mode, ~2-4s). With --stage, prepare diagnostics separately. "
+        "six-view composite PNG + per-part previews (default on in normal mode, ~2-4s). With --stage, prepare diagnostics separately. "
         "By itself, --no-preview skips only those PNGs; viewer.html, its GLB, "
         "and automatic diff work remain enabled. Combine it with --no-diff "
         "--no-view for the core-only fast path."
@@ -2534,7 +2537,7 @@ def _run_impl(
     #      - diff PNGs against the most recent successful prior version
     #      - unified viewer.html
     #   2. --preview (default on, ~2-4s, agent reads these as image data):
-    #      - 4-view composite PNG
+    #      - six-view composite PNG
     #      - per-part preview PNGs
     #   3. On-demand only:
     #      - turntable GIF — captured client-side via the viewer's Export
@@ -2544,14 +2547,14 @@ def _run_impl(
     diff_meta = None
     viewer_meta = None
 
-    # Tier 2: 4-view composite + per-part previews (gated by --preview)
+    # Tier 2: six-view composite + per-part previews (gated by --preview)
     if preview:
-        from agentcad.render import render_composite_4view
+        from agentcad.render import render_preview_sheet
 
-        _heartbeat("rendering preview (4-view composite)…")
+        _heartbeat("rendering preview (six-view composite)…")
         _t = _start_phase("preview")
         preview_path = version_dir / "preview.png"
-        render_composite_4view(
+        render_preview_sheet(
             topo_shape_for_metrics,
             preview_path,
             per_view_size=512,
@@ -2984,6 +2987,7 @@ def _run_impl(
         output_json["comparison_phases"] = comparison_recorder.entries
     if preview_meta:
         output_json["preview"] = preview_meta
+        output_json["view_tools"] = VIEW_TOOLS_HINT
     if diff_meta:
         output_json["diff"] = diff_meta
     if viewer_meta:

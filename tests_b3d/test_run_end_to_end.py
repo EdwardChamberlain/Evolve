@@ -286,8 +286,8 @@ class TestPreview:
         assert "preview" not in parsed
         assert not (isolated_dir / "v1_label").exists()
 
-    def test_preview_is_4view_composite_1024(self, runner, isolated_dir):
-        """Preview is a 2x2 composite of front/right/top/iso, 512px per quadrant."""
+    def test_preview_is_6view_composite(self, runner, isolated_dir):
+        """Preview is a 3x2 composite with 512px per panel."""
         import struct as _struct
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
@@ -295,8 +295,8 @@ class TestPreview:
         png = isolated_dir / "v1_label" / "preview.png"
         data = png.read_bytes()
         width, height = _struct.unpack(">II", data[16:24])
-        # 2 panels wide x 512px, plus two 30px label bars.
-        assert width == 1024
+        # 3 panels wide x 512px, plus two 30px label bars.
+        assert width == 1536
         assert height == 1084
 
     def test_default_does_not_auto_render_preview_gif(self, runner, isolated_dir):

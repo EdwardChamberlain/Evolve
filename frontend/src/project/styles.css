@@ -58,8 +58,8 @@ iframe.pending { opacity: 0; pointer-events: none; }
 .revision-text span { overflow-wrap: anywhere; }
 .approved-mark { display: inline-flex; margin-left: 4px; color: var(--good); vertical-align: -2px; }
 .thumbnail { flex: none; position: relative; width: 64px; height: 50px; overflow: hidden; border-radius: 5px; background: var(--panel-sunk); }
-/* The picture holds four views; the corner view fills its lower left. */
-.thumbnail img { position: absolute; left: 0; bottom: -4px; width: 128px; }
+/* The picture holds six views, three across; the angled view is the middle of the lower row. */
+.thumbnail img { position: absolute; left: -64px; bottom: -7px; width: 192px; }
 .quiet-button { padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--text-small); text-align: left; }
 .quiet-button:hover { color: var(--ink); text-decoration: underline; }
 .compare { position: absolute; right: 8px; top: 9px; }
