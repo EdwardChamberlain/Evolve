@@ -289,7 +289,7 @@ def test_agent_cli_can_initiate_part_comments(runner, isolated_dir):
     }
     assert current["anchor"] == {
         "kind": "surface", "point_mm": [5.0, 2.0, 1.0],
-        "part_relative": [0.25, 0.2, 0.8],
+        "part_relative": [0.25, 0.2, 0.8], "part_size": [20.0, 5.0, 10.0],
     }
 
     both_result = runner.invoke(cli, [

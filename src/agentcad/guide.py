@@ -208,8 +208,8 @@ identifies the tracked deliverable.
      `project_viewer.url` is the live project URL: share it with the human and
      leave its tab open while iterating. Successful builds update that page
      automatically, preserving the camera and compatible review settings.
-     From v2 it opens on the current model, with the previous one loaded for
-     side-by-side or overlay comparison and a Changes tab.
+     From v2, A=previous and B=current are both loaded: it opens on the current
+     model, with side-by-side and overlay comparison and a Changes tab.
 
    Pass `--no-preview` only for tight parametric sweeps where latency matters.
    Pass `--no-view` only when browser launch would disrupt an unattended or
