@@ -13,7 +13,8 @@ Evolve is a fork of [agentcad](https://github.com/jdilla1277/agentcad).
 ## Coming from agentcad
 
 Run `evolve migrate` in each part folder. Versions, comments and approvals are
-kept, and `from agentcad…` imports in your scripts are updated.
+kept, and `from agentcad…` imports in your scripts are updated. An MCP server
+entry for the old name is not edited: `migrate` tells you to change it.
 
 ## Quick start
 

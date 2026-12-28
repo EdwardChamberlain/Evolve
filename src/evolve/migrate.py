@@ -111,7 +111,20 @@ def migrate_project(root: Path, build_dir: str | None = None) -> dict:
         "renamed": [{"from": str(source), "to": str(target)} for source, target in renames],
         "updated_scripts": updated,
         "updated_guidance": _replace_guidance(root),
+        "change_by_hand": _old_server_settings(root),
     }
+
+
+def _old_server_settings(root: Path) -> list[str]:
+    """Settings that start the old server. They belong to Claude Code, so only say so."""
+    path = root / ".mcp.json"
+    try:
+        if "agentcad" not in path.read_text(encoding="utf-8").lower():
+            return []
+    except (OSError, UnicodeDecodeError):
+        return []
+    return [f"{path} still starts the old agentcad server, which no longer exists. "
+            "Change its module to `evolve.mcp`, and the server name to `evolve`."]
 
 
 def _replace_guidance(root: Path) -> list[str]:

@@ -61,6 +61,16 @@ def test_migrate_updates_scripts_and_guidance_but_not_saved_copies(runner, old_p
     assert not (old_project / ".claude/skills/agentcad").exists()
 
 
+def test_migrate_points_out_old_server_settings_without_editing_them(runner, old_project):
+    config = '{"mcpServers":{"agentcad":{"command":"python","args":["-m","agentcad.mcp"]}}}'
+    (old_project / ".mcp.json").write_text(config)
+
+    code, data = invoke(runner, "migrate")
+
+    assert code == 0 and "evolve.mcp" in data["change_by_hand"][0]
+    assert (old_project / ".mcp.json").read_text() == config
+
+
 def test_migrate_changes_nothing_when_a_new_file_is_in_the_way(runner, old_project):
     (old_project / ".evolve").mkdir()
 
