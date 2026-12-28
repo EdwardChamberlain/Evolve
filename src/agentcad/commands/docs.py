@@ -149,7 +149,6 @@ SECTIONS = {
         "  config=..., experimental_changes=true) and view(file=..., config=...) share\n"
         "  this behavior. Status exposes working, selected, displayed and accepted.\n"
         "  --revision (MCP revision) reads a pin's status without opening it.\n"
-        "  Hosted HTTP parity remains a separate delivery milestone.\n"
         "  An ordinary unflagged edit returns the unpinned page to standard\n"
         "  build follow; existing historical pins remain usable. A prior call\n"
         "  never opts an ordinary edit into retained working behavior.\n"
@@ -2153,6 +2152,8 @@ SECTIONS = {
         "    changes_list Browse retained attempts with cursor pagination\n"
         "    changes_show Read verified saved source, geometry, checks and diagnostics\n"
         "    changes_compare Compare saved measurements and requirements (no CAD work)\n"
+        "    changes_restore Restore a saved revision into new staged work\n"
+        "    changes_repair Stage an edited script against a failed revision\n"
         "    render    Render PNG views of a STEP file\n"
         "    views     Standard drawing views of a STEP file\n"
         "    section   Cut a STEP file and look at the cut face\n"
@@ -2335,7 +2336,7 @@ SECTIONS = {
         "  change refuses recovery instead of silently changing pinned requirements.\n"
         "  Local MCP: changes_restore and changes_repair expose the same contract,\n"
         "  including source-free status and explicit experimental_changes=true on\n"
-        "  every call. Hosted HTTP support is a separate delivery milestone.\n"
+        "  every call.\n"
     ),
     "promote": (
         "Stage, inspect, and explicitly accept saved CAD:\n"
