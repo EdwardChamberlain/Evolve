@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.guide import GUIDE_BODY
-from agentcad.validate import validate_script
+from evolve.cli import cli
+from evolve.guide import GUIDE_BODY
+from evolve.validate import validate_script
 
 
 @pytest.mark.parametrize(("construction", "solids", "volume"), [
@@ -36,7 +36,7 @@ def test_capture_writes_canonical_step(runner, b3d_project, construction, solids
         retained_step = Path(payload["change"]["geometry"])
         assert retained_step == (
             b3d_project.resolve()
-            / ".agentcad/changes/attempts"
+            / ".evolve/changes/attempts"
             / payload["change"]["revision_id"]
             / "geometry/output.step"
         )
@@ -85,7 +85,7 @@ def test_wrong_writer_returns_repair_and_no_step(runner, b3d_project, writer):
     diagnostic = payload["checks"][0] if "checks" in payload else payload
     assert "show_object(result)" in diagnostic["suggestion"]
     assert "outputs.step" in diagnostic["suggestion"]
-    assert diagnostic["more_at"] == "agentcad docs preamble"
+    assert diagnostic["more_at"] == "evolve docs preamble"
     assert not list(b3d_project.rglob("*.step"))
 
 
@@ -112,8 +112,8 @@ def test_manual_writer_without_capture_gets_output_contract(runner, b3d_project)
 ])
 @pytest.mark.parametrize("no_daemon", [False, True])
 def test_manual_step_rejected_before_execution(runner, b3d_project, monkeypatch, writer, no_daemon):
-    from agentcad.commands import run as run_mod
-    from agentcad.runners import build123d
+    from evolve.commands import run as run_mod
+    from evolve.runners import build123d
 
     script = b3d_project / "model.py"
     script.write_text("result = Box(2, 3, 4)\n" + writer + "\nshow_object(result)\n")
@@ -123,7 +123,7 @@ def test_manual_step_rejected_before_execution(runner, b3d_project, monkeypatch,
 
     monkeypatch.setattr(run_mod, "maybe_route_through_daemon", forbidden)
     monkeypatch.setattr(build123d, "execute", forbidden)
-    monkeypatch.setattr("agentcad.validate._can_import", forbidden)
+    monkeypatch.setattr("evolve.validate._can_import", forbidden)
     response = runner.invoke(cli, ["run", str(script), "--label", "manual"] + (
         ["--no-daemon"] if no_daemon else []
     ))

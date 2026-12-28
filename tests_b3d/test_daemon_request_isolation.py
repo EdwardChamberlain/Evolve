@@ -20,10 +20,10 @@ from pathlib import Path
 
 import pytest
 
-from agentcad import cli as cli_mod
-from agentcad import daemon as daemon_mod
-from agentcad.cli import cli
-from agentcad.daemon import DaemonServer
+from evolve import cli as cli_mod
+from evolve import daemon as daemon_mod
+from evolve.cli import cli
+from evolve.daemon import DaemonServer
 
 B3D_BOX = "from build123d import Box\nshow_object(Box(20, 30, 10))\n"
 RUN_FLAGS = ["--no-view", "--no-diff", "--no-preview"]
@@ -173,19 +173,19 @@ ENV_PROBE = (
     "from pathlib import Path\n"
     "from build123d import Box\n"
     "seen = {k: os.environ.get(k) for k in "
-    "('AGENTCAD_VIEWER_HOME', 'AGENTCAD_DIFF_TIMEOUT_S', 'AGENTCAD_PROBE_EMPTY', "
-    "'AGENTCAD_DAEMON_FUTURE_SETTING', 'AGENTCAD_SOCKET_PATH')}\n"
+    "('EVOLVE_VIEWER_HOME', 'EVOLVE_DIFF_TIMEOUT_S', 'EVOLVE_PROBE_EMPTY', "
+    "'EVOLVE_DAEMON_FUTURE_SETTING', 'EVOLVE_SOCKET_PATH')}\n"
     "Path('seen_env.json').write_text(__import__('json').dumps(seen))\n"
     "show_object(Box(1, 1, 1))\n"
 )
 
 
 @requires_daemon
-def test_daemon_request_uses_client_agentcad_environment(
+def test_daemon_request_uses_client_evolve_environment(
     runner, tmp_path, monkeypatch
 ):
     """The daemon keeps the environment of whoever spawned it; a request must
-    run with the *client's* AGENTCAD_* settings instead."""
+    run with the *client's* EVOLVE_* settings instead."""
     # The exact forwarded keys belong to this test, regardless of the shell
     # running pytest. Monkeypatch restores inherited settings after the test.
     for key in daemon_mod.client_request_env():
@@ -196,12 +196,12 @@ def test_daemon_request_uses_client_agentcad_environment(
     client_home = tmp_path / "b-viewer-home"
 
     daemon_env = {
-        "AGENTCAD_VIEWER_HOME": str(tmp_path / "a-viewer-home"),
-        "AGENTCAD_DIFF_TIMEOUT_S": "7",
-        "AGENTCAD_PROBE_EMPTY": "daemon",
+        "EVOLVE_VIEWER_HOME": str(tmp_path / "a-viewer-home"),
+        "EVOLVE_DIFF_TIMEOUT_S": "7",
+        "EVOLVE_PROBE_EMPTY": "daemon",
         # Daemon-side settings: the daemon's values win, whatever the client has.
-        "AGENTCAD_DAEMON_FUTURE_SETTING": "daemon",
-        "AGENTCAD_SOCKET_PATH": "/daemon.sock",
+        "EVOLVE_DAEMON_FUTURE_SETTING": "daemon",
+        "EVOLVE_SOCKET_PATH": "/daemon.sock",
     }
     sent = {}
 
@@ -219,12 +219,12 @@ def test_daemon_request_uses_client_agentcad_environment(
 
     monkeypatch.setattr(daemon_mod, "send_request", fake_send_request)
     monkeypatch.setattr(daemon_mod, "daemon_supported", lambda: True)
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
-    monkeypatch.delenv("AGENTCAD_DIFF_TIMEOUT_S", raising=False)
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(client_home))
-    monkeypatch.setenv("AGENTCAD_PROBE_EMPTY", "")
-    monkeypatch.setenv("AGENTCAD_DAEMON_FUTURE_SETTING", "client")
-    monkeypatch.setenv("AGENTCAD_SOCKET_PATH", str(tmp_path / "client.sock"))
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DIFF_TIMEOUT_S", raising=False)
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(client_home))
+    monkeypatch.setenv("EVOLVE_PROBE_EMPTY", "")
+    monkeypatch.setenv("EVOLVE_DAEMON_FUTURE_SETTING", "client")
+    monkeypatch.setenv("EVOLVE_SOCKET_PATH", str(tmp_path / "client.sock"))
 
     result = runner.invoke(cli, ["run", "model.py", "--label", "probe", *RUN_FLAGS])
 
@@ -233,32 +233,32 @@ def test_daemon_request_uses_client_agentcad_environment(
     assert output.get("via") == "daemon", output
     seen = json.loads((b / "seen_env.json").read_text())
     assert seen == {
-        "AGENTCAD_VIEWER_HOME": str(client_home),
-        "AGENTCAD_DIFF_TIMEOUT_S": None,
-        "AGENTCAD_PROBE_EMPTY": "",
-        "AGENTCAD_DAEMON_FUTURE_SETTING": "daemon",
-        "AGENTCAD_SOCKET_PATH": "/daemon.sock",
+        "EVOLVE_VIEWER_HOME": str(client_home),
+        "EVOLVE_DIFF_TIMEOUT_S": None,
+        "EVOLVE_PROBE_EMPTY": "",
+        "EVOLVE_DAEMON_FUTURE_SETTING": "daemon",
+        "EVOLVE_SOCKET_PATH": "/daemon.sock",
     }, f"daemon request ran with the wrong environment: {seen}"
     # Daemon-process plumbing stays out of the request.
-    assert set(sent["msg"]["env"]) == {"AGENTCAD_VIEWER_HOME", "AGENTCAD_PROBE_EMPTY"}
-    assert os.environ["AGENTCAD_VIEWER_HOME"] == str(client_home)
+    assert set(sent["msg"]["env"]) == {"EVOLVE_VIEWER_HOME", "EVOLVE_PROBE_EMPTY"}
+    assert os.environ["EVOLVE_VIEWER_HOME"] == str(client_home)
 
 
 def test_client_request_env_keeps_daemon_settings_daemon_side():
     env = {
-        "AGENTCAD_VIEWER_HOME": "/v",
-        "AGENTCAD_NO_LOG": "",
-        "AGENTCAD_DAEMON": "1",
-        "AGENTCAD_DAEMON_STDERR_LOG": "/log",
-        "AGENTCAD_DAEMON_SOME_FUTURE_SETTING": "x",
-        "AGENTCAD_SOCKET_PATH": "/s.sock",
-        "AGENTCAD_PID_PATH": "/s.pid",
-        "_AGENTCAD_DAEMON_CHILD": "1",
+        "EVOLVE_VIEWER_HOME": "/v",
+        "EVOLVE_NO_LOG": "",
+        "EVOLVE_DAEMON": "1",
+        "EVOLVE_DAEMON_STDERR_LOG": "/log",
+        "EVOLVE_DAEMON_SOME_FUTURE_SETTING": "x",
+        "EVOLVE_SOCKET_PATH": "/s.sock",
+        "EVOLVE_PID_PATH": "/s.pid",
+        "_EVOLVE_DAEMON_CHILD": "1",
         "HOME": "/home/someone",
     }
     assert daemon_mod.client_request_env(env) == {
-        "AGENTCAD_VIEWER_HOME": "/v",
-        "AGENTCAD_NO_LOG": "",
+        "EVOLVE_VIEWER_HOME": "/v",
+        "EVOLVE_NO_LOG": "",
     }
 
 
@@ -271,7 +271,7 @@ def test_daemon_routed_command_is_session_logged_once_with_client_argv(
     b = tmp_path / "project_b"
     _init_project(runner, b, monkeypatch)
     client_args = ["model.py", "--label", "bee", *RUN_FLAGS]
-    spawning_argv = ["agentcad", "run", "model.py", "--label", "ay", "--no-view"]
+    spawning_argv = ["evolve", "run", "model.py", "--label", "ay", "--no-view"]
 
     def fake_send_request(msg, socket_path=None, **_kwargs):
         client_argv = sys.argv
@@ -283,15 +283,15 @@ def test_daemon_routed_command_is_session_logged_once_with_client_argv(
 
     monkeypatch.setattr(daemon_mod, "send_request", fake_send_request)
     monkeypatch.setattr(daemon_mod, "daemon_supported", lambda: True)
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
-    monkeypatch.delenv("AGENTCAD_NO_LOG", raising=False)
-    monkeypatch.setattr(sys, "argv", ["agentcad", "run", *client_args])
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_NO_LOG", raising=False)
+    monkeypatch.setattr(sys, "argv", ["evolve", "run", *client_args])
 
     result = runner.invoke(cli, ["run", *client_args])
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout).get("via") == "daemon"
-    log = b / ".agentcad" / "session.jsonl"
+    log = b / ".evolve" / "session.jsonl"
     runs = [
         entry for entry in map(json.loads, log.read_text().splitlines())
         if entry["command"] == "run"
@@ -305,7 +305,7 @@ def test_daemon_usage_error_does_not_reach_spawning_commands_output(
     runner, two_projects, monkeypatch
 ):
     """A client newer than the daemon can send an option the daemon doesn't
-    know. agentcad reports that after the command's own output state is gone,
+    know. evolve reports that after the command's own output state is gone,
     so it must use the request's fresh context. Without it, project B's error
     went through the spawning command's formatter and named project A as its
     project root."""

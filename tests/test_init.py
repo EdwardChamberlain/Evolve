@@ -4,9 +4,9 @@ from datetime import datetime
 
 from build123d import Box, export_step
 
-from agentcad import __version__
-from agentcad.cli import cli
-from agentcad.commands.init import MANIFEST_FILE
+from evolve import __version__
+from evolve.cli import cli
+from evolve.commands.init import MANIFEST_FILE
 
 
 def test_init_creates_manifest_file(runner, isolated_dir):
@@ -62,10 +62,10 @@ def test_init_without_cad_returns_concise_quickstart_actions(runner, isolated_di
     assert result.exit_code == 0, result.output
     parsed = json.loads(result.stdout)
     assert parsed["next_actions"] == [
-        "agentcad docs quickstart — follow the first-script workflow for this project",
-        "agentcad docs preamble — see the names available in build123d scripts",
+        "evolve docs quickstart — follow the first-script workflow for this project",
+        "evolve docs preamble — see the names available in build123d scripts",
     ]
-    assert parsed["more_at"] == "agentcad docs quickstart"
+    assert parsed["more_at"] == "evolve docs quickstart"
 
 
 def test_init_with_cad_routes_to_import_scaffold(runner, isolated_dir):
@@ -76,10 +76,10 @@ def test_init_with_cad_routes_to_import_scaffold(runner, isolated_dir):
     assert result.exit_code == 0, result.output
     parsed = json.loads(result.stdout)
     assert parsed["next_actions"] == [
-        "agentcad import input.step — adopt the existing CAD as a versioned "
+        "evolve import input.step — adopt the existing CAD as a versioned "
         "baseline and create edit.py"
     ]
-    assert parsed["more_at"] == "agentcad docs editing"
+    assert parsed["more_at"] == "evolve docs editing"
 
 
 def test_init_cad_choice_prefers_step_then_sorts_by_filename(
@@ -97,7 +97,7 @@ def test_init_cad_choice_prefers_step_then_sorts_by_filename(
     assert result.exit_code == 0, result.output
     parsed = json.loads(result.stdout)
     assert parsed["next_actions"][0].startswith(
-        "agentcad import 'a first.stp' —"
+        "evolve import 'a first.stp' —"
     )
 
 

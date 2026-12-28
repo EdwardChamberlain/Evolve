@@ -6,19 +6,19 @@ import tempfile
 
 from click.testing import CliRunner
 
-from agentcad.cli import cli
-import agentcad
-from agentcad.viewer.snapshot import built_file
+from evolve.cli import cli
+import evolve
+from evolve.viewer.snapshot import built_file
 
 
 def check():
     source = Path(__file__).resolve().parent.parent / "src"
-    assert not Path(agentcad.__file__).resolve().is_relative_to(source), "Run this guard against the installed wheel, not the source checkout"
+    assert not Path(evolve.__file__).resolve().is_relative_to(source), "Run this guard against the installed wheel, not the source checkout"
     # The wheel must carry the built viewer pages and the licences of what they bundle.
     for name in ("viewer.html", "project.html", "images.html", "favicon.svg", "THIRD_PARTY_LICENSES.txt"):
         assert built_file(name)
     runner = CliRunner()
-    env = {"AGENTCAD_DAEMON": "1", "AGENTCAD_NO_LOG": "1"}
+    env = {"EVOLVE_DAEMON": "1", "EVOLVE_NO_LOG": "1"}
 
     def invoke(args, code=0):
         result = runner.invoke(cli, args, env=env)

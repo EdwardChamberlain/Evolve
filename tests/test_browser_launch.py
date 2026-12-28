@@ -10,7 +10,7 @@ import pytest
 
 LAUNCH = """
 import json
-from agentcad.browser import open_browser
+from evolve.browser import open_browser
 print(json.dumps({"opened": open_browser("http://127.0.0.1:9/")}), flush=True)
 """
 

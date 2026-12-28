@@ -37,7 +37,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 pmrem.dispose();
 
-// Overlay tint materials match AgentCAD's colorblind-safe Okabe-Ito diff
+// Overlay tint materials match Evolve's colorblind-safe Okabe-Ito diff
 // palette (render.py / solid_compare.py): blue = Previous, orange = Current.
 export const tintA = new THREE.MeshStandardMaterial({ color: 0x0072b2, metalness: 0.15, roughness: 0.55, transparent: true, opacity: 0.45, depthWrite: false });
 export const tintB = new THREE.MeshStandardMaterial({ color: 0xe69f00, metalness: 0.15, roughness: 0.55, transparent: true, opacity: 0.75, depthWrite: false });

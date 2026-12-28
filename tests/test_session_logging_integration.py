@@ -4,14 +4,14 @@ import json
 from pathlib import Path
 
 from click.testing import CliRunner
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def test_init_command_is_logged(runner, isolated_dir):
     result = runner.invoke(cli, ["init", "--name", "testproj"])
     assert result.exit_code == 0
 
-    log_file = isolated_dir / ".agentcad" / "session.jsonl"
+    log_file = isolated_dir / ".evolve" / "session.jsonl"
     assert log_file.exists()
 
     entries = [json.loads(line) for line in log_file.read_text().strip().splitlines()]
@@ -25,7 +25,7 @@ def test_context_command_is_logged(runner, isolated_dir):
     result = runner.invoke(cli, ["context"])
     assert result.exit_code == 0
 
-    log_file = isolated_dir / ".agentcad" / "session.jsonl"
+    log_file = isolated_dir / ".evolve" / "session.jsonl"
     entries = [json.loads(line) for line in log_file.read_text().strip().splitlines()]
     assert len(entries) == 2
     assert entries[1]["command"] == "context"
@@ -35,7 +35,7 @@ def test_feedback_command_is_not_logged(runner, isolated_dir):
     """The feedback command itself should not be logged to prevent recursion."""
     runner.invoke(cli, ["feedback", "test message"])
 
-    log_file = isolated_dir / ".agentcad" / "session.jsonl"
+    log_file = isolated_dir / ".evolve" / "session.jsonl"
     if log_file.exists():
         entries = [json.loads(line) for line in log_file.read_text().strip().splitlines()]
         assert not any(e["command"] == "feedback" for e in entries)
@@ -44,7 +44,7 @@ def test_feedback_command_is_not_logged(runner, isolated_dir):
 def test_logged_entry_has_args(runner, isolated_dir):
     runner.invoke(cli, ["init", "--name", "myproj"])
 
-    log_file = isolated_dir / ".agentcad" / "session.jsonl"
+    log_file = isolated_dir / ".evolve" / "session.jsonl"
     entries = [json.loads(line) for line in log_file.read_text().strip().splitlines()]
     assert entries[0]["args"]["argv"] is not None
 
@@ -53,7 +53,7 @@ def test_commands_are_logged_in_order(runner, isolated_dir):
     runner.invoke(cli, ["init", "--name", "testproj"])
     runner.invoke(cli, ["context"])
 
-    from agentcad.session_log import SessionLogger
+    from evolve.session_log import SessionLogger
     entries = SessionLogger(isolated_dir).get_recent(10)
     assert [entry["command"] for entry in entries] == ["init", "context"]
 
@@ -64,16 +64,16 @@ def test_cli_logs_actual_invocation_args(runner, isolated_dir, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["unrelated-server", "stale-command", "stale-arg"])
     result = runner.invoke(cli, ["init", "--name", "project with spaces"])
     assert result.exit_code == 0, result.output
-    entry = json.loads((isolated_dir / ".agentcad/session.jsonl").read_text().splitlines()[0])
+    entry = json.loads((isolated_dir / ".evolve/session.jsonl").read_text().splitlines()[0])
     assert entry["args"]["argv"] == ["--name", "project with spaces"]
     assert sys.argv == ["unrelated-server", "stale-command", "stale-arg"]
 
 
 def test_mcp_failed_runs_are_logged_once_with_request_args(runner, isolated_dir, monkeypatch):
-    from agentcad.mcp.server import run
-    from agentcad.session_log import SessionLogger
+    from evolve.mcp.server import run
+    from evolve.session_log import SessionLogger
 
-    monkeypatch.delenv("AGENTCAD_NO_LOG", raising=False)
+    monkeypatch.delenv("EVOLVE_NO_LOG", raising=False)
     assert runner.invoke(cli, ["init", "--name", "mcp-logging"]).exit_code == 0
     for label in ("first", "second"):
         response = run(f"{label}.py", cwd=str(isolated_dir), output=label,
@@ -93,13 +93,13 @@ def test_mcp_failed_runs_are_logged_once_with_request_args(runner, isolated_dir,
 
 
 def test_mcp_respects_explicit_logging_opt_out(runner, isolated_dir, monkeypatch):
-    from agentcad.mcp.server import _invoke
+    from evolve.mcp.server import _invoke
 
-    monkeypatch.setenv("AGENTCAD_NO_LOG", "1")
+    monkeypatch.setenv("EVOLVE_NO_LOG", "1")
     assert runner.invoke(cli, ["init", "--name", "no-log"]).exit_code == 0
     response = _invoke(["context"], cwd=str(isolated_dir))
     assert response["_exit_code"] == 0
-    assert not (isolated_dir / ".agentcad/session.jsonl").exists()
+    assert not (isolated_dir / ".evolve/session.jsonl").exists()
 
 
 def test_stdio_mcp_logs_failed_run(runner, isolated_dir, monkeypatch):
@@ -110,12 +110,12 @@ def test_stdio_mcp_logs_failed_run(runner, isolated_dir, monkeypatch):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    from agentcad.session_log import SessionLogger
+    from evolve.session_log import SessionLogger
 
-    monkeypatch.delenv("AGENTCAD_NO_LOG", raising=False)
+    monkeypatch.delenv("EVOLVE_NO_LOG", raising=False)
     assert runner.invoke(cli, ["init", "--name", "stdio-logging"]).exit_code == 0
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "agentcad.mcp"],
+        command=sys.executable, args=["-m", "evolve.mcp"],
         env=dict(os.environ),
     )
 

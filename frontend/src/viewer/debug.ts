@@ -1,4 +1,4 @@
-/** State published on window.agentcadViewer for tests and diagnostics. */
+/** State published on window.evolveViewer for tests and diagnostics. */
 import * as THREE from 'three';
 
 import { refresh } from '../shared/store';
@@ -67,29 +67,29 @@ declare global {
   interface Window {
     /** Read by browser tests and by people inspecting a viewer; not used by the page itself. */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    agentcadViewer?: any;
+    evolveViewer?: any;
   }
 }
 
 /** Redraws the panels and tells anyone watching that the page changed. */
 export function publishViewerDebugState() {
   refresh();
-  if (!window.agentcadViewer) return;
-  window.agentcadViewer.lastState = viewerDebugState();
-  window.dispatchEvent(new CustomEvent('agentcad:viewer-state', {
-    detail: window.agentcadViewer.lastState,
+  if (!window.evolveViewer) return;
+  window.evolveViewer.lastState = viewerDebugState();
+  window.dispatchEvent(new CustomEvent('evolve:viewer-state', {
+    detail: window.evolveViewer.lastState,
   }));
 }
 
 export function exposeViewer() {
-  window.agentcadViewer = {
+  window.evolveViewer = {
     debugState: viewerDebugState,
     captureState: captureLiveState,
     restoreState: restoreLiveState,
     applyConfig: applyViewerConfig,
     lastState: null,
   };
-  window.agentcadViewer.reviewDebugState = () => ({
+  window.evolveViewer.reviewDebugState = () => ({
     enabled: reviewEnabled,
     comments: state.reviewComments,
     placement: state.commentPlacement,
@@ -97,7 +97,7 @@ export function exposeViewer() {
     part_name_matches: matching.count,
     overlay_pin_target: state.currentMode === 'overlay' ? resolveOverlayPinTarget().role : null,
   });
-  window.agentcadViewer.selectedPartScreenPoint = () => {
+  window.evolveViewer.selectedPartScreenPoint = () => {
     const meshes = partState.selected ? (partObjects.get(partState.selected) || []) : [];
     if (!meshes.length) return null;
     const box = new THREE.Box3();

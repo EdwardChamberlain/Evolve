@@ -14,9 +14,9 @@ import json
 import pytest
 from build123d import Circle, Line, Plane, Pos, Rectangle
 
-from agentcad import region_naming
-from agentcad.cli import cli
-from agentcad.sketch_regions import SketchRegionError, describe_regions, sketch_regions
+from evolve import region_naming
+from evolve.cli import cli
+from evolve.sketch_regions import SketchRegionError, describe_regions, sketch_regions
 
 KEEP = {
     "top band": dict(outside=["c1", "c2"], above="split"),

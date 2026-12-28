@@ -17,11 +17,11 @@ explicitly require native selection. First load `geometry = load_geometry(path)`
 select from `geometry.shape`, and re-inspect the new version after saving edits.
 
 ```sh
-agentcad inspect v1_supplier/output.step --experimental-geometry-search \
+evolve inspect v1_supplier/output.step --experimental-geometry-search \
   --query '{"kind":"face","where":{"surface_type":"cylinder","radius":{"value":4,"units":"mm","tolerance":0.01}}}'
 
 # No images; at most ten results per page, subject to the text allowance.
-agentcad inspect v1_supplier/output.step --experimental-geometry-search \
+evolve inspect v1_supplier/output.step --experimental-geometry-search \
   --query '{"kind":"edge","where":{"length":{"min":10,"units":"mm"}}}' \
   --search-images 0
 ```

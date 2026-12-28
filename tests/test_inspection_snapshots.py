@@ -8,15 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.geometry_manifest import _digest
-from agentcad.inspection_snapshots import SnapshotStore, SnapshotExpired, SnapshotUnavailable, SnapshotResourceLimit
-from agentcad.project import ProjectLayout
-from agentcad.versioning import atomic_write_json
+from evolve.geometry_manifest import _digest
+from evolve.inspection_snapshots import SnapshotStore, SnapshotExpired, SnapshotUnavailable, SnapshotResourceLimit
+from evolve.project import ProjectLayout
+from evolve.versioning import atomic_write_json
 
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1000)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1000)
     return SnapshotStore(ProjectLayout(tmp_path, tmp_path))
 
 
@@ -29,7 +29,7 @@ def _files(store):
 
 
 def _policy(root, **settings):
-    (root / "agentcad.toml").write_text("[inspection.snapshots]\n" + "\n".join(f"{key} = {json.dumps(value)}" for key, value in settings.items()))
+    (root / "evolve.toml").write_text("[inspection.snapshots]\n" + "\n".join(f"{key} = {json.dumps(value)}" for key, value in settings.items()))
 
 
 def test_frozen_expiry_and_read_does_not_extend_lifetime(store, monkeypatch):
@@ -37,11 +37,11 @@ def test_frozen_expiry_and_read_does_not_extend_lifetime(store, monkeypatch):
     path = Path(ref["path"])
     before = path.read_bytes()
     assert ref["retention"]["may_evict_earlier"] and ref["retention"]["scope"] == "response_snapshot"
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1000 + store.max_age_seconds - 1)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1000 + store.max_age_seconds - 1)
     body, retrieved = store.read(ref["id"])
     assert body["payload"] == _body()["payload"]
     assert retrieved == ref and path.read_bytes() == before
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1000 + store.max_age_seconds)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1000 + store.max_age_seconds)
     with pytest.raises(SnapshotExpired, match="cannot be regenerated"):
         store.read(ref["id"])
     assert not path.exists()
@@ -55,9 +55,9 @@ def test_quota_evicts_oldest_and_never_touches_durable_evidence(store, monkeypat
     first = store.publish(_body("a"))
     size = Path(first["path"]).stat().st_size
     store.max_bytes = size * 2
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1001)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1001)
     second = store.publish(_body("b"))
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1002)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1002)
     third = store.publish(_body("c"))
     assert not Path(first["path"]).exists()
     assert Path(second["path"]).exists() and Path(third["path"]).exists()
@@ -94,9 +94,9 @@ def test_oversized_read_and_unrepresentable_expiry_preserve_existing_bytes(store
 def test_expired_removed_before_byte_eviction_and_cleanup_on_read(store, monkeypatch):
     store.max_age_seconds = 20
     oldest = store.publish(_body("a"))
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1010)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1010)
     live = store.publish(_body("b"))
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1021)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1021)
     store.read(live["id"])
     assert not Path(oldest["path"]).exists() and Path(live["path"]).exists()
 
@@ -111,7 +111,7 @@ def test_legacy_snapshot_migrates_without_changing_bytes(store, monkeypatch):
     original, ref = store.read(snapshot_id)
     assert original == body and path.read_bytes() == before
     assert ref["retention"]["expires_at"]
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 900 + store.max_age_seconds)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 900 + store.max_age_seconds)
     with pytest.raises(SnapshotExpired):
         store.read(snapshot_id)
 
@@ -121,7 +121,7 @@ def test_config_changes_cannot_extend_frozen_expiry(store, monkeypatch):
     ref = store.publish(_body())
     _policy(store.directory.parents[1], max_age_seconds=10000)
     updated = SnapshotStore(ProjectLayout(store.directory.parents[1], store.directory.parents[1]))
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1011)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1011)
     with pytest.raises(SnapshotExpired):
         updated.read(ref["id"])
 
@@ -180,7 +180,7 @@ def test_corrupt_json_is_unavailable_and_does_not_poison_other_publications(stor
 
 def test_read_protects_older_requested_snapshot_during_quota_reduction(store, monkeypatch):
     first = store.publish(_body("a"))
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1001)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1001)
     second = store.publish(_body("b"))
     store.max_bytes = Path(first["path"]).stat().st_size
     body, _ = store.read(first["id"])

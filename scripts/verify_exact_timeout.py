@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 SCRIPT = """\
@@ -30,7 +30,7 @@ def _invoke_json(runner: CliRunner, args: list[str]) -> tuple[object, dict]:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="agentcad-exact-timeout-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-exact-timeout-") as temp:
         runner = CliRunner()
         with runner.isolated_filesystem(temp_dir=temp):
             project = Path.cwd()
@@ -53,9 +53,9 @@ def main() -> int:
             )
             started = time.monotonic()
             with patch.dict(
-                os.environ, {"AGENTCAD_DIFF_TIMEOUT_S": "0.05"}
+                os.environ, {"EVOLVE_DIFF_TIMEOUT_S": "0.05"}
             ), patch(
-                "agentcad.solid_compare._exact_worker_argv",
+                "evolve.solid_compare._exact_worker_argv",
                 return_value=[sys.executable, "-c", sleeper],
             ):
                 second, response = _invoke_json(runner, [

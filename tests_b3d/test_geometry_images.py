@@ -10,10 +10,10 @@ import pytest
 from tests.inspection_helpers import experimental_full_response_args as full_response_args
 from PIL import Image
 
-from agentcad.cli import cli
-from agentcad.geometry_images import _anchor, geometry_image
-from agentcad.geometry_manifest import create_manifest, load_geometry
-from agentcad.step_assembly import read_step_assembly, write_step_assembly
+from evolve.cli import cli
+from evolve.geometry_images import _anchor, geometry_image
+from evolve.geometry_manifest import create_manifest, load_geometry
+from evolve.step_assembly import read_step_assembly, write_step_assembly
 from tests_b3d.test_step_assembly import _nested_step
 
 
@@ -42,7 +42,7 @@ def _assert_sheet(result):
 
 
 def test_import_prepares_bounded_overall_sheet_with_portable_build_paths(runner, isolated_dir):
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "artifacts with spaces"\n', encoding="utf-8")
+    (isolated_dir / "evolve.toml").write_text('build_dir = "artifacts with spaces"\n', encoding="utf-8")
     source = _nested_step(isolated_dir / "supplier.step", tilted=True)
     imported = _json(runner, ["import", str(source), "--init", "--label", "baseline", "--no-view", "--no-diff"])
     assert imported["artifacts"]["inspection_image"]["status"] == "success"
@@ -60,7 +60,7 @@ def test_import_prepares_bounded_overall_sheet_with_portable_build_paths(runner,
 
 
 def test_unsampled_edge_image_cli_mcp_and_selector_agree(runner, isolated_dir):
-    from agentcad.mcp.server import inspect as mcp_inspect, mcp
+    from evolve.mcp.server import inspect as mcp_inspect, mcp
     from mcp.types import CallToolResult
     import asyncio
 
@@ -103,7 +103,7 @@ def test_occurrence_and_part_targets_keep_their_distinct_scope(isolated_dir):
     definition = geometry_image(step, isolated_dir, object_id=right["part_id"], isolate=True)
     assert definition["target"] == definition["model"]
     assert definition["part_scope"] == "all placed occurrences"
-    from agentcad.topo_ids import topology_counts
+    from evolve.topo_ids import topology_counts
 
     assert topology_counts(context.image_shape(right["id"]))["solids"] == 1
     assert topology_counts(context.image_shape(right["part_id"]))["solids"] == 2
@@ -111,7 +111,7 @@ def test_occurrence_and_part_targets_keep_their_distinct_scope(isolated_dir):
     _assert_sheet(definition)
 
 
-@pytest.mark.parametrize("name", ["cadgenbench_101_agentcad.step", "pump_manifold.step"])
+@pytest.mark.parametrize("name", ["cadgenbench_101_evolve.step", "pump_manifold.step"])
 def test_real_import_face_highlight_and_isolation(runner, isolated_dir, name):
     fixture = Path(__file__).parents[1] / "tests" / "fixtures" / "real_world" / name
     step, saved = _baseline(isolated_dir, fixture)
@@ -136,7 +136,7 @@ def test_face_anchor_avoids_the_hole_in_an_annular_face():
 
 def test_depth_prepass_preserves_visible_geometry(isolated_dir):
     from PIL import ImageChops
-    from agentcad.render import _setup_render, _capture, VIEWS
+    from evolve.render import _setup_render, _capture, VIEWS
 
     step, _ = _baseline(isolated_dir)
     context = load_geometry(step)
@@ -162,7 +162,7 @@ def test_depth_prepass_preserves_visible_geometry(isolated_dir):
 
 
 def test_cached_image_reuses_pixels_but_never_accepts_changed_baseline(isolated_dir, monkeypatch):
-    import agentcad.render as renderer
+    import evolve.render as renderer
 
     step, _ = _baseline(isolated_dir)
     first = geometry_image(step, isolated_dir, object_id="face_v1_1")
@@ -193,7 +193,7 @@ def test_cached_image_reuses_pixels_but_never_accepts_changed_baseline(isolated_
 
 
 def test_sheet_failure_preserves_core_and_retry_and_opt_out_work(runner, isolated_dir, monkeypatch):
-    import agentcad.render as renderer
+    import evolve.render as renderer
 
     source = _nested_step(isolated_dir / "source.step")
     original = renderer.render_geometry_sheet

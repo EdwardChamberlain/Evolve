@@ -17,16 +17,16 @@ import pytest
 from tests.inspection_helpers import experimental_full_response_args as full_response_args
 from mcp.types import CallToolResult
 
-from agentcad.cli import cli
-from agentcad.geometry_manifest import read_manifest
-from agentcad.inspection_jobs import InspectionJob, JobError, _read, _write, request_report
-from agentcad.inspection_report import _estimated_tokens
-from agentcad.mcp import server
-from agentcad.project import ProjectLayout
+from evolve.cli import cli
+from evolve.geometry_manifest import read_manifest
+from evolve.inspection_jobs import InspectionJob, JobError, _read, _write, request_report
+from evolve.inspection_report import _estimated_tokens
+from evolve.mcp import server
+from evolve.project import ProjectLayout
 from tests_b3d.test_inspection_report import _baseline
 
 REPO = Path(__file__).parents[1]
-REAL = REPO / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
+REAL = REPO / "tests/fixtures/real_world/cadgenbench_101_evolve.step"
 
 
 def _job(root, *, real=False, images=True, max_images=2):
@@ -52,7 +52,7 @@ def _until(predicate, seconds=30):
 WORKER = r'''
 import os, sys, time
 from pathlib import Path
-from agentcad.inspection_jobs import InspectionJob
+from evolve.inspection_jobs import InspectionJob
 job = InspectionJob(Path(sys.argv[1]), sys.argv[2])
 mode = sys.argv[3]
 original = job._checkpoint
@@ -75,7 +75,7 @@ job.start()
 
 def _worker(job, mode):
     return subprocess.Popen([sys.executable, "-c", WORKER, str(job.directory), job.job_id, mode],
-        env={**os.environ, "PYTHONPATH": str(REPO / "src"), "AGENTCAD_DAEMON": "1"},
+        env={**os.environ, "PYTHONPATH": str(REPO / "src"), "EVOLVE_DAEMON": "1"},
         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
@@ -91,8 +91,8 @@ def test_default_job_and_warm_delivery_preserve_baseline_and_budget(isolated_dir
     def unexpected(*a, **kw):
         pytest.fail("Completed job repeated native work")
 
-    monkeypatch.setattr("agentcad.inspection_report.BaselineGeometry", unexpected)
-    monkeypatch.setattr("agentcad.geometry_images.BaselineGeometry", unexpected)
+    monkeypatch.setattr("evolve.inspection_report.BaselineGeometry", unexpected)
+    monkeypatch.setattr("evolve.geometry_images.BaselineGeometry", unexpected)
     same = InspectionJob.prepare(step, isolated_dir, layout, max_images=2)
     same.start()
     bounded, _ = same.result(text_budget=1000)
@@ -116,9 +116,9 @@ def test_process_death_resumes_same_job_and_verified_completed_stages(isolated_d
               for s in _read(job.directory / "state.json", job.job_id)["stages"].values()
               if s["status"] == "complete" for a in s["artifacts"]}
     registry = step.with_name("geometry_manifest.json").read_bytes()
-    monkeypatch.setattr("agentcad.inspection_report.BaselineGeometry", lambda *a: pytest.fail("Repeated completed analysis"))
+    monkeypatch.setattr("evolve.inspection_report.BaselineGeometry", lambda *a: pytest.fail("Repeated completed analysis"))
     if stage == "catalogue":
-        monkeypatch.setattr("agentcad.geometry_images.BaselineGeometry", lambda *a: pytest.fail("Repeated finished image"))
+        monkeypatch.setattr("evolve.geometry_images.BaselineGeometry", lambda *a: pytest.fail("Repeated finished image"))
     job.start(resume=True)
     assert job.status()["status"] == "complete"
     assert job.result()[0]["manifest_id"] == read_manifest(step)["manifest_id"]
@@ -151,7 +151,7 @@ def test_wait_deadline_shared_execution_and_cancel_resume(isolated_dir, monkeypa
                      for s in _read(job.directory / "state.json", job.job_id)["stages"].values()
                      if s["status"] == "complete" for a in s["artifacts"]}
         assert any(p.suffix == ".png" for p in completed)
-        monkeypatch.setattr("agentcad.inspection_report.BaselineGeometry", lambda *a: pytest.fail("Repeated completed analysis"))
+        monkeypatch.setattr("evolve.inspection_report.BaselineGeometry", lambda *a: pytest.fail("Repeated completed analysis"))
         job.start(resume=True)
         assert job.status()["status"] == "complete"
         assert len(job.result()[0]["media"]) == 2
@@ -184,7 +184,7 @@ def test_bad_evidence_fails_explicitly_without_touching_geometry(isolated_dir, d
 def test_queued_startup_expiry_cancel_and_resume(isolated_dir, monkeypatch):
     job, _, _ = _job(isolated_dir, images=False)
     with monkeypatch.context() as guard:
-        guard.setattr("agentcad.inspection_jobs.subprocess.Popen", lambda *a, **kw: None)
+        guard.setattr("evolve.inspection_jobs.subprocess.Popen", lambda *a, **kw: None)
         job.start(background=True)
     assert job.status()["status"] == "queued"
     with job._state() as state:
@@ -202,7 +202,7 @@ def test_configuration_and_baseline_binding(isolated_dir, monkeypatch):
     assert variant.job_id != job.job_id
     with pytest.raises(JobError, match="another baseline|project"):
         InspectionJob.open(step, isolated_dir, ProjectLayout(isolated_dir.parent, isolated_dir), job.job_id)
-    monkeypatch.setattr("agentcad.inspection_jobs.IMAGE_REVISION", "next-renderer")
+    monkeypatch.setattr("evolve.inspection_jobs.IMAGE_REVISION", "next-renderer")
     with pytest.raises(JobError, match="software changed"):
         job.start(resume=True)
     upgraded = InspectionJob.prepare(step, isolated_dir, layout, images=False)
@@ -214,9 +214,9 @@ def test_configuration_and_baseline_binding(isolated_dir, monkeypatch):
 
 @pytest.mark.parametrize("source_marker", [True, False])
 def test_import_deadline_retry_cli_mcp_and_executable_actions(runner, isolated_dir, monkeypatch, source_marker):
-    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("evolve.viewer.state.handoff", lambda *a, **kw: None)
     if source_marker:
-        (isolated_dir / "agentcad.toml").write_text('build_dir = "CAD artifacts"\n', encoding="utf-8")
+        (isolated_dir / "evolve.toml").write_text('build_dir = "CAD artifacts"\n', encoding="utf-8")
     args = ["import", str(REAL), "--init", "--no-view", "--no-diff", "--no-inspection-image",
             "--idempotency-key", "job-retry", "--inspection-wait-timeout", "0"]
     if not source_marker:
@@ -226,8 +226,8 @@ def test_import_deadline_retry_cli_mcp_and_executable_actions(runner, isolated_d
     job_id = imported["inspection_job"]["id"]
     root = isolated_dir / "CAD artifacts"
     assert "change" not in imported
-    assert not (root / ".agentcad/changes").exists()
-    protected = {p: p.read_bytes() for p in [root / "agentcad.json",
+    assert not (root / ".evolve/changes").exists()
+    protected = {p: p.read_bytes() for p in [root / "evolve.json",
                  Path(imported["outputs"]["step"]), Path(imported["outputs"]["geometry_manifest"])]}
     args[args.index("--inspection-wait-timeout") + 1] = "30"  # Caller wait is not part of request identity.
     retry, replay = _invoke(runner, args)
@@ -250,7 +250,7 @@ def test_import_deadline_retry_cli_mcp_and_executable_actions(runner, isolated_d
     mcp_payload.pop("_exit_code", None)
     assert mcp_payload == complete
     assert {p: p.read_bytes() for p in protected} == protected
-    assert not (root / ".agentcad/changes").exists()
+    assert not (root / ".evolve/changes").exists()
     polled, status = _invoke(runner, shlex.split(imported["inspection_job"]["actions"]["status"])[1:])
     assert polled.exit_code == 0 and status["inspection_job"]["status"] == "complete"
     assert "inspection" not in status  # Polling doesn't attach the gallery.
@@ -284,12 +284,12 @@ def test_lost_import_response_recovers_same_stopped_job(runner, isolated_dir):
     resumed, complete = _invoke(runner, shlex.split(original_job["actions"]["resume"])[1:])
     assert resumed.exit_code == 0 and complete["inspection_job"]["status"] == "complete"
     assert complete["inspection_job"]["id"] == original_job["id"]
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert len(manifest["versions"]) == 1
 
 
 def test_partial_image_failure_resumes_only_missing_image(isolated_dir, monkeypatch):
-    from agentcad import geometry_images, render
+    from evolve import geometry_images, render
 
     job, _, _ = _job(isolated_dir)
     original = geometry_images.geometry_image
@@ -317,7 +317,7 @@ def test_partial_image_failure_resumes_only_missing_image(isolated_dir, monkeypa
         return original_render(*a, **kw)
 
     monkeypatch.setattr(render, "render_geometry_sheet", counted)
-    monkeypatch.setattr("agentcad.inspection_report.BaselineGeometry", lambda *a: pytest.fail("Repeated analysis"))
+    monkeypatch.setattr("evolve.inspection_report.BaselineGeometry", lambda *a: pytest.fail("Repeated analysis"))
     job.start(resume=True)
     assert job.status()["status"] == "complete"
     assert len(calls) == 1
@@ -385,7 +385,7 @@ def test_daemon_routes_job_controls_before_starting_work(runner, isolated_dir, m
         forwarded.extend(argv)
         raise SystemExit(0)
 
-    module = importlib.import_module("agentcad.commands." + ("import_cmd" if command == "import" else "inspect_cmd"))
+    module = importlib.import_module("evolve.commands." + ("import_cmd" if command == "import" else "inspect_cmd"))
     monkeypatch.setattr(module, "maybe_route_through_daemon", routed)
     invoked = runner.invoke(cli, experimental_args(full_response_args([command, "missing.step", *controls])))
     assert invoked.exit_code == 0
@@ -442,7 +442,7 @@ def test_external_baseline_returned_actions_keep_original_job_root(runner, isola
     def unexpected(*a, **kw):
         pytest.fail("A completed external job repeated analysis")
 
-    monkeypatch.setattr("agentcad.inspection_report._analysis", unexpected)
+    monkeypatch.setattr("evolve.inspection_report._analysis", unexpected)
     for action in ("status", "wait", "cancel", "resume"):
         command = shlex.split(job["actions"][action])
         assert command[command.index("--build-dir") + 1] == str(caller)
@@ -515,7 +515,7 @@ def test_full_wait_finishes_execution_handoff_but_deadline_returns_early(isolate
     holder = r'''
 import sys, time
 from pathlib import Path
-from agentcad.import_requests import _locked
+from evolve.import_requests import _locked
 with _locked(Path(sys.argv[1]) / 'execution.lock') as owned:
     assert owned
     Path(sys.argv[2]).write_text('owned')

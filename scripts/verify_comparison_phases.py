@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
-from agentcad.cli import cli
-from agentcad.comparison_phases import COMPARISON_PHASES
+from evolve.cli import cli
+from evolve.comparison_phases import COMPARISON_PHASES
 
 
 SCRIPT = """\
@@ -28,7 +28,7 @@ def _invoke_json(runner: CliRunner, args: list[str]) -> tuple[object, dict]:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="agentcad-phases-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-phases-") as temp:
         runner = CliRunner()
         with runner.isolated_filesystem(temp_dir=temp):
             project = Path.cwd()
@@ -55,7 +55,7 @@ def main() -> int:
 
             script.write_text(SCRIPT.format(size=14))
             with patch(
-                "agentcad.solid_compare.bounded_compare_solid_volumes",
+                "evolve.solid_compare.bounded_compare_solid_volumes",
                 side_effect=RuntimeError("injected exact phase failure"),
             ):
                 failed_exact_result, failed_exact = _invoke_json(runner, [

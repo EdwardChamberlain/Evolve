@@ -33,17 +33,17 @@ function showResult(result: ToolResult) {
   image.removeAttribute('src');
   byId('figure').hidden = true; byId('size').hidden = true; byId('views').hidden = true;
   byId('views').replaceChildren();
-  const payload = result && result._meta && result._meta['agentcad/imageViewer'];
+  const payload = result && result._meta && result._meta['evolve/imageViewer'];
   if (!payload) {
     const failed = result && (result.isError || result.structuredContent && ['error','failed'].includes(result.structuredContent.status));
-    byId('notice').textContent = failed ? 'AgentCAD could not complete this request. See the tool response for details.' : 'This request returned no preview images. Measurements and other results remain in the tool response.';
+    byId('notice').textContent = failed ? 'Evolve could not complete this request. See the tool response for details.' : 'This request returned no preview images. Measurements and other results remain in the tool response.';
     resize(); return;
   }
-  byId('title').textContent = payload.title || 'AgentCAD images';
+  byId('title').textContent = payload.title || 'Evolve images';
   entity = typeof payload.entity_id === 'string' ? payload.entity_id : '';
   images = (Array.isArray(payload.images) ? payload.images : []).filter((item: PreviewImage) => item && item.mimeType === 'image/png' && typeof item.data === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(item.data));
   if (!images.length) {
-    byId('notice').textContent = payload.operation_status === 'error' || payload.operation_status === 'failed' ? 'AgentCAD could not complete this request. See the tool response for details.' : (payload.errors && payload.errors.length ? 'The saved images could not be prepared for this viewer. See the tool response for saved image references.' : 'This request returned no preview images. Measurements and other results remain in the tool response.');
+    byId('notice').textContent = payload.operation_status === 'error' || payload.operation_status === 'failed' ? 'Evolve could not complete this request. See the tool response for details.' : (payload.errors && payload.errors.length ? 'The saved images could not be prepared for this viewer. See the tool response for saved image references.' : 'This request returned no preview images. Measurements and other results remain in the tool response.');
     resize(); return;
   }
   byId('notice').textContent = payload.errors && payload.errors.length ? 'Some views could not be shown. Saved image references remain in the tool response.' : '';
@@ -69,7 +69,7 @@ window.addEventListener('message', event => {
   if (event.source !== window.parent) return;
   const message = event.data;
   if (!message || message.jsonrpc !== '2.0') return;
-  if (message.id === 'agentcad-images-init') {
+  if (message.id === 'evolve-images-init') {
     if (message.error) { byId('notice').textContent = 'The host could not initialize the image viewer.'; return; }
     if (message.result) {
       initialized = true;
@@ -84,5 +84,5 @@ window.addEventListener('message', event => {
   }
 });
 if (window.parent !== window) {
-  send({jsonrpc:'2.0',id:'agentcad-images-init',method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'agentcad-images',version:'1.0.0'},appCapabilities:{availableDisplayModes:['inline']}}});
-} else byId('notice').textContent = 'Open this viewer through an AgentCAD tool in an MCP Apps-capable client.';
+  send({jsonrpc:'2.0',id:'evolve-images-init',method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'evolve-images',version:'1.0.0'},appCapabilities:{availableDisplayModes:['inline']}}});
+} else byId('notice').textContent = 'Open this viewer through an Evolve tool in an MCP Apps-capable client.';

@@ -1,4 +1,4 @@
-"""`agentcad export` against STEPs produced by the build123d runtime.
+"""`evolve export` against STEPs produced by the build123d runtime.
 
 Mirrors tests/test_export_cmd.py. The export command is runtime-
 agnostic (it reads a STEP file, not a script), but it needs to work
@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 B3D_BOX = "from build123d import Box\nshow_object(Box(10, 10, 10))\n"

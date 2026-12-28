@@ -5,8 +5,8 @@ import json
 from build123d import Axis, GeomType, Solid, import_step
 import pytest
 
-from agentcad.api import rounded_lobe_gear
-from agentcad.cli import cli
+from evolve.api import rounded_lobe_gear
+from evolve.cli import cli
 
 
 DIMENSIONS = {
@@ -67,7 +67,7 @@ def test_rounded_lobe_gear_rejects_near_equal_radii():
 def test_documented_rounded_lobe_gear_run_delivers_one_solid(runner, b3d_project):
     script = b3d_project / "gear.py"
     script.write_text(
-        "from agentcad.api import rounded_lobe_gear\n"
+        "from evolve.api import rounded_lobe_gear\n"
         "gear = rounded_lobe_gear(12, root_radius=15, tip_radius=20,\n"
         "                        tooth_width=6, tip_fillet=0.8,\n"
         "                        valley_fillet=0.6, thickness=4)\n"

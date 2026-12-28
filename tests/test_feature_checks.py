@@ -7,7 +7,7 @@ import pytest
 from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
 from nanocct.gp import gp_Ax2, gp_Dir, gp_Pnt
 
-from agentcad.feature_checks import (
+from evolve.feature_checks import (
     MIN_PROBE_EXTENT_MM,
     box_key,
     check_positioned_cylinders,

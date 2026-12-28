@@ -12,13 +12,13 @@ import pytest
 from tests.inspection_helpers import experimental_full_response_args as full_response_args, snapshot_path
 from mcp.types import CallToolResult
 
-from agentcad.cli import cli
-from agentcad.inspection_delivery import RESERVE, estimate
-from agentcad.inspection_report import _estimated_tokens
-from agentcad.mcp import server
+from evolve.cli import cli
+from evolve.inspection_delivery import RESERVE, estimate
+from evolve.inspection_report import _estimated_tokens
+from evolve.mcp import server
 from tests_b3d.test_inspection_report import _baseline
 
-REAL = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
+REAL = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_evolve.step"
 
 
 def _payload(result):
@@ -68,8 +68,8 @@ def test_complete_cli_mcp_report_budgets_and_saved_full_retrieval(runner, isolat
     def unexpected(*a, **kw):
         pytest.fail("Saved response retrieval ran native analysis/rendering")
 
-    monkeypatch.setattr("agentcad.inspection_report._analysis", unexpected)
-    monkeypatch.setattr("agentcad.geometry_images.geometry_image", unexpected)
+    monkeypatch.setattr("evolve.inspection_report._analysis", unexpected)
+    monkeypatch.setattr("evolve.geometry_images.geometry_image", unexpected)
     retrieval = shlex.split(first["response_snapshot"]["retrieve"])
     recovered, full = _invoke(runner, retrieval[1:])
     assert recovered.exit_code == 0, full
@@ -85,9 +85,9 @@ def test_complete_cli_mcp_report_budgets_and_saved_full_retrieval(runner, isolat
 
 
 def test_import_retry_new_delivery_limits_preserve_acceptance_and_job(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("evolve.viewer.state.handoff", lambda *a, **kw: None)
     build_name = "CAD — owner's files"
-    (isolated_dir / "agentcad.toml").write_text("build_dir = " + json.dumps(build_name) + "\n")
+    (isolated_dir / "evolve.toml").write_text("build_dir = " + json.dumps(build_name) + "\n")
     args = ["import", "--experimental-changes", str(REAL), "--init", "--no-view", "--no-diff", "--idempotency-key", "delivery",
             "--response-text-budget", "5000", "--image-budget", "0"]
     first_result, first = _invoke(runner, args)
@@ -95,10 +95,10 @@ def test_import_retry_new_delivery_limits_preserve_acceptance_and_job(runner, is
     _assert_budget(first)
     assert first["promotion"]["outcome"] == "promoted"
     root = isolated_dir / build_name
-    protected = {p: p.read_bytes() for p in [root / "agentcad.json", root / ".agentcad/changes/working.json",
+    protected = {p: p.read_bytes() for p in [root / "evolve.json", root / ".evolve/changes/working.json",
                  Path(first["outputs"]["step"]), Path(first["geometry_manifest"]["path"]), isolated_dir / "edit.py"]}
     job_id = first["inspection_job"]["id"]
-    monkeypatch.setattr("agentcad.commands.import_cmd._import_impl", lambda *a, **kw: pytest.fail("Budgeted retry reran import"))
+    monkeypatch.setattr("evolve.commands.import_cmd._import_impl", lambda *a, **kw: pytest.fail("Budgeted retry reran import"))
     subdir = isolated_dir / "caller"
     subdir.mkdir()
     monkeypatch.chdir(subdir)
@@ -115,7 +115,7 @@ def test_import_retry_new_delivery_limits_preserve_acceptance_and_job(runner, is
     assert retrieved.exit_code == 0, full
     assert full["historical_response"] and full["snapshot_command"] == "import"
     assert full["recorded_current_advanced"] is True and full["current_advanced"] is False
-    from agentcad.change_promotion import PromotionStore
+    from evolve.change_promotion import PromotionStore
     assert full["promotion"] == PromotionStore(root).read(first["promotion"]["request_key"])["result"]
     # Retrieval alone is insufficient: follow the actions from a third cwd.
     elsewhere = isolated_dir / "other caller"
@@ -146,7 +146,7 @@ def test_import_retry_new_delivery_limits_preserve_acceptance_and_job(runner, is
 
 
 def test_unknown_vision_profile_and_tiny_limit_keep_core_success(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("evolve.viewer.state.handoff", lambda *a, **kw: None)
     imported, payload = _invoke(runner, ["import", "--experimental-changes", str(REAL), "--init", "--no-view", "--no-diff",
         "--context-window", "20", "--max-images", "1"])
     assert imported.exit_code == 0
@@ -175,7 +175,7 @@ def test_snapshot_missing_corrupt_baseline_and_project_bindings(runner, isolated
     error, mismatch = _invoke(runner, wrong_baseline)
     assert error.exit_code == 1 and "another baseline or project/build root" in mismatch["message"]
     other = isolated_dir / "other project"
-    copied = other / ".agentcad/inspection_delivery" / path.name
+    copied = other / ".evolve/inspection_delivery" / path.name
     copied.parent.mkdir(parents=True)
     copied.write_bytes(original)  # A valid checksum is not another project's authority.
     monkeypatch.chdir(other)
@@ -195,14 +195,14 @@ def test_snapshot_missing_corrupt_baseline_and_project_bindings(runner, isolated
     ["--vision-profile", '{"name":"host","tokens_per_image":true}'],
 ])
 def test_invalid_caller_limits_do_not_import(runner, isolated_dir, monkeypatch, options):
-    monkeypatch.setattr("agentcad.commands.import_cmd._import_impl", lambda *a, **kw: pytest.fail("Invalid budget executed import"))
+    monkeypatch.setattr("evolve.commands.import_cmd._import_impl", lambda *a, **kw: pytest.fail("Invalid budget executed import"))
     result = runner.invoke(cli, experimental_args(["import", str(REAL), "--init", *options, "--no-daemon"]))
     assert result.exit_code != 0
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()
 
 
 def test_mcp_attachment_failure_remains_bounded_and_successful(isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("evolve.viewer.state.handoff", lambda *a, **kw: None)
     original = server._invoke
 
     def tamper(args, cwd=None):
@@ -237,12 +237,12 @@ def test_snapshot_keeps_failed_import_exit_code(runner, isolated_dir):
         assert response["idempotency"]["replayed"] is replay
         _assert_failed_snapshot(runner, isolated_dir, response, "malformed")
     # A busy reply is a failed call, even though it describes ongoing work.
-    from agentcad.import_requests import _locked
+    from evolve.import_requests import _locked
     request_dir = Path(response["idempotency"]["request"]).parent
     with _locked(request_dir / "execution.lock") as acquired:
         assert acquired
         from unittest.mock import patch
-        with patch("agentcad.import_requests._LOCK_WAIT_SECONDS", 0):
+        with patch("evolve.import_requests._LOCK_WAIT_SECONDS", 0):
             busy, response = _invoke(runner, args)
         assert busy.exit_code == 1 and response["status"] == "in_progress"
     _assert_failed_snapshot(runner, isolated_dir, response, "in_progress")
@@ -274,7 +274,7 @@ def test_outer_import_errors_keep_snapshot_exit_code(runner, isolated_dir, monke
     if unexpected:
         def fail(*a, **kw):
             raise RuntimeError("metric failure")
-        monkeypatch.setattr("agentcad.core_build.validated_metrics", fail)
+        monkeypatch.setattr("evolve.core_build.validated_metrics", fail)
     else:
         checks = isolated_dir / "checks.json"
         checks.write_text("invalid JSON")
@@ -287,9 +287,9 @@ def test_outer_import_errors_keep_snapshot_exit_code(runner, isolated_dir, monke
 
 
 def test_daemon_failure_keeps_snapshot_exit_code(runner, isolated_dir, monkeypatch):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
-    monkeypatch.setattr("agentcad.daemon.daemon_supported", lambda: True)
-    monkeypatch.setattr("agentcad.commands._daemon_routing._route_through_daemon", lambda *a, **kw: {
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
+    monkeypatch.setattr("evolve.daemon.daemon_supported", lambda: True)
+    monkeypatch.setattr("evolve.commands._daemon_routing._route_through_daemon", lambda *a, **kw: {
         "output": json.dumps({"command": "import", "status": "error", "reason": "invalid_checks"}), "exit_code": 1,
     })
     failed = runner.invoke(cli, experimental_args(["import", str(REAL), "--init", "--no-view", "--response-text-budget", "6000"]))
@@ -299,8 +299,8 @@ def test_daemon_failure_keeps_snapshot_exit_code(runner, isolated_dir, monkeypat
 
 
 def test_stopped_job_status_snapshot_keeps_successful_poll_exit(runner, isolated_dir):
-    from agentcad.inspection_jobs import InspectionJob
-    from agentcad.project import ProjectLayout
+    from evolve.inspection_jobs import InspectionJob
+    from evolve.project import ProjectLayout
 
     step, _ = _baseline(isolated_dir)
     job = InspectionJob.prepare(step, isolated_dir, ProjectLayout(isolated_dir, isolated_dir), images=False)
@@ -342,7 +342,7 @@ def test_caller_budgets_reach_daemon_before_any_work(runner, isolated_dir, monke
         calls.extend(argv)
         raise SystemExit(0)
 
-    module = importlib.import_module("agentcad.commands." + ("import_cmd" if command == "import" else "inspect_cmd"))
+    module = importlib.import_module("evolve.commands." + ("import_cmd" if command == "import" else "inspect_cmd"))
     monkeypatch.setattr(module, "maybe_route_through_daemon", routed)
     invoked = runner.invoke(cli, experimental_args([command, "missing.step", *options]))
     assert invoked.exit_code == 0

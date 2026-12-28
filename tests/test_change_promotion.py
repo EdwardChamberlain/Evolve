@@ -8,13 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from agentcad.change_store import ChangeStore
-from agentcad.versioning import atomic_write_json, reserve_version
+from evolve.change_store import ChangeStore
+from evolve.versioning import atomic_write_json, reserve_version
 
 
 def project(root):
     atomic_write_json(
-        root / "agentcad.json",
+        root / "evolve.json",
         {
             "name": "bracket",
             "current": "accepted",
@@ -75,7 +75,7 @@ def materialized(attempt):
 
 
 def promotion_store(root):
-    from agentcad.change_promotion import PromotionStore
+    from evolve.change_promotion import PromotionStore
 
     return PromotionStore(root)
 
@@ -91,7 +91,7 @@ def test_request_is_durable_before_acceptance_and_receipt_replays_after_restart(
         promotion_store(tmp_path).read("agent-known-key")["result"]["lifecycle"]
         == "pending"
     )
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
     reservation, meta, entry = materialized(attempt)
     receipt = promotions.commit("agent-known-key", reservation, meta, entry)
     assert receipt["outcome"] == "promoted"
@@ -105,7 +105,7 @@ def test_request_is_durable_before_acceptance_and_receipt_replays_after_restart(
         promotion_store(tmp_path).commit("agent-known-key", reservation, meta, entry)
         == receipt
     )
-    manifest = json.loads((tmp_path / "agentcad.json").read_text())
+    manifest = json.loads((tmp_path / "evolve.json").read_text())
     assert manifest["current"] == "longer"
     assert len(manifest["versions"]) == 2
     assert promotions.accepted("cad")["revision_id"] == attempt.revision_id
@@ -135,10 +135,10 @@ def test_superseded_selection_cannot_be_accepted_and_refusal_is_final(
     first = candidate(store)
     promotions = promotion_store(tmp_path)
     promotions.begin(first.revision_id, request_key="old")
-    before = json.loads((tmp_path / "agentcad.json").read_text())
+    before = json.loads((tmp_path / "evolve.json").read_text())
     candidate(store, label="newer")
     if new_selection == "away-and-back":
-        state_path = tmp_path / ".agentcad/changes/working.json"
+        state_path = tmp_path / ".evolve/changes/working.json"
         state = json.loads(state_path.read_text())
         state.update(
             revision_id=first.revision_id,
@@ -153,7 +153,7 @@ def test_superseded_selection_cannot_be_accepted_and_refusal_is_final(
         refused["operation_diagnostics"][0]["requested"]["candidate"]["revision_id"]
         == first.revision_id
     )
-    after = json.loads((tmp_path / "agentcad.json").read_text())
+    after = json.loads((tmp_path / "evolve.json").read_text())
     assert (after["current"], after["versions"]) == (
         before["current"],
         before["versions"],
@@ -180,7 +180,7 @@ def test_changed_legacy_current_is_a_conflict_even_without_a_retained_target(tmp
     attempt = candidate(store)
     promotions = promotion_store(tmp_path)
     promotions.begin(attempt.revision_id, request_key="guard")
-    path = tmp_path / "agentcad.json"
+    path = tmp_path / "evolve.json"
     manifest = json.loads(path.read_text())
     manifest["versions"].append(
         {"version": 2, "label": "accepted", "status": "success", "path": "v2_accepted/"}
@@ -200,7 +200,7 @@ def test_fresh_request_after_legacy_restore_can_accept_a_new_revision(tmp_path):
     first = candidate(store)
     promotions.begin(first.revision_id, request_key="first")
     promotions.commit("first", *materialized(first))
-    path = tmp_path / "agentcad.json"
+    path = tmp_path / "evolve.json"
     manifest = json.loads(path.read_text())
     manifest["current"] = (
         "accepted"  # A legacy writer changed current outside the target ledger.
@@ -229,7 +229,7 @@ def test_legacy_restore_during_request_refuses_and_reports_observed_target(tmp_p
     promotions.commit("first", *materialized(first))
     second = candidate(store, label="second")
     promotions.begin(second.revision_id, request_key="racing")
-    path = tmp_path / "agentcad.json"
+    path = tmp_path / "evolve.json"
     manifest = json.loads(path.read_text())
     manifest["current"] = "accepted"
     atomic_write_json(path, manifest)
@@ -262,14 +262,14 @@ def test_changed_bytes_cannot_be_promoted(tmp_path, changed):
     path.write_bytes(b"different bytes")
     with pytest.raises(ValueError):
         promotions.commit("bytes", reservation, meta, entry)
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
     assert promotions.read("bytes")["result"]["lifecycle"] == "pending"
 
 
 def test_atomic_commit_failure_can_retry_without_double_acceptance(
     tmp_path, monkeypatch
 ):
-    import agentcad.change_promotion as module
+    import evolve.change_promotion as module
 
     store = project(tmp_path)
     attempt = candidate(store)
@@ -279,7 +279,7 @@ def test_atomic_commit_failure_can_retry_without_double_acceptance(
     original = module.atomic_write_json
 
     def fail_manifest(path, payload, **kwargs):
-        if path.name == "agentcad.json":
+        if path.name == "evolve.json":
             raise OSError("interrupted before manifest replace")
         return original(path, payload, **kwargs)
 
@@ -288,10 +288,10 @@ def test_atomic_commit_failure_can_retry_without_double_acceptance(
         with pytest.raises(OSError):
             promotions.commit("interrupted", reservation, meta, entry)
     assert promotions.read("interrupted")["result"]["lifecycle"] == "pending"
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
     receipt = promotions.commit("interrupted", reservation, meta, entry)
     assert receipt["outcome"] == "promoted"
-    assert len(json.loads((tmp_path / "agentcad.json").read_text())["versions"]) == 2
+    assert len(json.loads((tmp_path / "evolve.json").read_text())["versions"]) == 2
 
 
 def test_killed_commit_after_metadata_write_recovers_one_acceptance(tmp_path):
@@ -305,8 +305,8 @@ def test_killed_commit_after_metadata_write_recovers_one_acceptance(tmp_path):
     script = """
 import json, os, sys
 from pathlib import Path
-import agentcad.change_promotion as module
-from agentcad.versioning import VersionReservation
+import evolve.change_promotion as module
+from evolve.versioning import VersionReservation
 root = Path(sys.argv[1])
 data = json.loads((root / 'replay-inputs.json').read_text())
 entry = data['entry']
@@ -314,7 +314,7 @@ path = root / entry['path']
 reservation = VersionReservation(entry['version'], entry['label'], path.name, path)
 original = module.atomic_write_json
 def die_before_acceptance(path, payload, **kwargs):
-    if path.name == 'agentcad.json':
+    if path.name == 'evolve.json':
         os._exit(23)
     return original(path, payload, **kwargs)
 module.atomic_write_json = die_before_acceptance
@@ -323,12 +323,12 @@ module.PromotionStore(root).commit('killed', reservation, data['meta'], entry)
     result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], timeout=20)
     assert result.returncode == 23
     assert (reservation.path / "meta.json").exists()
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
     assert promotions.read("killed")["result"]["lifecycle"] == "pending"
     receipt = promotions.commit("killed", reservation, meta, entry)
     assert receipt["outcome"] == "promoted"
     assert promotions.commit("killed", reservation, meta, entry) == receipt
-    assert len(json.loads((tmp_path / "agentcad.json").read_text())["versions"]) == 2
+    assert len(json.loads((tmp_path / "evolve.json").read_text())["versions"]) == 2
 
 
 def test_concurrent_duplicate_commit_returns_one_durable_receipt(tmp_path):
@@ -347,11 +347,11 @@ def test_concurrent_duplicate_commit_returns_one_durable_receipt(tmp_path):
             )
         )
     assert receipts == [receipts[0]] * 8
-    assert len(json.loads((tmp_path / "agentcad.json").read_text())["versions"]) == 2
+    assert len(json.loads((tmp_path / "evolve.json").read_text())["versions"]) == 2
 
 
 def test_manifest_and_receipt_are_one_authoritative_write(tmp_path, monkeypatch):
-    import agentcad.change_promotion as module
+    import evolve.change_promotion as module
 
     store = project(tmp_path)
     attempt = candidate(store)
@@ -361,7 +361,7 @@ def test_manifest_and_receipt_are_one_authoritative_write(tmp_path, monkeypatch)
     writes = []
 
     def observe(path, payload, **kwargs):
-        if path.name == "agentcad.json":
+        if path.name == "evolve.json":
             writes.append(copy.deepcopy(payload))
         return original(path, payload, **kwargs)
 
@@ -407,7 +407,7 @@ def test_corrupt_ledger_is_not_replaced(tmp_path):
     attempt = candidate(store)
     promotions = promotion_store(tmp_path)
     promotions.begin(attempt.revision_id, request_key="corrupt")
-    path = tmp_path / "agentcad.json"
+    path = tmp_path / "evolve.json"
     manifest = json.loads(path.read_text())
     manifest["promotion_state"]["operations"] = {}
     atomic_write_json(path, manifest)
@@ -437,7 +437,7 @@ def test_explicit_promotion_materializes_only_saved_bytes_and_replays(tmp_path):
 
 
 def test_interrupted_materialization_reuses_reserved_version(tmp_path, monkeypatch):
-    import agentcad.change_promotion as module
+    import evolve.change_promotion as module
 
     store = project(tmp_path)
     attempt = candidate(store, mode="staged")
@@ -457,7 +457,7 @@ def test_interrupted_materialization_reuses_reserved_version(tmp_path, monkeypat
         json.loads((tmp_path / directory / "meta.json").read_text())["status"]
         == "pending_promotion"
     )
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
     assert (
         promotions.promote(attempt.revision_id, request_key="resume")["promotion"][
             "outcome"
@@ -473,7 +473,7 @@ def test_killed_explicit_materialization_resumes_after_restart(tmp_path):
     attempt = candidate(store, mode="staged")
     script = """
 import os, sys
-import agentcad.change_promotion as module
+import evolve.change_promotion as module
 module._write_bytes_once = lambda *a, **k: os._exit(29)
 module.PromotionStore(sys.argv[1]).promote(sys.argv[2], request_key='killed-explicit')
 """
@@ -492,8 +492,8 @@ module.PromotionStore(sys.argv[1]).promote(sys.argv[2], request_key='killed-expl
 @pytest.mark.parametrize(
     "root,path,expected",
     [
-        (r"C:\build", r"\\?\C:\build\.agentcad\promotions\key.lock", True),
-        (r"\\?\C:\build", r"C:\build\.agentcad\promotions\key.lock", True),
+        (r"C:\build", r"\\?\C:\build\.evolve\promotions\key.lock", True),
+        (r"\\?\C:\build", r"C:\build\.evolve\promotions\key.lock", True),
         (r"\\server\share\build", r"\\?\UNC\server\share\build\key.lock", True),
         (r"\\?\UNC\server\share\build", r"\\server\share\build\key.lock", True),
         (r"C:\build", r"\\?\C:\build-other\key.lock", False),
@@ -505,7 +505,7 @@ def test_resolved_windows_namespace_aliases_preserve_root_boundary(
     root, path, expected
 ):
     from pathlib import PureWindowsPath
-    from agentcad.change_store import _within_root
+    from evolve.change_store import _within_root
 
     # realpath can retain the extended prefix if a concurrent lock changes the
     # result of the second native lookup used to verify prefix removal.
@@ -527,4 +527,4 @@ def test_concurrent_explicit_promotion_has_one_version_and_one_first_response(tm
         )
     assert sum(not row["replayed"] for row in results) == 1
     assert len({row["promotion"]["content_sha256"] for row in results}) == 1
-    assert len(json.loads((tmp_path / "agentcad.json").read_text())["versions"]) == 2
+    assert len(json.loads((tmp_path / "evolve.json").read_text())["versions"]) == 2

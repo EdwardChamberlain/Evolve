@@ -1,6 +1,6 @@
 import pytest
 
-from agentcad.comparison_phases import (
+from evolve.comparison_phases import (
     COMPARISON_PHASES,
     ComparisonPhaseRecorder,
 )
@@ -52,7 +52,7 @@ def test_recorder_accepts_structured_unavailable_outcome():
 def test_repeated_source_loading_spans_are_accumulated(monkeypatch):
     ticks = iter((10.0, 10.002, 20.0, 20.003))
     monkeypatch.setattr(
-        "agentcad.comparison_phases.time.perf_counter", lambda: next(ticks)
+        "evolve.comparison_phases.time.perf_counter", lambda: next(ticks)
     )
     recorder = ComparisonPhaseRecorder()
 

@@ -9,11 +9,11 @@ from nanocct.BRepMesh import BRepMesh_IncrementalMesh
 from nanocct.TopLoc import TopLoc_Location
 from nanocct.TopoDS import TopoDS_Compound, TopoDS_Shape
 
-from agentcad.api import bbox_point, bbox_size
-from agentcad.cli import cli
-from agentcad.commands.run import _execution_error_guidance
-from agentcad.runners import build123d as b3d_runner
-from agentcad.step_io import load_cad_shape
+from evolve.api import bbox_point, bbox_size
+from evolve.cli import cli
+from evolve.commands.run import _execution_error_guidance
+from evolve.runners import build123d as b3d_runner
+from evolve.step_io import load_cad_shape
 
 
 @pytest.fixture(params=["part", "raw", "imported"])
@@ -81,7 +81,7 @@ def test_empty_and_invalid_shapes_have_clear_errors(helper):
 
 def test_injected_size_helper_and_explicit_import():
     result = b3d_runner.execute(
-        "from agentcad.api import bbox_size as explicit_size\n"
+        "from evolve.api import bbox_size as explicit_size\n"
         "shape = Box(2, 3, 4)\n"
         "assert bbox_size is explicit_size\n"
         "assert bbox_size(shape) == (2, 3, 4)\n"
@@ -111,7 +111,7 @@ def test_flat_bbox_errors_give_executable_equivalents(axis, pattern, member, sel
     assert f"`{expression}`" in guidance["suggestion"]
     coordinates = bbox_size(shape) if selector == "size" else bbox_point(shape, *([selector] * 3))
     assert eval(expression, {"bbox": bbox}) == pytest.approx(coordinates["xyz".index(axis)])
-    assert guidance["more_at"] == "agentcad docs editing"
+    assert guidance["more_at"] == "evolve docs editing"
 
 
 @pytest.mark.parametrize("axis", "xyz")
@@ -165,4 +165,4 @@ def test_cli_coordinate_error_persists_guidance(runner, isolated_dir, expression
     assert correction in output["suggestion"]
     meta = json.loads((isolated_dir / "v1_bounds_failed" / "meta.json").read_text())
     assert meta["suggestion"] == output["suggestion"]
-    assert meta["more_at"] == output["more_at"] == "agentcad docs editing"
+    assert meta["more_at"] == output["more_at"] == "evolve docs editing"

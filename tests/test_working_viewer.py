@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.viewer import state as live
+from evolve.cli import cli
+from evolve.viewer import state as live
 
 FLAG = "--experimental-changes"
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
@@ -34,7 +34,7 @@ def read(url):
 
 @pytest.fixture
 def project(runner, isolated_dir, monkeypatch):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     invoke(runner, ["init", "--name", "working-view"])
     (isolated_dir / "model.py").write_text(SOURCE)
     yield isolated_dir
@@ -77,7 +77,7 @@ def test_failed_geometry_follows_working_and_no_output_labels_older_model(
             }
         )
     )
-    manifest = (project / "agentcad.json").read_bytes()
+    manifest = (project / "evolve.json").read_bytes()
     failed = run(runner, "--stage", "--checks", "checks.json", code=1)
     state = read(url + "state")
     assert state["working"]["revision_id"] == failed["change"]["revision_id"]
@@ -85,7 +85,7 @@ def test_failed_geometry_follows_working_and_no_output_labels_older_model(
     assert state["selected"]["status"] == "Failed"
     assert state["accepted"]["revision_id"] == accepted["change"]["revision_id"]
     assert state["older_geometry"] is False
-    assert (project / "agentcad.json").read_bytes() == manifest
+    assert (project / "evolve.json").read_bytes() == manifest
     evidence = read(url + "evidence/" + failed["change"]["revision_id"] + ".json")
     assert evidence["checks"]["validation_state"] == "invalid"
     assert (
@@ -173,7 +173,7 @@ def test_viewer_requires_explicit_wip_opt_in_and_status_matches_human(runner, pr
 
 
 def test_late_prepared_snapshot_cannot_replace_newer_working_revision(runner, project):
-    from agentcad.viewer.working import prepare
+    from evolve.viewer.working import prepare
 
     older = run(runner)["change"]["revision_id"]
     newer = run(runner, "--stage")["change"]["revision_id"]
@@ -185,7 +185,7 @@ def test_late_prepared_snapshot_cannot_replace_newer_working_revision(runner, pr
 def test_checking_is_visible_before_execution_and_server_never_loads_cad(
     runner, project
 ):
-    from agentcad.change_store import ChangeStore
+    from evolve.change_store import ChangeStore
 
     accepted = run(runner)["change"]["revision_id"]
     url = open_viewer(runner)
@@ -219,7 +219,7 @@ def test_status_history_and_execution_replay_do_not_write_viewer_state(runner, p
             for p in project.rglob("*")
             if p.is_file()
             and p.suffix != ".lock"
-            and p != project / ".agentcad/session.jsonl"
+            and p != project / ".evolve/session.jsonl"
         }
 
     before = files()
@@ -238,13 +238,13 @@ def test_render_failure_keeps_accepted_model_and_never_publishes_partial_media(
 ):
     accepted = run(runner)["change"]["revision_id"]
     url = open_viewer(runner)
-    manifest = (project / "agentcad.json").read_bytes()
+    manifest = (project / "evolve.json").read_bytes()
 
     def fail(shape, path, *args, **kwargs):
         Path(path).write_bytes(b"incomplete mesh")
         raise RuntimeError("fixture mesh preparation failed")
 
-    monkeypatch.setattr("agentcad.export.export_glb", fail)
+    monkeypatch.setattr("evolve.export.export_glb", fail)
     result = run(runner, "--stage")
     revision = result["change"]["revision_id"]
     assert result["status"] == "staged"
@@ -254,16 +254,16 @@ def test_render_failure_keeps_accepted_model_and_never_publishes_partial_media(
     assert state["displayed"]["revision_id"] == accepted
     assert state["older_geometry"] is True
     assert "mesh preparation" in state["selected"]["message"]
-    assert (project / "agentcad.json").read_bytes() == manifest
+    assert (project / "evolve.json").read_bytes() == manifest
     record = live.read_json(live.project_record(live.project_token(project)))
     assert revision not in record["working_snapshots"]
     assert not list(
-        (project / ".agentcad/working_viewer" / revision).glob("*/viewer.html")
+        (project / ".evolve/working_viewer" / revision).glob("*/viewer.html")
     )
 
 
 def test_only_registered_untampered_snapshots_are_served(runner, project):
-    from agentcad.viewer.working import prepare
+    from evolve.viewer.working import prepare
 
     accepted = run(runner)["change"]["revision_id"]
     result = run(runner, "--stage")
@@ -295,7 +295,7 @@ def test_only_registered_untampered_snapshots_are_served(runner, project):
 def test_registered_mcp_viewer_has_boolean_gate_and_configured_project_state(
     runner, project
 ):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     invoke(runner, ["init", "--name", "configured", "--build-dir", "outputs"])
     result = run(runner, "--build-dir", "outputs")
@@ -322,7 +322,7 @@ def test_registered_mcp_viewer_has_boolean_gate_and_configured_project_state(
 def test_status_does_not_create_an_uninitialized_build_or_viewer_service(
     runner, isolated_dir, monkeypatch
 ):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "unused-runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "unused-runtime"))
     status = invoke(runner, ["viewer", "status", "--build-dir", "missing-build", FLAG])
     assert status["running"] is False
     assert status["selected"]["status"] == "Unavailable"
@@ -356,7 +356,7 @@ def test_healthy_pin_is_independent_of_damaged_newer_working_evidence(
     newer = staged["change"]["revision_id"]
     url = open_viewer(runner)
     Path(staged["change"][damaged_record]).write_bytes(b"damaged newer evidence")
-    before = (project / "agentcad.json").read_bytes()
+    before = (project / "evolve.json").read_bytes()
     for state in (
         read(url + "state?revision=" + original),
         invoke(runner, ["viewer", "status", "--revision", original, FLAG]),
@@ -370,7 +370,7 @@ def test_healthy_pin_is_independent_of_damaged_newer_working_evidence(
         assert "message" not in state["selected"]
         with urlopen(url + state["displayed"]["artifact"]) as response:
             assert b"change_receipt" in response.read()
-    assert (project / "agentcad.json").read_bytes() == before
+    assert (project / "evolve.json").read_bytes() == before
 
 
 @pytest.mark.parametrize("media_damage", ["missing", "tampered"])
@@ -389,7 +389,7 @@ def test_damaged_working_evidence_uses_only_available_fallback_media(
     else:
         media.write_text("tampered candidate preview")
     record = live.read_json(live.project_record(live.project_token(project)))
-    cache_paths = list((project / ".agentcad/working_viewer").rglob("*"))
+    cache_paths = list((project / ".evolve/working_viewer").rglob("*"))
     before = {p: p.read_bytes() for p in cache_paths if p.is_file()}
     state = read(url + "state")
     assert state["working"]["revision_id"] == newer

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 SCRIPT = """\
@@ -28,7 +28,7 @@ def _invoke_json(runner: CliRunner, args: list[str]) -> tuple[object, dict]:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="agentcad-no-diff-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-no-diff-") as temp:
         runner = CliRunner()
         with runner.isolated_filesystem(temp_dir=temp):
             project = Path.cwd()

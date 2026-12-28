@@ -1,11 +1,11 @@
-"""`agentcad inspect` against STEPs produced by the build123d runtime."""
+"""`evolve inspect` against STEPs produced by the build123d runtime."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 B3D_BOX = "from build123d import Box\nshow_object(Box(10, 10, 10))\n"

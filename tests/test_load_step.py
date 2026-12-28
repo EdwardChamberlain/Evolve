@@ -10,7 +10,7 @@ from pathlib import Path
 from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
@@ -78,7 +78,7 @@ class TestLoadStepInBuild123dScript:
         script.write_text(
             "from build123d import *\n"
             "raw = load_step_shape('v1_bracket/output.step')\n"
-            # mirror_fuse is a raw-shape helper from agentcad.helpers
+            # mirror_fuse is a raw-shape helper from evolve.helpers
             "mirrored = mirror_fuse(raw, plane='XZ')\n"
             "show_object(Part(mirrored))\n"
         )

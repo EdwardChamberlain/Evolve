@@ -18,8 +18,8 @@ import tempfile
 from pathlib import Path
 from time import perf_counter
 
-from agentcad.step_assembly import read_step_assembly
-from agentcad.topo_ids import face_entries, edge_entries, pick_face_topods, topology_counts
+from evolve.step_assembly import read_step_assembly
+from evolve.topo_ids import face_entries, edge_entries, pick_face_topods, topology_counts
 
 
 def _generated_fixture(path: Path, *, repeated: bool, count: int | None = None) -> Path:
@@ -36,7 +36,7 @@ def _generated_fixture(path: Path, *, repeated: bool, count: int | None = None) 
     from nanocct.XCAFDoc import XCAFDoc_DocumentTool
     from nanocct.gp import gp_Pnt, gp_Trsf, gp_Vec
 
-    from agentcad.native_io import silence_native_stdout
+    from evolve.native_io import silence_native_stdout
 
     document = TDocStd_Document(TCollection_ExtendedString("XCAF"))
     tool = XCAFDoc_DocumentTool.ShapeTool_s(document.Main())
@@ -109,12 +109,12 @@ def main() -> int:
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be positive")
-    with tempfile.TemporaryDirectory(prefix="agentcad-step-intake-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-step-intake-") as temp:
         paths = args.files
         if not paths:
             fixtures = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "real_world"
             paths = [
-                fixtures / "cadgenbench_101_agentcad.step",
+                fixtures / "cadgenbench_101_evolve.step",
                 fixtures / "pump_manifold.step",
                 _generated_fixture(Path(temp) / "repeated_100.step", repeated=True),
                 _generated_fixture(Path(temp) / "high_face_900.step", repeated=False),

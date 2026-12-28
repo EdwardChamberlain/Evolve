@@ -19,18 +19,18 @@ import pytest
 from tests.inspection_helpers import experimental_full_response_args as full_response_args
 from mcp.types import CallToolResult
 
-from agentcad import cli as cli_mod
-from agentcad.cli import cli
-from agentcad.geometry_manifest import load_geometry
-from agentcad.mcp import server
+from evolve import cli as cli_mod
+from evolve.cli import cli
+from evolve.geometry_manifest import load_geometry
+from evolve.mcp import server
 
 REPO = Path(__file__).parents[1]
-REAL_SOURCE = REPO / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
+REAL_SOURCE = REPO / "tests/fixtures/real_world/cadgenbench_101_evolve.step"
 
 
 @pytest.fixture(autouse=True)
 def no_viewer_service(monkeypatch):
-    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("evolve.viewer.state.handoff", lambda *a, **kw: None)
 
 
 def _args(source=REAL_SOURCE, key="supplier:1", *options):
@@ -45,15 +45,15 @@ def _invoke(runner, args):
 
 
 def _requests(root):
-    return list((root / ".agentcad/import_requests").glob("*/request.json"))
+    return list((root / ".evolve/import_requests").glob("*/request.json"))
 
 
 def _attempts(root):
-    return list((root / ".agentcad/changes/attempts").glob("*/request.json"))
+    return list((root / ".evolve/changes/attempts").glob("*/request.json"))
 
 
 def _history(root):
-    return json.loads((root / "agentcad.json").read_text())["versions"]
+    return json.loads((root / "evolve.json").read_text())["versions"]
 
 
 def test_lost_response_replays_without_new_version_or_side_effects(runner, isolated_dir, monkeypatch):
@@ -72,27 +72,27 @@ def test_lost_response_replays_without_new_version_or_side_effects(runner, isola
     assert len(_history(isolated_dir)) == len(_attempts(isolated_dir)) == 1
     request = _requests(isolated_dir)[0]
     recorded = json.loads(request.with_name("response.json").read_text())["payload"]
-    manifest_before = (isolated_dir / "agentcad.json").read_bytes()
-    working = isolated_dir / ".agentcad/changes/working.json"
+    manifest_before = (isolated_dir / "evolve.json").read_bytes()
+    working = isolated_dir / ".evolve/changes/working.json"
     working_before = working.read_bytes()
     monkeypatch.setattr(cli_mod, "_CLICK_ECHO", original_echo)
 
     def unexpected(*a, **kw):
         pytest.fail("Replay attempted new CAD/viewer work")
 
-    monkeypatch.setattr("agentcad.commands.import_cmd._import_impl", unexpected)
-    monkeypatch.setattr("agentcad.viewer.state.record_failure", unexpected)
+    monkeypatch.setattr("evolve.commands.import_cmd._import_impl", unexpected)
+    monkeypatch.setattr("evolve.viewer.state.record_failure", unexpected)
     result, replay = _invoke(runner, _args())
     assert result.exit_code == 0
     expected = deepcopy(recorded)
-    from agentcad.experimental_inspect import present
+    from evolve.experimental_inspect import present
     expected = present(expected, acknowledged=True)
     expected["idempotency"]["replayed"] = True
     expected["viewer_opened"] = False
     for field, value in recorded.items():
         assert replay[field] == expected[field]
     assert replay["version"] == 1
-    assert (isolated_dir / "agentcad.json").read_bytes() == manifest_before
+    assert (isolated_dir / "evolve.json").read_bytes() == manifest_before
     assert working.read_bytes() == working_before
     assert len(_attempts(isolated_dir)) == 1
     geometry = load_geometry(isolated_dir / replay["outputs"]["step"])
@@ -104,9 +104,9 @@ def test_lost_response_replays_without_new_version_or_side_effects(runner, isola
 def test_interrupted_import_recovers_original_promotion_without_moving_selection(
     runner, isolated_dir, monkeypatch, stop_after, legacy_baseline
 ):
-    import agentcad.versioning as versioning
-    from agentcad.change_promotion import PromotionStore
-    from agentcad.core_build import ArtifactLifecycle
+    import evolve.versioning as versioning
+    from evolve.change_promotion import PromotionStore
+    from evolve.core_build import ArtifactLifecycle
 
     if legacy_baseline:
         initialized = runner.invoke(cli, experimental_args(full_response_args(["init", "--name", "legacy"])))
@@ -114,7 +114,7 @@ def test_interrupted_import_recovers_original_promotion_without_moving_selection
         legacy = isolated_dir / "v1_legacy"
         legacy.mkdir()
         (legacy / "output.step").write_bytes(REAL_SOURCE.read_bytes())
-        manifest_path = isolated_dir / "agentcad.json"
+        manifest_path = isolated_dir / "evolve.json"
         manifest = json.loads(manifest_path.read_text())
         manifest.update(current="legacy", versions=[{
             "version": 1, "label": "legacy", "status": "success", "path": "v1_legacy/",
@@ -147,8 +147,8 @@ def test_interrupted_import_recovers_original_promotion_without_moving_selection
     assert newer.exit_code == 0, newer.output
     newer_step = isolated_dir / second["outputs"]["step"]
     newer_step_bytes = newer_step.read_bytes()
-    manifest_before = (isolated_dir / "agentcad.json").read_bytes()
-    working = isolated_dir / ".agentcad/changes/working.json"
+    manifest_before = (isolated_dir / "evolve.json").read_bytes()
+    working = isolated_dir / ".evolve/changes/working.json"
     selection_before = working.read_bytes()
     result, replay = _invoke(runner, _args())
     assert result.exit_code == 0, result.output
@@ -163,7 +163,7 @@ def test_interrupted_import_recovers_original_promotion_without_moving_selection
         assert replay["accepted_version_before"]["version"] == 1
     original_meta = isolated_dir / operation["accepted_version"]["path"] / "meta.json"
     assert json.loads(original_meta.read_text())["promotion_request_key"] == receipt["request_key"]
-    assert (isolated_dir / "agentcad.json").read_bytes() == manifest_before
+    assert (isolated_dir / "evolve.json").read_bytes() == manifest_before
     assert working.read_bytes() == selection_before
     assert len(_history(isolated_dir)) == baseline_count + 2
     assert len(_attempts(isolated_dir)) == 2
@@ -176,7 +176,7 @@ def test_conflicting_key_never_changes_history(runner, isolated_dir, change):
     source.write_bytes(REAL_SOURCE.read_bytes())
     args = _args(source)
     assert _invoke(runner, args)[0].exit_code == 0
-    before = (isolated_dir / "agentcad.json").read_bytes()
+    before = (isolated_dir / "evolve.json").read_bytes()
     if change == "bytes":
         source.write_bytes(source.read_bytes() + b"\n")
     elif change == "filename":
@@ -190,7 +190,7 @@ def test_conflicting_key_never_changes_history(runner, isolated_dir, change):
     result, payload = _invoke(runner, args)
     assert result.exit_code == 1
     assert payload["reason"] == "idempotency_conflict"
-    assert (isolated_dir / "agentcad.json").read_bytes() == before
+    assert (isolated_dir / "evolve.json").read_bytes() == before
     assert len(_attempts(isolated_dir)) == 1
 
 
@@ -204,7 +204,7 @@ def test_new_key_deliberately_imports_same_bytes_again(runner, isolated_dir):
 
 @pytest.mark.parametrize("state", ["success", "checks_failed", "checks_pending"])
 def test_declared_checks_replay_without_new_evaluation(runner, isolated_dir, monkeypatch, state):
-    from agentcad.change_checks import measure_geometry
+    from evolve.change_checks import measure_geometry
 
     expected = measure_geometry(REAL_SOURCE)["dimensions"]["x"]
     requirements = {"schema_version": 1, "checks": [{
@@ -220,14 +220,14 @@ def test_declared_checks_replay_without_new_evaluation(runner, isolated_dir, mon
     first, original = _invoke(runner, args)
     assert original["status"] == state
     assert first.exit_code == (0 if state == "success" else 1)
-    protected = [isolated_dir / "agentcad.json", isolated_dir / ".agentcad/changes/working.json"]
-    protected.extend((isolated_dir / ".agentcad/changes/attempts").rglob("*.json"))
+    protected = [isolated_dir / "evolve.json", isolated_dir / ".evolve/changes/working.json"]
+    protected.extend((isolated_dir / ".evolve/changes/attempts").rglob("*.json"))
     before = {path: path.read_bytes() for path in protected if path.exists()}
 
     def unexpected(*a, **kw):
         pytest.fail("A declared-check replay attempted CAD or evaluation")
 
-    monkeypatch.setattr("agentcad.commands.import_cmd._import_impl", unexpected)
+    monkeypatch.setattr("evolve.commands.import_cmd._import_impl", unexpected)
     # A different path/format with the same JSON declaration is the same request.
     alternate = isolated_dir / "same checks.json"
     alternate.write_text(json.dumps(requirements, indent=2), encoding="utf-8")
@@ -257,12 +257,12 @@ def test_replaying_old_request_preserves_newer_work(runner, isolated_dir):
     assert _invoke(runner, _args(REAL_SOURCE, "two", "--label", "newer"))[0].exit_code == 0
     scaffold = isolated_dir / "edit.py"
     scaffold.write_text("# agent's ongoing edit\n", encoding="utf-8")
-    manifest = (isolated_dir / "agentcad.json").read_bytes()
-    selection = isolated_dir / ".agentcad/changes/working.json"
+    manifest = (isolated_dir / "evolve.json").read_bytes()
+    selection = isolated_dir / ".evolve/changes/working.json"
     working = selection.read_bytes()
     result, replay = _invoke(runner, _args(key="one"))
     assert result.exit_code == 0 and replay["version"] == 1
-    assert (isolated_dir / "agentcad.json").read_bytes() == manifest
+    assert (isolated_dir / "evolve.json").read_bytes() == manifest
     assert selection.read_bytes() == working
     assert scaffold.read_text() == "# agent's ongoing edit\n"
 
@@ -306,12 +306,12 @@ def test_terminal_errors_replay_with_original_exit_code(runner, isolated_dir, fa
 def test_invalid_keys_fail_before_cad(runner, isolated_dir, key):
     result, payload = _invoke(runner, _args(key=key))
     assert result.exit_code == 1 and payload["reason"] == "invalid_idempotency_key"
-    assert not (isolated_dir / "agentcad.json").exists()
+    assert not (isolated_dir / "evolve.json").exists()
     assert not _requests(isolated_dir)
 
 
 def test_source_is_frozen_before_parser_reads_it(runner, isolated_dir, monkeypatch):
-    from agentcad.import_requests import ImportRequest
+    from evolve.import_requests import ImportRequest
 
     source = isolated_dir / "supplier.step"
     original = REAL_SOURCE.read_bytes()
@@ -331,7 +331,7 @@ def test_source_is_frozen_before_parser_reads_it(runner, isolated_dir, monkeypat
 
 
 def test_reply_cache_write_failure_recovers_terminal_attempt(runner, isolated_dir, monkeypatch):
-    from agentcad import import_requests
+    from evolve import import_requests
 
     original = import_requests._save
 
@@ -351,8 +351,8 @@ def test_reply_cache_write_failure_recovers_terminal_attempt(runner, isolated_di
 
 
 def test_outer_error_handler_cannot_finalize_after_unlock(runner, isolated_dir, monkeypatch):
-    from agentcad import import_requests
-    from agentcad.project import ProjectError
+    from evolve import import_requests
+    from evolve.project import ProjectError
 
     complete = import_requests.ImportRequest.complete
     calls = []
@@ -378,17 +378,17 @@ def test_outer_error_handler_cannot_finalize_after_unlock(runner, isolated_dir, 
 @pytest.mark.parametrize("declared_checks", [False, True])
 def test_key_is_forwarded_before_daemon_execution(runner, isolated_dir, monkeypatch, declared_checks):
     requests = []
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     # This test simulates supported transport on Windows too; its socket
     # location must not fall through to the POSIX-only getuid default.
-    monkeypatch.setenv("AGENTCAD_SOCKET_PATH", str(isolated_dir / "daemon.sock"))
-    monkeypatch.setattr("agentcad.daemon.daemon_supported", lambda: True)
+    monkeypatch.setenv("EVOLVE_SOCKET_PATH", str(isolated_dir / "daemon.sock"))
+    monkeypatch.setattr("evolve.daemon.daemon_supported", lambda: True)
 
     def sent(request, **kwargs):
         requests.append(request)
         return {"exit_code": 0, "output": json.dumps({"command": "import", "status": "success"})}
 
-    monkeypatch.setattr("agentcad.daemon.send_request", sent)
+    monkeypatch.setattr("evolve.daemon.send_request", sent)
     args = _args()
     args.remove("--no-daemon")
     if declared_checks:
@@ -406,9 +406,9 @@ def test_key_is_forwarded_before_daemon_execution(runner, isolated_dir, monkeypa
 
 
 def test_daemon_spawn_happens_after_request_unlock(runner, isolated_dir, monkeypatch):
-    from agentcad import import_requests
+    from evolve import import_requests
 
-    command = importlib.import_module("agentcad.commands.import_cmd")
+    command = importlib.import_module("evolve.commands.import_cmd")
     spawned = []
     monkeypatch.setattr(import_requests, "_LOCK_WAIT_SECONDS", 0)
 
@@ -445,10 +445,10 @@ def test_valid_record_from_another_key_cannot_retarget_a_request(runner, isolate
     target.write_bytes(other.read_bytes())  # Valid checksum, same source/options.
     if record == "attempt.json":
         target.with_name("response.json").unlink()  # Exercise retained recovery.
-    before = (isolated_dir / "agentcad.json").read_bytes()
+    before = (isolated_dir / "evolve.json").read_bytes()
     result, failed = _invoke(runner, _args(key="one"))
     assert result.exit_code == 1 and failed["reason"] == "import_request_unavailable"
-    assert (isolated_dir / "agentcad.json").read_bytes() == before
+    assert (isolated_dir / "evolve.json").read_bytes() == before
     assert len(_history(isolated_dir)) == len(_attempts(isolated_dir)) == 2
 
 
@@ -477,10 +477,10 @@ def test_cli_and_registered_mcp_share_retry_and_checked_images(runner, isolated_
     (None, 1000, None), (None, 2000, None), (None, 2000, "v1"), ("build — owner's files", 2000, None),
 ])
 def test_subdirectory_replay_actions_and_budget(runner, isolated_dir, monkeypatch, build_dir, text_budget, label):
-    from agentcad.inspection_report import _estimated_tokens
+    from evolve.inspection_report import _estimated_tokens
 
     if build_dir:
-        (isolated_dir / "agentcad.toml").write_text("build_dir = " + json.dumps(build_dir) + "\n", encoding="utf-8")
+        (isolated_dir / "evolve.toml").write_text("build_dir = " + json.dumps(build_dir) + "\n", encoding="utf-8")
     options = dict(initialize=True, view=False, diff=False, max_images=1,
                    text_budget=text_budget, idempotency_key="subdir", build_dir=build_dir, label=label)
     first_result = server.import_cad(str(REAL_SOURCE), str(isolated_dir), experimental_changes=True, **options, full_response=True)
@@ -490,7 +490,7 @@ def test_subdirectory_replay_actions_and_budget(runner, isolated_dir, monkeypatc
     step = Path(first["outputs"]["step"])
     if not step.is_absolute():
         step = root / step
-    protected = [root / "agentcad.json", root / ".agentcad/changes/working.json", isolated_dir / "edit.py",
+    protected = [root / "evolve.json", root / ".evolve/changes/working.json", isolated_dir / "edit.py",
                  Path(first["idempotency"]["request"]).with_name("response.json"),
                  step, step.with_name("geometry_manifest.json"), step.with_name("meta.json")]
     protected.extend(step.parent / "inspection" / p.name for p in (step.parent / "inspection").iterdir() if p.is_file())
@@ -502,9 +502,9 @@ def test_subdirectory_replay_actions_and_budget(runner, isolated_dir, monkeypatc
         pytest.fail("Response formatting reran import, analysis or rendering")
 
     with monkeypatch.context() as guard:
-        guard.setattr("agentcad.commands.import_cmd._import_impl", unexpected)
-        guard.setattr("agentcad.inspection_report._analysis", unexpected)
-        guard.setattr("agentcad.geometry_images.geometry_image", unexpected)
+        guard.setattr("evolve.commands.import_cmd._import_impl", unexpected)
+        guard.setattr("evolve.inspection_report._analysis", unexpected)
+        guard.setattr("evolve.geometry_images.geometry_image", unexpected)
         replay_result = server.import_cad(str(REAL_SOURCE), str(subdir), experimental_changes=True, **options, full_response=True)
     replay = replay_result.structuredContent if isinstance(replay_result, CallToolResult) else replay_result
     assert replay["idempotency"]["replayed"] and replay["version"] == 1
@@ -542,7 +542,7 @@ def test_subdirectory_replay_actions_and_budget(runner, isolated_dir, monkeypatc
     # Execute every generated image/report action in the directory that
     # received it. Substituting the advertised face makes the ID template real.
     actions = [replay["geometry_manifest"]["image_example"],
-               *[a.rsplit(" — ", 1)[0] for a in replay["next_actions"] if a.startswith("agentcad inspect ")],
+               *[a.rsplit(" — ", 1)[0] for a in replay["next_actions"] if a.startswith("evolve inspect ")],
                *report["next_actions"]]
     for action in actions:
         args = shlex.split(action)[1:]
@@ -556,7 +556,7 @@ def test_subdirectory_replay_actions_and_budget(runner, isolated_dir, monkeypatc
 
 
 def test_presentation_budget_failure_preserves_core_and_offers_retrieval(runner, isolated_dir, monkeypatch):
-    from agentcad import inspection_report as reports
+    from evolve import inspection_report as reports
 
     options = dict(initialize=True, view=False, diff=False, max_images=1, idempotency_key="budget_failure")
     first_result = server.import_cad(str(REAL_SOURCE), str(isolated_dir), experimental_changes=True, **options, full_response=True)
@@ -565,7 +565,7 @@ def test_presentation_budget_failure_preserves_core_and_offers_retrieval(runner,
     cache = Path(first["idempotency"]["request"]).with_name("response.json")
     protected = [cache, step, step.with_name("geometry_manifest.json"),
                  isolated_dir / first["outputs"]["inspection_report"],
-                 isolated_dir / "agentcad.json", isolated_dir / ".agentcad/changes/working.json"]
+                 isolated_dir / "evolve.json", isolated_dir / ".evolve/changes/working.json"]
     before = {p: p.read_bytes() for p in protected}
     subdir = isolated_dir / "caller"
     subdir.mkdir()
@@ -596,7 +596,7 @@ def test_presentation_budget_failure_preserves_core_and_offers_retrieval(runner,
 def test_minimum_report_budget_survives_default_delivery(
     runner, isolated_dir, monkeypatch, full_response, transport,
 ):
-    from agentcad import inspection_report as reports
+    from evolve import inspection_report as reports
 
     assert runner.invoke(cli, ["init", "--name", "wip-budget"]).exit_code == 0
     original_format = cli_mod.format_response
@@ -655,7 +655,7 @@ def test_minimum_report_budget_survives_default_delivery(
     protected = [step, step.with_name("geometry_manifest.json"), *reports_before,
                  *step.parent.glob("inspection/bundle_*.json"),
                  *step.parent.glob("inspection/jobs/*/result_*.json"),
-                 step.with_name("meta.json"), isolated_dir / "agentcad.json"]
+                 step.with_name("meta.json"), isolated_dir / "evolve.json"]
     before = {path: path.read_bytes() for path in protected}
     recovery = runner.invoke(cli, ["inspect", str(step), "--report", "--max-images", "0", "--no-daemon", "--full-response"])
     assert recovery.exit_code == 0, (recovery.stdout, recovery.exception)
@@ -670,10 +670,10 @@ def test_minimum_report_budget_survives_default_delivery(
 WORKER = r'''
 import importlib, json, os, sys, time
 from pathlib import Path
-from agentcad.cli import cli
-import agentcad.import_requests as requests
-import agentcad.viewer.state as viewer
-import agentcad.versioning as versioning
+from evolve.cli import cli
+import evolve.import_requests as requests
+import evolve.viewer.state as viewer
+import evolve.versioning as versioning
 
 viewer.handoff = lambda *a, **kw: None
 mode, source = sys.argv[1:3]
@@ -687,7 +687,7 @@ elif mode == "precommit" or mode == "postcommit":
         os._exit(91)
     versioning.commit_version = commit
 elif mode == "report":
-    import agentcad.inspection_report as report
+    import evolve.inspection_report as report
     report.inspection_report = lambda *a, **kw: os._exit(91)
 elif mode == "response":
     original = requests._save
@@ -697,7 +697,7 @@ elif mode == "response":
         return original(path, body)
     requests._save = save
 elif mode == "hold":
-    command = importlib.import_module("agentcad.commands.import_cmd")
+    command = importlib.import_module("evolve.commands.import_cmd")
     original = command._export_step
     def export(*a, **kw):
         Path("entered").touch()
@@ -716,7 +716,7 @@ cli.main(args=["import", source, "--experimental-changes", "--init", "--no-view"
 
 def _worker(root, mode):
     return subprocess.Popen([sys.executable, "-c", WORKER, mode, str(REAL_SOURCE)], cwd=root,
-                            env={**os.environ, "PYTHONPATH": str(REPO / "src"), "AGENTCAD_DAEMON": "1"},
+                            env={**os.environ, "PYTHONPATH": str(REPO / "src"), "EVOLVE_DAEMON": "1"},
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 

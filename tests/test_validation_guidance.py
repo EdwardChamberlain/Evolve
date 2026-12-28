@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.viewer.snapshot import read_payload
-from agentcad.cli import cli
-from agentcad.step_io import load_cad_shape
-from agentcad.validation import validate_shape, _layer_structure
-from agentcad.validation_guidance import structure_checks, with_structure_checks, validation_markers
+from evolve.viewer.snapshot import read_payload
+from evolve.cli import cli
+from evolve.step_io import load_cad_shape
+from evolve.validation import validate_shape, _layer_structure
+from evolve.validation_guidance import structure_checks, with_structure_checks, validation_markers
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
 CATALOG = json.loads((FIXTURES / "catalog.json").read_text())["cases"]
@@ -22,7 +22,7 @@ def fixture(case):
 
 
 def run_script(runner, directory, source, *, dry=False, extra=()):
-    if not (directory / "agentcad.json").exists():
+    if not (directory / "evolve.json").exists():
         assert runner.invoke(cli, ["init"]).exit_code == 0
     (directory / "part.py").write_text(source)
     result = runner.invoke(cli, ["run", "part.py", "--label", "part", *QUIET, *extra, *(["--dry-run"] if dry else [])])
@@ -77,7 +77,7 @@ def test_every_geometry_repair_is_conditional_and_evidence_linked(case):
 
 
 def test_mesh_budget_failure_does_not_suggest_rebuilding_faces():
-    from agentcad.validation import _assemble
+    from evolve.validation import _assemble
     report = _assemble("deliverable", {"mesh_manifold": {
         "status": "fail", "defect": {"kind": "triangle_ceiling", "ceiling": 1000000},
     }}, first_failure="mesh_manifold", undetermined=None)
@@ -88,8 +88,8 @@ def test_mesh_budget_failure_does_not_suggest_rebuilding_faces():
 def test_mesh_edge_ids_match_shared_topology():
     from nanocct.TopAbs import TopAbs_EDGE, TopAbs_FACE
     from nanocct.TopExp import TopExp
-    from agentcad.kernel import TopTools_IndexedDataMapOfShapeListOfShape
-    from agentcad.topo_ids import pick_edge_topods
+    from evolve.kernel import TopTools_IndexedDataMapOfShapeListOfShape
+    from evolve.topo_ids import pick_edge_topods
     case = next(k for k, v in CATALOG.items() if v["expected_layer"] == "mesh_manifold"
                 and "sewn" in k)
     shape = load_cad_shape(fixture(case))
@@ -112,7 +112,7 @@ def test_pinch_vertex_is_identified_in_the_topology_inventory():
     from nanocct.TopoDS import TopoDS_Compound
     from nanocct.BRepTools import BRepTools_ReShape
     from nanocct.TopAbs import TopAbs_VERTEX
-    from agentcad.topo_ids import _indexed_map, vertex_entries
+    from evolve.topo_ids import _indexed_map, vertex_entries
 
     # Two closed bodies with one actual shared vertex, unlike two independent
     # bodies that happen to touch at identical coordinates (which must pass).
@@ -138,7 +138,7 @@ def test_pinch_vertex_is_identified_in_the_topology_inventory():
 
 
 def test_worker_preserves_mesh_evidence_ids(monkeypatch):
-    import agentcad.validation as module
+    import evolve.validation as module
     case = next(k for k, v in CATALOG.items() if v["expected_layer"] == "mesh_manifold" and "sewn" in k)
     local = validate_shape(load_cad_shape(fixture(case)))
     monkeypatch.setattr(module, "MESH_INPROCESS_FACE_LIMIT", 0)
@@ -167,7 +167,7 @@ def test_run_expectation_failure_never_becomes_success(runner, isolated_dir, dry
     checks = data["validation"]["layers"]["structure"]["expectations"]
     assert checks[0]["expected"] == 1 and checks[0]["actual"] == 2
     assert "got 2" in data["validation"]["message"]
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert not any(v["status"] == "success" for v in manifest["versions"])
     assert not manifest.get("current")
     if dry:
@@ -299,7 +299,7 @@ def test_kernel_invalid_brep_has_face_ids_and_view(runner, isolated_dir):
 
 def test_mcp_validation_view_returns_same_evidence(isolated_dir):
     import shutil
-    from agentcad.mcp.server import view
+    from evolve.mcp.server import view
     source = isolated_dir / "open.step"
     shutil.copyfile(fixture("open_shell"), source)
     data = view(str(source), str(isolated_dir), validation=True)
@@ -329,8 +329,8 @@ def test_validation_docs_explain_unverified_options(runner):
 def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
     import os
     import shutil
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
     source = isolated_dir / "open.step"
     shutil.copyfile(fixture("open_shell"), source)
@@ -346,7 +346,7 @@ def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
             def active_frame():
                 page.wait_for_function(
                     "() => { const f = document.querySelector('iframe:not(.pending)'); "
-                    "return Boolean(f && f.contentWindow && f.contentWindow.agentcadViewer && f.contentWindow.agentcadViewer.debugState().ready); }",
+                    "return Boolean(f && f.contentWindow && f.contentWindow.evolveViewer && f.contentWindow.evolveViewer.debugState().ready); }",
                     timeout=30_000,
                 )
                 return page.locator("iframe:not(.pending)").element_handle().content_frame()
@@ -368,7 +368,7 @@ def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
             assert "Related finding (not proof of cause):" in rows.inner_text()
             assert "safe" not in rows.inner_text().lower()
             frame.locator("#review-measure-rows .review-row").first.click()
-            frame.wait_for_function("window.agentcadViewer.debugState().validation_marker_count === 4")
+            frame.wait_for_function("window.evolveViewer.debugState().validation_marker_count === 4")
             red = frame.evaluate('''() => {
               const source = document.querySelector('#canvas');
               const canvas = document.createElement('canvas');
@@ -389,7 +389,7 @@ def test_validation_browser_shows_markers_and_repairs(runner, isolated_dir):
                 'options={"floating":True})', extra=["--preview"])
             assert result.exit_code == 0, result.output
             page.goto((isolated_dir / build["viewer"]).as_uri())
-            page.wait_for_function("window.agentcadViewer && window.agentcadViewer.debugState().ready")
+            page.wait_for_function("window.evolveViewer && window.evolveViewer.debugState().ready")
             page.click("#tab-parts")
             assert "touches no other part" in page.locator('#parts-list [data-part-id="body"]').inner_text()
             assert "Intentionally floating" in page.locator('#parts-list [data-part-id="decoration"]').inner_text()

@@ -16,8 +16,8 @@ import socket
 
 import pytest
 
-from agentcad import daemon
-from agentcad.commands import _daemon_routing as routing
+from evolve import daemon
+from evolve.commands import _daemon_routing as routing
 
 
 def test_daemon_supported_matches_host_capabilities():
@@ -47,9 +47,9 @@ def test_daemon_supported_false_without_af_unix(monkeypatch):
 
 def test_route_noops_when_unsupported(monkeypatch):
     """maybe_route_through_daemon must not touch the socket path on an
-    unsupported platform, even with no_daemon=False and AGENTCAD_DAEMON unset."""
+    unsupported platform, even with no_daemon=False and EVOLVE_DAEMON unset."""
     monkeypatch.setattr(daemon, "daemon_supported", lambda: False)
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     called = []
     monkeypatch.setattr(routing, "_route_through_daemon",
                         lambda argv: called.append(argv))
@@ -75,31 +75,31 @@ def test_windows_simulation_no_attributeerror(monkeypatch):
     monkeypatch.delattr(os, "getuid", raising=False)
     monkeypatch.delattr(os, "fork", raising=False)
     monkeypatch.delattr(socket, "AF_UNIX", raising=False)
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
 
-    # Neither call should raise — this is exactly the path `agentcad run`
+    # Neither call should raise — this is exactly the path `evolve run`
     # takes before/after executing a script.
     assert routing.maybe_route_through_daemon(["run", "x.py"], no_daemon=False) is None
     routing.maybe_spawn_daemon_for_next_run(no_daemon=False)
 
 
-# --- `agentcad daemon` subcommand guards (Windows-clean diagnostics) ---
+# --- `evolve daemon` subcommand guards (Windows-clean diagnostics) ---
 
 
 @pytest.mark.parametrize("subcommand", ["start", "stop", "status", "restart"])
 def test_daemon_subcommand_emits_unsupported_json_on_windows(
     runner, monkeypatch, subcommand
 ):
-    """`agentcad daemon {start,stop,status,restart}` must emit a clean
+    """`evolve daemon {start,stop,status,restart}` must emit a clean
     status='unsupported' JSON instead of crashing with AttributeError.
 
-    The routing-level guard only covers `agentcad run` and friends;
+    The routing-level guard only covers `evolve run` and friends;
     daemon_cmd.py's diagnostic subcommands have their own entry into
     _default_socket_path(). Without this mirror, a Windows user trying
-    to diagnose with `agentcad daemon status` would hit the exact crash
+    to diagnose with `evolve daemon status` would hit the exact crash
     that motivated daemon_supported() in the first place.
     """
-    from agentcad.cli import cli
+    from evolve.cli import cli
 
     # Simulate Windows by removing the POSIX primitives daemon_supported()
     # probes for. monkeypatch restores them at test teardown.

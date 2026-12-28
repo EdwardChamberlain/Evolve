@@ -1,4 +1,4 @@
-"""Tests for `agentcad inspect --ids` — Phase 3 addressability.
+"""Tests for `evolve inspect --ids` — Phase 3 addressability.
 
 Augments the existing topology report with per-solid / per-face / per-edge
 IDs that agents can reference in pick_face / pick_edge calls. IDs are
@@ -11,7 +11,7 @@ from pathlib import Path
 from build123d import Axis, Box, Compound, Cylinder, Pos, export_step, fillet
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:

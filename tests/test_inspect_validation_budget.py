@@ -7,8 +7,8 @@ import time
 
 from build123d import Box, Compound, Edge, export_step
 
-from agentcad import file_detect
-from agentcad.cli import cli
+from evolve import file_detect
+from evolve.cli import cli
 
 
 def _make_step(directory, name="input.step"):
@@ -81,7 +81,7 @@ def test_validate_only_uses_fast_structural_path(runner, isolated_dir):
         "message": "Skipped by --validate-only.",
     }
     assert "face_count" not in payload
-    assert any("agentcad inspect" in item for item in payload["next_actions"])
+    assert any("evolve inspect" in item for item in payload["next_actions"])
 
 
 def test_native_load_timeout_is_retryable_not_malformed(
@@ -92,7 +92,7 @@ def test_native_load_timeout_is_retryable_not_malformed(
     def _slow_load(*_args, **_kwargs):
         time.sleep(1)
 
-    monkeypatch.setattr("agentcad.step_io.load_cad_shape", _slow_load)
+    monkeypatch.setattr("evolve.step_io.load_cad_shape", _slow_load)
 
     result = runner.invoke(cli, [
         "inspect",
@@ -126,7 +126,7 @@ def test_real_subprocess_timeout_keeps_stream_contract(isolated_dir):
         [
             sys.executable,
             "-m",
-            "agentcad",
+            "evolve",
             "inspect",
             str(step),
             "--validation-timeout",
@@ -164,7 +164,7 @@ def test_large_timeout_has_phase_progress_and_json(
     def _slow_load(*_args, **_kwargs):
         time.sleep(1)
 
-    monkeypatch.setattr("agentcad.step_io.load_cad_shape", _slow_load)
+    monkeypatch.setattr("evolve.step_io.load_cad_shape", _slow_load)
 
     result = runner.invoke(cli, [
         "inspect",
@@ -184,12 +184,12 @@ def test_validation_timeout_can_come_from_environment(
     runner, isolated_dir, monkeypatch
 ):
     step = _make_step(isolated_dir)
-    monkeypatch.setenv("AGENTCAD_INSPECT_TIMEOUT_S", "0.02")
+    monkeypatch.setenv("EVOLVE_INSPECT_TIMEOUT_S", "0.02")
 
     def _slow_load(*_args, **_kwargs):
         time.sleep(1)
 
-    monkeypatch.setattr("agentcad.step_io.load_cad_shape", _slow_load)
+    monkeypatch.setattr("evolve.step_io.load_cad_shape", _slow_load)
 
     result = runner.invoke(
         cli, ["inspect", str(step), "--no-daemon"]
@@ -220,7 +220,7 @@ def test_zero_validation_timeout_disables_budget(runner, isolated_dir):
 def test_daemon_request_preserves_validation_controls(
     runner, isolated_dir, monkeypatch
 ):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     requests = []
 
     def _send(request, **_kwargs):
@@ -235,7 +235,7 @@ def test_daemon_request_preserves_validation_controls(
             }),
         }
 
-    monkeypatch.setattr("agentcad.daemon.send_request", _send)
+    monkeypatch.setattr("evolve.daemon.send_request", _send)
 
     result = runner.invoke(cli, [
         "inspect",
@@ -260,7 +260,7 @@ def test_help_and_docs_explain_validation_controls(runner):
     assert help_result.exit_code == 0
     assert "--validate-only" in help_result.output
     assert "--validation-timeout" in help_result.output
-    assert "AGENTCAD_INSPECT_TIMEOUT_S" in help_result.output
+    assert "EVOLVE_INSPECT_TIMEOUT_S" in help_result.output
 
     docs_result = runner.invoke(cli, ["docs", "inspect"])
     content = json.loads(docs_result.stdout)["content"]

@@ -9,9 +9,9 @@ import shlex
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.geometry_manifest import _digest
-from agentcad.inspection_artifacts import ArtifactUnavailable, MAX_CHUNK_BYTES, read_artifact
+from evolve.cli import cli
+from evolve.geometry_manifest import _digest
+from evolve.inspection_artifacts import ArtifactUnavailable, MAX_CHUNK_BYTES, read_artifact
 
 
 def write_json(path, data):
@@ -80,7 +80,7 @@ def test_invalid_chunk_or_unpinned_continuation(evidence, kwargs):
         read(evidence, "baseline", **kwargs)
 
 
-@pytest.mark.parametrize("ref", ["../output.step", "inspection/../../secret", "agentcad.toml", "meta.json", "edit.py", "https://example.test/x", "", "x\x00y", "x\\y"])
+@pytest.mark.parametrize("ref", ["../output.step", "inspection/../../secret", "evolve.toml", "meta.json", "edit.py", "https://example.test/x", "", "x\x00y", "x\\y"])
 def test_only_advertised_artifact_types_are_readable(evidence, ref):
     with pytest.raises(ArtifactUnavailable):
         read(evidence, ref)
@@ -179,17 +179,17 @@ def test_cli_rejects_conflicting_or_orphaned_controls(evidence, runner, options)
 
 def test_metadata_validation_is_bounded(evidence, monkeypatch):
     path = report(evidence)
-    monkeypatch.setattr("agentcad.inspection_artifacts.MAX_JSON_BYTES", 100)
+    monkeypatch.setattr("evolve.inspection_artifacts.MAX_JSON_BYTES", 100)
     with pytest.raises(ArtifactUnavailable, match="32 MiB"):
         read(evidence, str(path))
 
 
 def test_expiry_quota_and_idle_continuation_do_not_pin_evidence(evidence, isolated_dir, monkeypatch):
-    from agentcad.inspection_cache import cache_lease, CacheUnavailable, CacheResourceLimit
+    from evolve.inspection_cache import cache_lease, CacheUnavailable, CacheResourceLimit
     step, _ = evidence
-    config = isolated_dir / "agentcad.toml"
+    config = isolated_dir / "evolve.toml"
     config.write_text('[inspection.cache]\nmax_age_seconds=10\n', encoding="utf-8")
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 1000)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 1000)
     path = report(evidence)
     data = json.loads(path.read_text())
     path.unlink()
@@ -197,7 +197,7 @@ def test_expiry_quota_and_idle_continuation_do_not_pin_evidence(evidence, isolat
         cache.publish_json(path, data)
     first = read(evidence, str(path), length=10)
     expiry = first["artifact"]["retention"]["expires_at"]
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 1009)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 1009)
     assert read(evidence, str(path))["artifact"]["retention"]["expires_at"] == expiry
     config.write_text('[inspection.cache]\nmax_age_seconds=10\nmax_bytes=1\n', encoding="utf-8")
     with pytest.raises(CacheResourceLimit):
@@ -205,7 +205,7 @@ def test_expiry_quota_and_idle_continuation_do_not_pin_evidence(evidence, isolat
     assert path.exists()  # the active read is protected, not evicted for itself
     assert read(evidence, "manifest")["status"] == "success"
     config.write_text('[inspection.cache]\nmax_age_seconds=10\n', encoding="utf-8")
-    monkeypatch.setattr("agentcad.inspection_cache._now", lambda: 1010)
+    monkeypatch.setattr("evolve.inspection_cache._now", lambda: 1010)
     with pytest.raises(CacheUnavailable, match="expired"):
         read(evidence, str(path), offset=10, expected_sha256=first["artifact"]["sha256"], expected_expires_at=expiry)
     with cache_lease(step.parent):
@@ -248,8 +248,8 @@ def test_old_and_new_bundle_bindings(evidence):
 
 
 def test_read_protects_file_while_copying_bytes(evidence, monkeypatch):
-    from agentcad.inspection_artifacts import _read_chunk
-    from agentcad.inspection_cache import _CURRENT
+    from evolve.inspection_artifacts import _read_chunk
+    from evolve.inspection_cache import _CURRENT
     step, _ = evidence
     path = report(evidence)
 
@@ -260,12 +260,12 @@ def test_read_protects_file_while_copying_bytes(evidence, monkeypatch):
             assert path.relative_to(step.parent.parent).as_posix() in lease.used
         return _read_chunk(file, offset, length)
 
-    monkeypatch.setattr("agentcad.inspection_artifacts._read_chunk", checked)
+    monkeypatch.setattr("evolve.inspection_artifacts._read_chunk", checked)
     assert read(evidence, str(path))["status"] == "success"
 
 
 def test_only_the_validated_json_bytes_can_be_returned(evidence, monkeypatch):
-    from agentcad.inspection_artifacts import _read_chunk
+    from evolve.inspection_artifacts import _read_chunk
     path = report(evidence)
 
     def changed_after_validation(file, offset, length):
@@ -273,7 +273,7 @@ def test_only_the_validated_json_bytes_can_be_returned(evidence, monkeypatch):
             file.write_bytes(b'{"different": "unverified bytes"}')
         return _read_chunk(file, offset, length)
 
-    monkeypatch.setattr("agentcad.inspection_artifacts._read_chunk", changed_after_validation)
+    monkeypatch.setattr("evolve.inspection_artifacts._read_chunk", changed_after_validation)
     with pytest.raises(ArtifactUnavailable, match="saved evidence hash"):
         read(evidence, str(path))
 

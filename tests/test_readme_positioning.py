@@ -6,12 +6,12 @@ README = (Path(__file__).parents[1] / "README.md").read_text()
 
 def test_readme_leads_with_build123d_default():
     assert "writes build123d Python scripts" in README
-    assert "agentcad init --name phone-stand" in README
+    assert "evolve init --name phone-stand" in README
 
 
 def test_readme_points_cadquery_users_to_the_porting_guide():
-    assert "agentcad docs porting" in README
-    assert "agentcad[cadquery]" not in README
+    assert "evolve docs porting" in README
+    assert "evolve[cadquery]" not in README
 
 
 def test_readme_preview_claim_matches_cli_behavior():

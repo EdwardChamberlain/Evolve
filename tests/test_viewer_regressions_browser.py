@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from agentcad.viewer.snapshot import write_snapshot
+from evolve.viewer.snapshot import write_snapshot
 
 from .workbench import choose_view, part_action
 
@@ -12,8 +12,8 @@ pytestmark = pytest.mark.browser
 
 
 def _require_playwright():
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1 to run browser smoke tests")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1 to run browser smoke tests")
     from playwright.sync_api import sync_playwright
 
     return sync_playwright
@@ -45,19 +45,19 @@ def test_camera_fit_while_loading_with_another_tab_open(engine, tab, tmp_path):
             page.wait_for_function("typeof window.finishModelLoad === 'function'", timeout=45_000)
             page.click(f"#tab-{tab}")
             page.evaluate("window.finishModelLoad()")
-            page.wait_for_function("window.agentcadViewer?.debugState().ready")
-            state = page.evaluate("window.agentcadViewer.captureState()")
+            page.wait_for_function("window.evolveViewer?.debugState().ready")
+            state = page.evaluate("window.evolveViewer.captureState()")
             assert state["tab"] == tab
             assert all(math.isfinite(value) for value in state["position"] + state["target"])
             assert math.dist(state["position"], state["target"]) > 0
 
             page.click("#fit-view-btn")
-            before = page.evaluate("window.agentcadViewer.captureState()")
+            before = page.evaluate("window.evolveViewer.captureState()")
             page.mouse.move(850, 400)
             page.mouse.down()
             page.mouse.move(1000, 450, steps=5)
             page.mouse.up()
-            after = page.evaluate("window.agentcadViewer.captureState()")
+            after = page.evaluate("window.evolveViewer.captureState()")
             assert all(math.isfinite(value) for value in after["position"] + after["target"])
             assert after["position"] != pytest.approx(before["position"])
             assert not errors, errors
@@ -87,9 +87,9 @@ def test_comparison_pin_updates_do_not_repeat_part_name_matching(engine, tmp_pat
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         try:
             page.goto(html.as_uri())
-            page.wait_for_function("window.agentcadViewer?.debugState().ready", timeout=45_000)
+            page.wait_for_function("window.evolveViewer?.debugState().ready", timeout=45_000)
             page.evaluate("""() => {
-                const viewer = window.agentcadViewer;
+                const viewer = window.evolveViewer;
                 viewer.reviewDebugState().comments.push(...Array.from({length: 20}, (_, i) => ({
                     id: `C${i + 1}`, text: 'Assembly review', status: 'open',
                     target: {part_id: `part_${String(i).padStart(4, '0')}`, scope: 'both', source_model: 'b'},
@@ -97,7 +97,7 @@ def test_comparison_pin_updates_do_not_repeat_part_name_matching(engine, tmp_pat
                 })));
                 viewer.restoreState(viewer.captureState());
             }""")
-            matches = "window.agentcadViewer.reviewDebugState().part_name_matches"
+            matches = "window.evolveViewer.reviewDebugState().part_name_matches"
             initial_matches = page.evaluate(matches)
             assert initial_matches > 0
 

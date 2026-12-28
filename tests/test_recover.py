@@ -2,7 +2,7 @@ import json
 
 from build123d import Box, export_step
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _write_box_step(path):
@@ -38,7 +38,7 @@ def test_recover_registers_valid_orphan_without_advancing_current(
     assert data["metrics"]["volume"] == 1000.0
 
     meta = json.loads((orphan / "meta.json").read_text())
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert meta["status"] == "success"
     assert meta["core"]["status"] == "success"
     assert meta["recovery"]["reconciled"] is True
@@ -65,7 +65,7 @@ def test_recover_make_current_is_explicit(runner, isolated_dir):
     assert result.exit_code == 0, result.output
     data = json.loads(result.stdout)
     assert data["current_advanced"] is True
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert manifest["current"] == "box"
 
 
@@ -82,7 +82,7 @@ def test_recover_already_consistent_version_is_no_op(runner, isolated_dir):
         "custom": "preserve exactly",
     }
     meta_path.write_text(json.dumps(meta))
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [{
         "version": 1,
@@ -113,7 +113,7 @@ def test_recover_repairs_missing_meta_for_existing_manifest_entry(
     version_dir = isolated_dir / "v1_original_label"
     version_dir.mkdir()
     _write_box_step(version_dir / "output.step")
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [{
         "version": 1,
@@ -190,7 +190,7 @@ def test_recover_refuses_directory_without_step_and_preserves_it(
     assert data["recovery_performed"] is False
     assert script.read_text() == "important source\n"
     assert not (interrupted / "meta.json").exists()
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
 
 
 def test_recover_refuses_malformed_step_without_writing_history(
@@ -210,7 +210,7 @@ def test_recover_refuses_malformed_step_without_writing_history(
     assert data["recovery_performed"] is False
     assert step.read_text() == "not a STEP file\n"
     assert not (orphan / "meta.json").exists()
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
 
 
 def test_recover_refuses_invalid_geometry_without_writing_history(
@@ -220,7 +220,7 @@ def test_recover_refuses_invalid_geometry_without_writing_history(
     orphan = isolated_dir / "v1_invalid"
     orphan.mkdir()
     _write_box_step(orphan / "output.step")
-    from agentcad import validation
+    from evolve import validation
 
     def failing_brep_check(shape, **_):
         return {"status": "fail", "errors": ["BRepCheck_InvalidToleranceValue"]}
@@ -235,7 +235,7 @@ def test_recover_refuses_invalid_geometry_without_writing_history(
     assert data["reason"] == "invalid_core_geometry"
     assert data["recovery_performed"] is False
     assert not (orphan / "meta.json").exists()
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
 
 
 def test_recover_refuses_corrupt_metadata_without_overwriting_it(
@@ -273,7 +273,7 @@ def test_recover_refuses_metadata_version_mismatch(runner, isolated_dir):
     assert data["status"] == "conflict"
     assert data["reason"] == "metadata_version_mismatch"
     assert json.loads(meta_path.read_text()) == original
-    assert json.loads((isolated_dir / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((isolated_dir / "evolve.json").read_text())["versions"] == []
 
 
 def test_recover_refuses_manifest_version_mismatch(runner, isolated_dir):
@@ -281,7 +281,7 @@ def test_recover_refuses_manifest_version_mismatch(runner, isolated_dir):
     orphan = isolated_dir / "v1_box"
     orphan.mkdir()
     _write_box_step(orphan / "output.step")
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [{
         "version": 9,
@@ -310,7 +310,7 @@ def test_recover_refuses_version_number_collision(runner, isolated_dir):
     orphan = isolated_dir / "v1_orphan"
     orphan.mkdir()
     _write_box_step(orphan / "output.step")
-    manifest_path = isolated_dir / "agentcad.json"
+    manifest_path = isolated_dir / "evolve.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["versions"] = [{
         "version": 1,

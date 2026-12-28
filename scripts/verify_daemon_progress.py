@@ -13,8 +13,8 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from agentcad.cli import cli
-from agentcad.daemon import send_request
+from evolve.cli import cli
+from evolve.daemon import send_request
 
 
 SCRIPT = """\
@@ -26,7 +26,7 @@ show_object(result)
 SERVER = """\
 import sys
 import time
-import agentcad.daemon as daemon
+import evolve.daemon as daemon
 
 daemon._PROGRESS_INTERVAL_S = 0.02
 original = daemon.DaemonServer._handle_run
@@ -48,13 +48,13 @@ def _invoke_json(runner: CliRunner, args: list[str]) -> tuple[object, dict]:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="agentcad-daemon-progress-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-daemon-progress-") as temp:
         runner = CliRunner()
         with runner.isolated_filesystem(temp_dir=temp):
             project = Path.cwd()
             daemon_tag = f"{os.getpid()}-{time.time_ns()}"
-            socket_path = f"/tmp/agentcad-progress-{daemon_tag}.sock"
-            pid_path = f"/tmp/agentcad-progress-{daemon_tag}.pid"
+            socket_path = f"/tmp/evolve-progress-{daemon_tag}.sock"
+            pid_path = f"/tmp/evolve-progress-{daemon_tag}.pid"
             script = project / "model.py"
             script.write_text(SCRIPT.format(size=20))
             init, _ = _invoke_json(runner, [
@@ -111,7 +111,7 @@ def main() -> int:
                         progress_callback=progress[name].append,
                     )
 
-                manifest = json.loads((project / "agentcad.json").read_text())
+                manifest = json.loads((project / "evolve.json").read_text())
                 payloads = {
                     name: json.loads(response["output"])
                     for name, response in results.items()

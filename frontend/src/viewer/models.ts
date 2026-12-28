@@ -92,7 +92,7 @@ export async function loadModels() {
   try {
     await placeModels();
   } catch {
-    tellProject('agentcad:load-error');
+    tellProject('evolve:load-error');
     state.loadFailed = true;
     publishViewerDebugState();
     return;
@@ -106,6 +106,6 @@ export async function loadModels() {
   state.viewerReady = true;
   syncSectionToScenes();
   publishViewerDebugState();
-  tellProject('agentcad:ready');
+  tellProject('evolve:ready');
   reportActivity();
 }

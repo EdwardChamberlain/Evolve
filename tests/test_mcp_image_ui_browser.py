@@ -4,15 +4,15 @@ import os
 
 import pytest
 
-from agentcad.mcp import image_ui
+from evolve.mcp import image_ui
 
 pytestmark = pytest.mark.browser
 PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 
 
 def test_viewer_bridge_switches_images_fits_and_handles_empty_results(tmp_path):
-    if os.environ.get('AGENTCAD_BROWSER_SMOKE') != '1':
-        pytest.skip('set AGENTCAD_BROWSER_SMOKE=1 to run browser smoke tests')
+    if os.environ.get('EVOLVE_BROWSER_SMOKE') != '1':
+        pytest.skip('set EVOLVE_BROWSER_SMOKE=1 to run browser smoke tests')
     from playwright.sync_api import sync_playwright, expect
 
     # Match the MCP Apps default CSP relevant to this self-contained viewer.
@@ -30,7 +30,7 @@ def test_viewer_bridge_switches_images_fits_and_handles_empty_results(tmp_path):
     </script>'''.replace('__HTML__', json.dumps(html).replace('<', '\\u003c'))
     path = tmp_path / 'host.html'; path.write_text(fixture)
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, channel=os.environ.get('AGENTCAD_BROWSER_CHANNEL'))
+        browser = p.chromium.launch(headless=True, channel=os.environ.get('EVOLVE_BROWSER_CHANNEL'))
         try:
             page = browser.new_page()
             errors, network = [], []

@@ -9,8 +9,8 @@ import shlex
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.mcp import server
+from evolve.cli import cli
+from evolve.mcp import server
 
 
 def invoke(runner, args):
@@ -54,7 +54,7 @@ def test_default_import_lookup_and_recovery_need_no_acknowledgment(runner, isola
 def test_registered_mcp_images_are_default_and_compatibility_flag_is_ignored(runner, isolated_dir, compatibility):
     from pathlib import Path
 
-    source = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_agentcad.step"
+    source = Path(__file__).parents[1] / "tests/fixtures/real_world/cadgenbench_101_evolve.step"
     args = {"file": str(source), "cwd": str(isolated_dir), "initialize": True,
             "view": False, "diff": False, "max_images": 1, "full_response": True}
     if compatibility is not None:

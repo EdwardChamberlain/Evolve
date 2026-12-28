@@ -1,4 +1,4 @@
-"""`agentcad import` writes an `edit.py` scaffold (Phase 2)."""
+"""`evolve import` writes an `edit.py` scaffold (Phase 2)."""
 import json
 from pathlib import Path
 
@@ -6,7 +6,7 @@ from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
 
 from tests.inspection_helpers import core_import_args
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
@@ -40,8 +40,8 @@ class TestImportScaffold:
         assert "base.faces()" in content
         assert "base.edges()" in content
         assert "base.bounding_box()" in content
-        assert "agentcad measure" in content
-        assert "agentcad inspect" in content
+        assert "evolve measure" in content
+        assert "evolve inspect" in content
         # build123d-only path per design conventions
         assert "from build123d" in content
         # Has show_object so the script produces a v2 immediately
@@ -75,7 +75,7 @@ class TestImportScaffold:
         assert "scaffold" not in parsed
 
     def test_scaffold_runs_successfully_unedited(self, runner, isolated_dir):
-        """A fresh agent who runs `agentcad run edit.py --output v2` without
+        """A fresh agent who runs `evolve run edit.py --output v2` without
         editing anything should get a successful v2 — useful as a sanity
         baseline before they start modifying."""
         runner.invoke(cli, ["init"])

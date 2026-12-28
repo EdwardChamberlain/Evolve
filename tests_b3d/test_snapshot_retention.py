@@ -8,14 +8,14 @@ import shlex
 
 import pytest
 
-from agentcad.mcp import server
+from evolve.mcp import server
 from tests_b3d.test_inspection_budgets import REAL, _assert_budget, _invoke, _payload
 from tests_b3d.test_inspection_report import _baseline
 
 
 def _protected(root):
     files = [path for path in root.rglob("*") if path.is_file() and (
-        path.suffix in {".step", ".brep", ".py"} or path.name in {"agentcad.json", "geometry_manifest.json", "working.json"}
+        path.suffix in {".step", ".brep", ".py"} or path.name in {"evolve.json", "geometry_manifest.json", "working.json"}
         or "/inspection/jobs/" in path.as_posix() or "/import_requests/" in path.as_posix())]
     return {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in files if path.suffix != ".lock"}
 
@@ -27,8 +27,8 @@ def _assert_unchanged(before):
 @pytest.mark.parametrize("real", [False, True])
 def test_report_snapshot_expiry_cli_mcp_and_fresh_recovery(runner, isolated_dir, monkeypatch, real):
     step, manifest = _baseline(isolated_dir, REAL if real else None)
-    (isolated_dir / "agentcad.toml").write_text('[inspection.snapshots]\nmax_age_seconds = 10\nmax_bytes = 1048576\n')
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1000)
+    (isolated_dir / "evolve.toml").write_text('[inspection.snapshots]\nmax_age_seconds = 10\nmax_bytes = 1048576\n')
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1000)
     result, response = _invoke(runner, ["inspect", str(step), "--report", "--response-text-budget", "5000", "--max-images", "1"])
     assert result.exit_code == 0, response
     _assert_budget(response)
@@ -43,10 +43,10 @@ def test_report_snapshot_expiry_cli_mcp_and_fresh_recovery(runner, isolated_dir,
     assert restored.exit_code == 0 and full["manifest_id"] == manifest["manifest_id"]
     assert full["response_snapshot"]["retention"] == ref["retention"]
     assert Path(ref["path"]).read_bytes() == snapshot_bytes
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1010)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1010)
     with monkeypatch.context() as guard:
-        guard.setattr("agentcad.inspection_report._analysis", lambda *a, **kw: pytest.fail("Expired snapshot ran CAD analysis"))
-        guard.setattr("agentcad.geometry_images.geometry_image", lambda *a, **kw: pytest.fail("Expired snapshot rendered new evidence"))
+        guard.setattr("evolve.inspection_report._analysis", lambda *a, **kw: pytest.fail("Expired snapshot ran CAD analysis"))
+        guard.setattr("evolve.geometry_images.geometry_image", lambda *a, **kw: pytest.fail("Expired snapshot rendered new evidence"))
         expired, error = _invoke(runner, shlex.split(ref["retrieve"])[1:])
         assert expired.exit_code == 1 and error["reason"] == "response_snapshot_expired"
         assert "fresh" in error["suggestion"] and not Path(ref["path"]).exists()
@@ -64,10 +64,10 @@ def test_report_snapshot_expiry_cli_mcp_and_fresh_recovery(runner, isolated_dir,
 
 
 def test_import_quota_eviction_and_oversized_retry_keep_accepted_geometry(runner, isolated_dir, monkeypatch):
-    monkeypatch.setattr("agentcad.viewer.state.handoff", lambda *a, **kw: None)
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1000)
+    monkeypatch.setattr("evolve.viewer.state.handoff", lambda *a, **kw: None)
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1000)
     build_name = "CAD — owner's files"
-    config = isolated_dir / "agentcad.toml"
+    config = isolated_dir / "evolve.toml"
     config.write_text("build_dir = " + json.dumps(build_name) + "\n[inspection.snapshots]\nmax_bytes = 1048576\n")
     args = ["import", "--experimental-changes", str(REAL), "--init", "--no-view", "--no-diff", "--idempotency-key", "retention",
             "--response-text-budget", "6000", "--max-images", "1"]
@@ -79,14 +79,14 @@ def test_import_quota_eviction_and_oversized_retry_keep_accepted_geometry(runner
     snapshot_path = Path(first["response_snapshot"]["path"])
     quota = snapshot_path.stat().st_size + 256
     config.write_text("build_dir = " + json.dumps(build_name) + f"\n[inspection.snapshots]\nmax_bytes = {quota}\n")
-    monkeypatch.setattr("agentcad.inspection_snapshots._now", lambda: 1001)
-    monkeypatch.setattr("agentcad.commands.import_cmd._import_impl", lambda *a, **kw: pytest.fail("Retention change repeated import"))
+    monkeypatch.setattr("evolve.inspection_snapshots._now", lambda: 1001)
+    monkeypatch.setattr("evolve.commands.import_cmd._import_impl", lambda *a, **kw: pytest.fail("Retention change repeated import"))
     retry, second = _invoke(runner, args)
     assert retry.exit_code == 0 and second["idempotency"]["replayed"]
     assert second["inspection_job"]["id"] == first["inspection_job"]["id"]
     assert second["change"]["revision_id"] == first["change"]["revision_id"]
     assert not snapshot_path.exists() and Path(second["response_snapshot"]["path"]).exists()
-    assert sum(p.stat().st_size for p in root.joinpath(".agentcad/inspection_delivery").glob("delivery_*.json")) <= quota
+    assert sum(p.stat().st_size for p in root.joinpath(".evolve/inspection_delivery").glob("delivery_*.json")) <= quota
     missing, error = _invoke(runner, shlex.split(first["response_snapshot"]["retrieve"])[1:])
     assert missing.exit_code == 1 and error["reason"] == "response_snapshot_unavailable"
     _assert_unchanged(before)

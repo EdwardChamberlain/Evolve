@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from agentcad.inspection_delivery import RESERVE, constrain, estimate, finalize_mcp, policy_values
+from evolve.inspection_delivery import RESERVE, constrain, estimate, finalize_mcp, policy_values
 
 
 @pytest.fixture
@@ -25,13 +25,13 @@ def response():
             "samples": {"parts": [], "features": [{"id": f"face_v1_{i}", "dimensions": {"x": i}} for i in range(1, 9)]},
             "media": media,
             "media_summary": {"prepared": 9, "returned": 9, "omitted": 0, "failed": 0, "state": "complete"},
-            "next_actions": ["agentcad inspect /project/output.step --report"],
+            "next_actions": ["evolve inspect /project/output.step --report"],
             "budget": {"scope": "inspection_report", "text_tokens": 10000, "max_images": 9, "transport_reserve_tokens": 10, "truncated": False},
         },
     }
 
 
-REF = {"id": "delivery_saved", "path": "/project/full.json", "retrieve": "agentcad inspect /project/output.step --report --response-snapshot delivery_saved"}
+REF = {"id": "delivery_saved", "path": "/project/full.json", "retrieve": "evolve inspect /project/output.step --report --response-snapshot delivery_saved"}
 
 
 def _assert_budget(payload):
@@ -123,8 +123,8 @@ def test_invalid_policy_is_rejected(bad):
 @pytest.mark.parametrize("failure", ["disk", "layout"])
 def test_snapshot_storage_failure_preserves_result_and_suppresses_images(response, tmp_path, monkeypatch, failure):
     from types import SimpleNamespace
-    from agentcad.inspection_delivery import apply_delivery
-    from agentcad.project import ProjectLayout, ProjectError
+    from evolve.inspection_delivery import apply_delivery
+    from evolve.project import ProjectLayout, ProjectError
 
     step = tmp_path / "output.step"
     step.write_bytes(b"retained baseline")
@@ -138,7 +138,7 @@ def test_snapshot_storage_failure_preserves_result_and_suppresses_images(respons
             raise ProjectError("artifact_path_escape", "snapshot directory points outside the build root", "Restore the cache directory.")
         raise OSError("disk full")
 
-    monkeypatch.setattr("agentcad.inspection_snapshots.atomic_write_json", failed)
+    monkeypatch.setattr("evolve.inspection_snapshots.atomic_write_json", failed)
     result = apply_delivery(response, ProjectLayout(tmp_path, tmp_path), ctx)
     assert result["status"] == result["core"]["status"] == "success"
     assert result["promotion"] == original["promotion"]
@@ -152,12 +152,12 @@ def test_snapshot_storage_failure_preserves_result_and_suppresses_images(respons
 
 def test_daemon_projection_preserves_original_full_snapshot(response, tmp_path, monkeypatch):
     from types import SimpleNamespace
-    from agentcad.inspection_delivery import apply_delivery
-    from agentcad.project import ProjectLayout
+    from evolve.inspection_delivery import apply_delivery
+    from evolve.project import ProjectLayout
 
     requested = policy_values(response_budget=5000, vision_profile={"name": "host", "tokens_per_image": 1000})
     first = constrain(response, requested, REF)
-    monkeypatch.setattr("agentcad.inspection_delivery.save_snapshot", lambda *a: pytest.fail("Transport snapshotted an already truncated response"))
+    monkeypatch.setattr("evolve.inspection_delivery.save_snapshot", lambda *a: pytest.fail("Transport snapshotted an already truncated response"))
     result = apply_delivery({**first, "via": "daemon"}, ProjectLayout(tmp_path, tmp_path),
                             SimpleNamespace(meta={"inspection_delivery_policy": requested}))
     _assert_budget(result)
@@ -168,7 +168,7 @@ def test_daemon_projection_preserves_original_full_snapshot(response, tmp_path, 
 def test_no_policy_does_not_resolve_or_reinterpret_legacy_file_arguments():
     import click
     from click.testing import CliRunner
-    from agentcad.inspection_delivery import delivery_options
+    from evolve.inspection_delivery import delivery_options
 
     received = []
 
@@ -187,7 +187,7 @@ def test_no_policy_does_not_resolve_or_reinterpret_legacy_file_arguments():
 def test_saved_actions_resolve_relative_operands_and_preserve_suffix(tmp_path, verb):
     import shlex
     from types import SimpleNamespace
-    from agentcad.inspection_delivery import _canonical_action
+    from evolve.inspection_delivery import _canonical_action
 
     origin = tmp_path / "original caller"
     baseline = tmp_path / "CAD — owner's files" / "v1_part" / "output.step"
@@ -195,15 +195,15 @@ def test_saved_actions_resolve_relative_operands_and_preserve_suffix(tmp_path, v
     layout = SimpleNamespace(build_root=baseline.parent.parent)
     operand = "../CAD — owner's files/v1_part/output.step"
     suffix = "--id face_v1_1 --image — inspect this face"
-    action = f"agentcad {verb} {shlex.quote(operand)} {suffix}"
+    action = f"evolve {verb} {shlex.quote(operand)} {suffix}"
     result = _canonical_action(action, layout, baseline, origin, str(source))
     tokens = shlex.split(result)
-    assert tokens[:3] == ["agentcad", verb, str(baseline)]
+    assert tokens[:3] == ["evolve", verb, str(baseline)]
     assert tokens[3:5] == ["--build-dir", str(layout.build_root)]
     assert result.endswith(suffix)
     existing = action.replace(suffix, f"--build-dir {shlex.quote(str(layout.build_root))} {suffix}")
     assert shlex.split(_canonical_action(existing, layout, baseline, origin, str(source))).count("--build-dir") == 1
-    supplier = f"agentcad {verb} {shlex.quote(str(source))} --report"
+    supplier = f"evolve {verb} {shlex.quote(str(source))} --report"
     assert shlex.split(_canonical_action(supplier, layout, baseline, origin, str(source)))[2] == str(source)
-    unrelated = f"agentcad {verb} other.step --report"
+    unrelated = f"evolve {verb} other.step --report"
     assert _canonical_action(unrelated, layout, baseline, origin, str(source)) == unrelated

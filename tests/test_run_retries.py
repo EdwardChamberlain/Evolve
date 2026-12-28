@@ -12,7 +12,7 @@ import time
 import click
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 SOURCE = """length = 60
@@ -70,21 +70,21 @@ def test_lost_run_response_replays_saved_parts_without_execution(
         lost = runner.invoke(cli, args())
     assert lost.exit_code != 0 and not lost.stdout
     protected = [
-        isolated_dir / "agentcad.json",
-        isolated_dir / ".agentcad/changes/working.json",
+        isolated_dir / "evolve.json",
+        isolated_dir / ".evolve/changes/working.json",
     ]
     protected.extend(isolated_dir.glob("v*/*"))
     before = {p: p.read_bytes() for p in protected if p.is_file()}
     with monkeypatch.context() as patch:
         patch.setattr(
-            "agentcad.commands.run._run_impl", lambda *a, **kw: pytest.fail("reran CAD")
+            "evolve.commands.run._run_impl", lambda *a, **kw: pytest.fail("reran CAD")
         )
         replay = invoke(runner, args())
     assert replay["version"] == 1
     assert replay["idempotency"]["replayed"]
     assert replay["current_advanced"] is False
     assert [p["id"] for p in replay["parts"]] == ["bracket", "pin"]
-    assert len(list((isolated_dir / ".agentcad/changes/attempts").iterdir())) == 1
+    assert len(list((isolated_dir / ".evolve/changes/attempts").iterdir())) == 1
     assert {p: p.read_bytes() for p in before} == before
 
 
@@ -96,8 +96,8 @@ def test_status_reads_original_result_after_newer_work_and_source_removal(
     newer = invoke(runner, ["run", "--experimental-changes", "part.py", "--label", "newer", *QUIET])
     (isolated_dir / "part.py").unlink()
     paths = [
-        isolated_dir / "agentcad.json",
-        isolated_dir / ".agentcad/changes/working.json",
+        isolated_dir / "evolve.json",
+        isolated_dir / ".evolve/changes/working.json",
     ]
     paths.extend(Path(first["idempotency"]["request"]).parent.glob("*.json"))
     before = {p: p.read_bytes() for p in paths}
@@ -151,15 +151,15 @@ def test_failed_run_is_cached_and_repair_uses_a_new_key(runner, isolated_dir, en
 def test_unknown_status_and_keyed_dry_run_do_not_start_work(runner, isolated_dir):
     setup(runner, isolated_dir)
     assert status(runner, "unknown", 1)["reason"] == "run_request_not_found"
-    assert not (isolated_dir / ".agentcad/run_requests").exists()
+    assert not (isolated_dir / ".evolve/run_requests").exists()
     assert (
         invoke(runner, [*args(), "--dry-run"], 1)["reason"] == "run_key_needs_retention"
     )
-    assert not (isolated_dir / ".agentcad/run_requests").exists()
+    assert not (isolated_dir / ".evolve/run_requests").exists()
 
 
 def test_registered_mcp_run_and_status_support_retry_keys(runner, isolated_dir):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     setup(runner, isolated_dir)
 
@@ -213,7 +213,7 @@ def test_requirements_content_is_bound_and_staged_replay_stays_staged(
     )
     assert status(runner, "stage:1")["status"] == "staged"
     assert (
-        json.loads((isolated_dir / "agentcad.json").read_text()).get("current") is None
+        json.loads((isolated_dir / "evolve.json").read_text()).get("current") is None
     )
 
 
@@ -221,7 +221,7 @@ def test_requirements_content_is_bound_and_staged_replay_stays_staged(
 def test_deferred_run_recovery_keeps_original_checks_after_completion(
     runner, isolated_dir, monkeypatch, lose_cache
 ):
-    import agentcad.run_requests as requests
+    import evolve.run_requests as requests
 
     setup(runner, isolated_dir)
     checks = {
@@ -261,14 +261,14 @@ def test_deferred_run_recovery_keeps_original_checks_after_completion(
     completed = invoke(runner, ["check-spec", "--experimental-changes", revision, "--complete"])
     assert completed["validation_state"] == "valid"
     protected = [
-        isolated_dir / "agentcad.json",
-        isolated_dir / ".agentcad/changes/working.json",
+        isolated_dir / "evolve.json",
+        isolated_dir / ".evolve/changes/working.json",
     ]
     protected.extend(Path(original_response["change"]["request"]).parent.glob("*.json"))
     before = {p: p.read_bytes() for p in protected}
     with monkeypatch.context() as patch:
         patch.setattr(
-            "agentcad.commands.run._run_impl", lambda *a, **kw: pytest.fail("reran CAD")
+            "evolve.commands.run._run_impl", lambda *a, **kw: pytest.fail("reran CAD")
         )
         for recovered in (
             status(runner, "deferred:1", 1),
@@ -288,7 +288,7 @@ def test_execution_uses_the_source_saved_before_work_begins(
 ):
     import importlib
 
-    command = importlib.import_module("agentcad.commands.run")
+    command = importlib.import_module("evolve.commands.run")
     setup(runner, isolated_dir)
     original = command._run_impl
 
@@ -338,17 +338,17 @@ def test_corrupted_records_fail_closed_without_execution(runner, isolated_dir, r
     first = invoke(runner, args())
     directory = Path(first["idempotency"]["request"]).parent
     (directory / record).write_text('{"checksum":"corrupt"}')
-    before = (isolated_dir / "agentcad.json").read_bytes()
+    before = (isolated_dir / "evolve.json").read_bytes()
     assert status(runner, code=1)["reason"] == "run_request_unavailable"
     assert invoke(runner, args(), 1)["reason"] == "run_request_unavailable"
-    assert (isolated_dir / "agentcad.json").read_bytes() == before
-    assert len(list((isolated_dir / ".agentcad/changes/attempts").iterdir())) == 1
+    assert (isolated_dir / "evolve.json").read_bytes() == before
+    assert len(list((isolated_dir / ".evolve/changes/attempts").iterdir())) == 1
 
 
 def test_status_rejects_execution_options_and_registered_mcp_unknown_options(
     runner, isolated_dir
 ):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     setup(runner, isolated_dir)
     assert invoke(runner, ["run", "--experimental-changes", "--status"], 1)["reason"] == "run_key_required"
@@ -361,7 +361,7 @@ def test_status_rejects_execution_options_and_registered_mcp_unknown_options(
             runner, ["run", "--experimental-changes", "--idempotency-key", "edit:1", "--status", *extra], 1
         )
         assert error["reason"] == "run_status_options"
-    assert not (isolated_dir / ".agentcad/run_requests").exists()
+    assert not (isolated_dir / ".evolve/run_requests").exists()
     with pytest.raises(ValueError, match="Invalid run_status arguments"):
         asyncio.run(
             mcp.call_tool(
@@ -375,9 +375,9 @@ REPO = Path(__file__).parents[1]
 WORKER = r"""
 import importlib, os, sys, time
 from pathlib import Path
-from agentcad.cli import cli
-import agentcad.run_requests as requests
-import agentcad.versioning as versioning
+from evolve.cli import cli
+import evolve.run_requests as requests
+import evolve.versioning as versioning
 
 mode = sys.argv[1]
 if mode in ("request", "response"):
@@ -397,14 +397,14 @@ elif mode in ("precommit", "postcommit"):
         os._exit(91)
     versioning.commit_version = commit
 elif mode == "optional":
-    from agentcad.core_build import ArtifactLifecycle
+    from evolve.core_build import ArtifactLifecycle
     original = ArtifactLifecycle.persist
     def persist(self):
         original(self)
         os._exit(91)
     ArtifactLifecycle.persist = persist
 elif mode == "hold":
-    import agentcad.runners.build123d as runner
+    import evolve.runners.build123d as runner
     original = runner.execute
     def execute(*a, **kw):
         Path('entered').touch()
@@ -426,7 +426,7 @@ def worker(root, mode):
     return subprocess.Popen(
         [sys.executable, "-c", WORKER, mode],
         cwd=root,
-        env={**os.environ, "PYTHONPATH": str(REPO / "src"), "AGENTCAD_DAEMON": "1"},
+        env={**os.environ, "PYTHONPATH": str(REPO / "src"), "EVOLVE_DAEMON": "1"},
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -471,8 +471,8 @@ def test_process_death_never_reexecutes_or_reselects_older_work(
     (isolated_dir / "newer.py").write_text(SOURCE)
     newer = invoke(runner, ["run", "--experimental-changes", "newer.py", "--label", "newer", *QUIET])
     protected = [
-        isolated_dir / "agentcad.json",
-        isolated_dir / ".agentcad/changes/working.json",
+        isolated_dir / "evolve.json",
+        isolated_dir / ".evolve/changes/working.json",
     ]
     protected.extend(p for p in isolated_dir.glob("v*/*") if p.is_file())
     before = {p: p.read_bytes() for p in protected}
@@ -530,7 +530,7 @@ def test_concurrent_same_key_shares_execution(runner, isolated_dir, busy):
         assert two["idempotency"]["replayed"]
         assert (isolated_dir / "executions").read_text() == "1"
         assert (
-            len(json.loads((isolated_dir / "agentcad.json").read_text())["versions"])
+            len(json.loads((isolated_dir / "evolve.json").read_text())["versions"])
             == 1
         )
     finally:

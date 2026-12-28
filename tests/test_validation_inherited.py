@@ -10,9 +10,9 @@ import json
 import shutil
 from pathlib import Path
 
-from agentcad.cli import cli
-from agentcad.core_build import annotate_input_provenance
-from agentcad.runners import build123d as runner
+from evolve.cli import cli
+from evolve.core_build import annotate_input_provenance
+from evolve.runners import build123d as runner
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
 
@@ -31,7 +31,7 @@ def test_runner_records_files_loaded_through_explicit_api_import(tmp_path, monke
     monkeypatch.chdir(tmp_path)
     shutil.copyfile(FIXTURES / "closed_box.step", tmp_path / "box.step")
     result = runner.execute(
-        'from agentcad.api import load_step, show_object\n'
+        'from evolve.api import load_step, show_object\n'
         'show_object(load_step("box.step"))\n',
         None,
     )
@@ -67,8 +67,8 @@ def test_pass_through_of_an_invalid_input_is_reported_as_inherited(runner, isola
     # The generic tail and recovery must not send the agent back to the script.
     assert "Fix part.py" not in data["message"]
     assert "repair or replace it" in data["message"]
-    assert data["next_actions"][0] == "agentcad inspect open_shell.step --ids"
-    assert data["next_actions"][1].startswith("agentcad run part.py")
+    assert data["next_actions"][0] == "evolve inspect open_shell.step --ids"
+    assert data["next_actions"][1].startswith("evolve run part.py")
     assert [r["kind"] for r in v["repairs"]] == ["repair_or_replace_input"]
     assert v["repairs"][0]["applicability"] == "diagnosed"
 
@@ -91,7 +91,7 @@ def test_nested_script_checks_input_from_invocation_directory(runner, isolated_d
     data = json.loads(result.stdout)
     validation = data["validation"]
     assert validation["inherited_from_input"]["path"] == "vendor input.step"
-    inspect_command = "agentcad inspect 'vendor input.step' --ids"
+    inspect_command = "evolve inspect 'vendor input.step' --ids"
     assert data["next_actions"][0] == inspect_command
     assert f"`{inspect_command}`" in validation["suggestion"]
     assert f"`{inspect_command}`" in validation["repairs"][0]["how"]
@@ -109,7 +109,7 @@ def test_breaking_a_valid_input_is_reported_as_introduced(runner, isolated_dir):
     assert v["inputs_checked"] == [{"path": "box.step", "is_valid": True, "first_failure": None}]
     assert "this run introduced the failure" in data["message"]
     assert "Fix part.py" in data["message"]
-    assert data["next_actions"][0].startswith("agentcad run part.py --label introduced")
+    assert data["next_actions"][0].startswith("evolve run part.py --label introduced")
     assert v["repairs"] and v["repairs"][0]["kind"] != "repair_or_replace_input"
 
 

@@ -10,11 +10,11 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.export_validation import compare_step_reports
-from agentcad.metrics import compute_metrics
-from agentcad.step_io import load_cad_shape
-from agentcad.validation import round_trip_skip_layers, validate_shape
+from evolve.cli import cli
+from evolve.export_validation import compare_step_reports
+from evolve.metrics import compute_metrics
+from evolve.step_io import load_cad_shape
+from evolve.validation import round_trip_skip_layers, validate_shape
 
 from tests.test_written_mesh_validation import FIXTURES
 
@@ -49,7 +49,7 @@ def test_validate_shape_rejects_unknown_skip_layer():
 
 
 def test_round_trip_skip_policy_follows_face_count(monkeypatch):
-    from agentcad import validation
+    from evolve import validation
     assert round_trip_skip_layers(_box()) == ()
     monkeypatch.setattr(validation, "ROUND_TRIP_FULL_FACE_LIMIT", 5)
     assert round_trip_skip_layers(_box()) == ("brep_check", "mesh_manifold")
@@ -69,7 +69,7 @@ def test_compare_ignores_skipped_layers_and_names_them():
 def test_compare_with_skipped_layers_still_detects_a_lost_body(tmp_path):
     from nanocct.TopAbs import TopAbs_SOLID
     from nanocct.TopExp import TopExp_Explorer
-    from agentcad.step_io import write_step_shape
+    from evolve.step_io import write_step_shape
     source = load_cad_shape(FIXTURES / "disjoint_solids.step")
     before = validate_shape(source, skip_layers=("brep_check", "mesh_manifold"))
     path = tmp_path / "lost-body.step"
@@ -92,10 +92,10 @@ def test_compare_keeps_timeouts_unknown():
 
 
 class _CountingAnalyzer:
-    """Stand-in for BRepCheck_Analyzer that counts agentcad's constructions.
+    """Stand-in for BRepCheck_Analyzer that counts evolve's constructions.
 
     build123d runs its own kernel checks while the script executes; only
-    calls made from agentcad's modules are the run contract under test.
+    calls made from evolve's modules are the run contract under test.
     """
 
     calls: list = []
@@ -104,7 +104,7 @@ class _CountingAnalyzer:
     def __init__(self, shape, *args, **kwargs):
         import sys
         caller = sys._getframe(1).f_code.co_filename.replace("\\", "/")
-        if "/agentcad/" in caller and "/site-packages/build123d/" not in caller:
+        if "/evolve/" in caller and "/site-packages/build123d/" not in caller:
             type(self).calls.append(caller.rsplit("/", 1)[-1])
         self._real = type(self).real(shape, *args, **kwargs)
 
@@ -114,7 +114,7 @@ class _CountingAnalyzer:
 
 def _count_kernel_checks(monkeypatch):
     import nanocct.BRepCheck
-    from agentcad import metrics
+    from evolve import metrics
     _CountingAnalyzer.calls = []
     _CountingAnalyzer.real = nanocct.BRepCheck.BRepCheck_Analyzer
     monkeypatch.setattr(metrics, "BRepCheck_Analyzer", _CountingAnalyzer)
@@ -146,7 +146,7 @@ def test_run_single_part_checks_the_kernel_once_per_side(runner, isolated_dir, m
 
 
 def test_run_large_source_skips_expensive_layers_but_keeps_the_gate(runner, isolated_dir, monkeypatch):
-    from agentcad import validation
+    from evolve import validation
     monkeypatch.setattr(validation, "ROUND_TRIP_FULL_FACE_LIMIT", 0)
     calls = _count_kernel_checks(monkeypatch)
     data = _run(runner, isolated_dir, "show_object(Box(10, 20, 5))", "big")
@@ -202,8 +202,8 @@ class _StatusCountingAnalyzer:
 
 def test_kernel_evidence_reads_statuses_only_for_invalid_entities():
     """Reading every entity's status list cost minutes on large parts."""
-    from agentcad.metrics import extract_validity_errors
-    from agentcad.validation import _layer_brep_check
+    from evolve.metrics import extract_validity_errors
+    from evolve.validation import _layer_brep_check
     shape = _load_brep(FIXTURES / "bowtie_prism_invalid.brep")
     counting = _StatusCountingAnalyzer(shape)
     assert counting.IsValid() is False

@@ -19,9 +19,9 @@ from build123d import (
     extrude,
 )
 
-from agentcad import api
-from agentcad.runners import build123d as runner
-from agentcad.sketch_regions import SketchRegionError, sketch_regions
+from evolve import api
+from evolve.runners import build123d as runner
+from evolve.sketch_regions import SketchRegionError, sketch_regions
 
 R = 10
 ROTATED = Plane(Location((5, 6, 7), (30, 20, 10)))
@@ -195,7 +195,7 @@ def test_figure_eight_polyline_splits_at_its_crossing():
 def test_api_names_are_exported_and_show_regions_needs_a_run():
     assert "sketch_regions" in api.__all__ and "show_regions" in api.__all__
     assert len(api.sketch_regions(Circle(R), Pos(8, 0) * Circle(R))) == 3
-    with pytest.raises(RuntimeError, match="agentcad run"):
+    with pytest.raises(RuntimeError, match="evolve run"):
         api.show_regions([])
 
 
@@ -275,7 +275,7 @@ def test_runner_regions_are_not_part_of_the_captured_shape():
 def test_region_map_labels_every_region_and_uses_leader_for_tiny_one(tmp_path):
     from PIL import Image
 
-    from agentcad.region_map import render_region_map
+    from evolve.region_map import render_region_map
 
     regions = sketch_regions(Rectangle(60, 40), Circle(12), Pos(11.7, 0) * Circle(0.6))
     tiny = min(range(len(regions)), key=lambda i: regions[i].area)
@@ -291,8 +291,8 @@ def test_region_map_labels_every_region_and_uses_leader_for_tiny_one(tmp_path):
 
 
 def test_region_map_labels_sit_on_the_interior_points(tmp_path):
-    from agentcad.region_map import render_region_map
-    from agentcad.sketch_regions import describe_regions
+    from evolve.region_map import render_region_map
+    from evolve.sketch_regions import describe_regions
 
     regions = sketch_regions(*CRESCENTS)
     faces = list(regions)
@@ -317,7 +317,7 @@ def test_region_map_labels_sit_on_the_interior_points(tmp_path):
 
 
 def test_region_map_colors_touching_regions_differently(tmp_path):
-    from agentcad.region_map import render_region_map
+    from evolve.region_map import render_region_map
 
     regions = sketch_regions(Circle(R), Pos(8, 0) * Circle(R))
     placements = render_region_map(list(regions), regions.plane, tmp_path / "m.png")
@@ -334,7 +334,7 @@ U_SHAPE = Polyline(
 
 
 def test_u_shape_interior_point_is_inside_while_centroid_is_not():
-    from agentcad.sketch_regions import describe_regions
+    from evolve.sketch_regions import describe_regions
 
     [u] = sketch_regions(U_SHAPE)
     plane = Plane.XY
@@ -372,7 +372,7 @@ DEEP_CASES = {
 def test_interior_point_is_near_the_center_of_the_largest_inscribed_circle(case):
     from build123d import Vector
 
-    from agentcad.sketch_regions import _classify, interior_point
+    from evolve.sketch_regions import _classify, interior_point
 
     items, probe, radius = DEEP_CASES[case]
     regions = sketch_regions(*items)
@@ -387,7 +387,7 @@ def test_interior_point_is_near_the_center_of_the_largest_inscribed_circle(case)
 def test_interior_points_stay_fast_for_many_regions():
     import time
 
-    from agentcad.sketch_regions import describe_regions
+    from evolve.sketch_regions import describe_regions
 
     items = [Rectangle(120, 120), Pos(5, 5) * Circle(3)]
     for k in range(1, 12):
@@ -402,7 +402,7 @@ def test_interior_points_stay_fast_for_many_regions():
 
 @pytest.mark.parametrize("plane", [Plane.XY, Plane.XZ, ROTATED], ids=["XY", "XZ", "rotated"])
 def test_interior_points_lie_inside_every_region(plane):
-    from agentcad.sketch_regions import _classify, describe_regions
+    from evolve.sketch_regions import _classify, describe_regions
 
     regions = sketch_regions(
         plane * Rectangle(40, 30), plane * Circle(5), plane * U_SHAPE,
@@ -521,7 +521,7 @@ def test_show_regions_window_is_validated_in_the_script():
 def test_region_map_window_draws_only_that_area_with_global_numbers(tmp_path):
     from PIL import Image
 
-    from agentcad.region_map import render_region_map
+    from evolve.region_map import render_region_map
 
     regions = sketch_regions(Rectangle(60, 40), Circle(12), Pos(11.7, 0) * Circle(0.6),
                              Pos(-20, 12) * Circle(4))
@@ -543,7 +543,7 @@ def test_region_map_window_draws_only_that_area_with_global_numbers(tmp_path):
 def test_region_map_flags_tiny_regions_and_has_axis_band(tmp_path):
     from PIL import Image
 
-    from agentcad.region_map import _nice_step, _tick_text, render_region_map
+    from evolve.region_map import _nice_step, _tick_text, render_region_map
 
     regions = sketch_regions(
         Rectangle(60, 40), Pos(-20, 12) * Circle(0.3), Pos(-19.5, 12) * Circle(0.3)

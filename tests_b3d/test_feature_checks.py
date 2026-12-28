@@ -7,7 +7,7 @@ import json
 import pytest
 from build123d import Box, Cylinder, Pos, export_step
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _plate_step(directory):

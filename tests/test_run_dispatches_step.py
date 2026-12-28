@@ -1,7 +1,7 @@
-"""`agentcad run` dispatches CAD files to the import path (Phase 2 slice 2b).
+"""`evolve run` dispatches CAD files to the import path (Phase 2 slice 2b).
 
-The footgun this closes: an agent reading agentcad's JSON output sees
-that `agentcad run` is the everything-command, then runs `agentcad run
+The footgun this closes: an agent reading evolve's JSON output sees
+that `evolve run` is the everything-command, then runs `evolve run
 widget.step` and gets a confusing parse error. Now that just works —
 suffix dispatch routes to import.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 from build123d import Axis, Box, Cylinder, Pos, export_step, fillet
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
@@ -26,8 +26,8 @@ def _bracket_step(directory: Path, name: str = "bracket.step") -> Path:
 
 class TestRunDispatchesStep:
     def test_run_step_file_dispatches_to_import(self, runner, isolated_dir):
-        """`agentcad run widget.step --output rev_a` produces the same
-        result as `agentcad import widget.step --label rev_a`."""
+        """`evolve run widget.step --output rev_a` produces the same
+        result as `evolve import widget.step --label rev_a`."""
         runner.invoke(cli, ["init"])
         step = _bracket_step(isolated_dir)
         result = runner.invoke(cli, ["run", str(step), "--output", "rev_a"])
@@ -71,7 +71,7 @@ class TestRunDispatchesStep:
         assert parsed["status"] == "success"
 
     def test_run_stl_returns_polite_limited(self, runner, isolated_dir):
-        """STL is Tier 1 — same polite-no response as `agentcad import`."""
+        """STL is Tier 1 — same polite-no response as `evolve import`."""
         runner.invoke(cli, ["init"])
         stl = isolated_dir / "part.stl"
         stl.write_text(
@@ -90,7 +90,7 @@ class TestRunDispatchesStep:
     ):
         """No manifest yet. Error must teach the agent how to recover —
         `run` doesn't have --init, but `import --init` does."""
-        # No `agentcad init` first.
+        # No `evolve init` first.
         step = _bracket_step(isolated_dir)
         result = runner.invoke(cli, ["run", str(step), "--output", "rev_a"])
         assert result.exit_code != 0
@@ -101,7 +101,7 @@ class TestRunDispatchesStep:
 
     def test_run_step_response_links_to_complete_scaffold_handoff(self, runner, isolated_dir):
         """Dispatched run benefits from 2a's scaffold writing — agent
-        invokes `agentcad run widget.step` and gets a v1 + edit.py."""
+        invokes `evolve run widget.step` and gets a v1 + edit.py."""
         runner.invoke(cli, ["init"])
         step = _bracket_step(isolated_dir)
         result = runner.invoke(cli, ["run", str(step), "--output", "rev_a"])

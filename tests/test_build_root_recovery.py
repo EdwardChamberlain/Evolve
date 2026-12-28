@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def invoke(runner, args):
@@ -29,7 +29,7 @@ def test_first_action_uses_existing_project_without_mutation(
     root.mkdir()
     monkeypatch.chdir(root)
     if configured:
-        (root / "agentcad.toml").write_text('build_dir = "saved history"\n')
+        (root / "evolve.toml").write_text('build_dir = "saved history"\n')
     invoke(runner, ["init", "--no-agent-setup"])
     existing = root / "saved history" if configured else root
     sources = root / "sources"
@@ -51,7 +51,7 @@ def test_first_action_uses_existing_project_without_mutation(
     data = json.loads(failed.stdout)
     assert data["reason"] == "build_root_not_initialized"
     assert "Omit --build-dir" in data["suggestion"]
-    assert data["next_actions"][0] == "agentcad context"
+    assert data["next_actions"][0] == "evolve context"
     assert data["recovery"] == {
         "detected_project_root": str(root), "requested_build_root": str(requested),
         "existing_build_root": str(existing), "action": "use_existing_project",
@@ -64,20 +64,20 @@ def test_first_action_uses_existing_project_without_mutation(
     recovered = invoke(runner, shlex.split(data["next_actions"][0])[1:])
     assert recovered["build_root"] == str(existing) and recovered["version_count"] == 0
     assert not requested.exists()
-    assert json.loads((existing / "agentcad.json").read_text())["versions"] == []
+    assert json.loads((existing / "evolve.json").read_text())["versions"] == []
     # The alternative remains an executable, correctly quoted initialization.
     alternative = shlex.split(data["next_actions"][1])[1:]
     assert alternative == ["init", "--build-dir", str(requested)]
     invoke(runner, [*alternative, "--no-agent-setup"])
-    assert (requested / "agentcad.json").is_file()
-    assert json.loads((existing / "agentcad.json").read_text())["versions"] == []
+    assert (requested / "evolve.json").is_file()
+    assert json.loads((existing / "evolve.json").read_text())["versions"] == []
 
 
 @pytest.mark.parametrize("invalid", ["missing", "json", "shape", "owner", "escape", "config"])
 def test_no_usable_default_history_keeps_initialization_first(runner, isolated_dir, invalid):
     root = isolated_dir
     # Anchor source identity so a foreign manifest cannot redefine the project.
-    (root / "agentcad.toml").write_text("")
+    (root / "evolve.toml").write_text("")
     manifest = {"project_root": str(root), "versions": []}
     if invalid == "shape":
         manifest["versions"] = "invalid"
@@ -86,9 +86,9 @@ def test_no_usable_default_history_keeps_initialization_first(runner, isolated_d
     if invalid == "escape":
         manifest["versions"] = [{"path": "../outside"}]
     if invalid not in {"missing"}:
-        (root / "agentcad.json").write_text("{" if invalid == "json" else json.dumps(manifest))
+        (root / "evolve.json").write_text("{" if invalid == "json" else json.dumps(manifest))
     if invalid == "config":
-        (root / "agentcad.toml").write_text('build_dir = "uninitialized default"\n')
+        (root / "evolve.toml").write_text('build_dir = "uninitialized default"\n')
     before = files(root)
     failed = runner.invoke(cli, ["context", "--build-dir", "new history"])
     assert failed.exit_code == 1, failed.output
@@ -96,12 +96,12 @@ def test_no_usable_default_history_keeps_initialization_first(runner, isolated_d
     assert data["reason"] == "build_root_not_initialized"
     assert "recovery" not in data and "Omit --build-dir" not in data["suggestion"]
     assert shlex.split(data["next_actions"][0]) == [
-        "agentcad", "init", "--build-dir", str(root / "new history"),
+        "evolve", "init", "--build-dir", str(root / "new history"),
     ]
     assert files(root) == before
     assert not (root / "new history").exists()
     invoke(runner, [*shlex.split(data["next_actions"][0])[1:], "--no-agent-setup"])
-    assert (root / "new history/agentcad.json").is_file()
+    assert (root / "new history/evolve.json").is_file()
 
 
 @pytest.mark.parametrize("manifest", [
@@ -129,10 +129,10 @@ def test_no_usable_default_history_keeps_initialization_first(runner, isolated_d
     ],
 ])
 def test_partial_manifest_is_not_preferred_and_context_returns_json_error(runner, isolated_dir, manifest):
-    from agentcad.project import ProjectError, resolve_project
+    from evolve.project import ProjectError, resolve_project
 
-    (isolated_dir / "agentcad.toml").write_text("")
-    (isolated_dir / "agentcad.json").write_text(json.dumps(manifest))
+    (isolated_dir / "evolve.toml").write_text("")
+    (isolated_dir / "evolve.json").write_text(json.dumps(manifest))
     before = files(isolated_dir)
     failed = runner.invoke(cli, ["context", "--build-dir", "mistaken"])
     assert failed.exit_code == 1, failed.output
@@ -140,7 +140,7 @@ def test_partial_manifest_is_not_preferred_and_context_returns_json_error(runner
     assert payload["reason"] == "build_root_not_initialized"
     assert "recovery" not in payload
     assert shlex.split(payload["next_actions"][0]) == [
-        "agentcad", "init", "--build-dir", str(isolated_dir / "mistaken"),
+        "evolve", "init", "--build-dir", str(isolated_dir / "mistaken"),
     ]
     # The same validator protects direct context calls, rather than only
     # suppressing the bad recommendation and leaving the original crash.
@@ -160,7 +160,7 @@ def test_legacy_context_fields_remain_sufficient(runner, isolated_dir, versions)
     manifest = {"name": "legacy"}
     if versions is not None:
         manifest["versions"] = versions
-    (isolated_dir / "agentcad.json").write_text(json.dumps(manifest))
+    (isolated_dir / "evolve.json").write_text(json.dumps(manifest))
     failed = runner.invoke(cli, ["context", "--build-dir", "mistaken"])
     assert failed.exit_code == 1, failed.output
     payload = json.loads(failed.stdout)
@@ -175,7 +175,7 @@ def test_legacy_context_fields_remain_sufficient(runner, isolated_dir, versions)
 
 def test_omitting_override_does_not_bypass_uninitialized_config(runner, isolated_dir):
     invoke(runner, ["init", "--no-agent-setup"])
-    (isolated_dir / "agentcad.toml").write_text('build_dir = "new default"\n')
+    (isolated_dir / "evolve.toml").write_text('build_dir = "new default"\n')
     before = files(isolated_dir)
     failed = runner.invoke(cli, ["context"])
     data = json.loads(failed.stdout)
@@ -205,7 +205,7 @@ def test_run_without_mistaken_override_builds_in_original_history(runner, isolat
 
 
 def test_registered_mcp_returns_same_executable_recovery(runner, isolated_dir):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     invoke(runner, ["init", "--no-agent-setup"])
     def call(**arguments):

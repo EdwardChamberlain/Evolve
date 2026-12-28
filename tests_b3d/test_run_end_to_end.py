@@ -1,4 +1,4 @@
-"""End-to-end `agentcad run`: version directory layout, metadata, preview,
+"""End-to-end `evolve run`: version directory layout, metadata, preview,
 params, renders, exports, failures and metrics. Flag
 combinations matter more than unit-level assertions; this file is
 coarse-grained on purpose.
@@ -10,8 +10,8 @@ import json
 import time
 from pathlib import Path
 
-from agentcad.viewer.snapshot import read_payload
-from agentcad.cli import cli
+from evolve.viewer.snapshot import read_payload
+from evolve.cli import cli
 
 
 SIMPLE = "from build123d import Box\nshow_object(Box(10, 10, 10))\n"
@@ -635,7 +635,7 @@ class TestExportFlag:
         assert "Unsupported format(s): ply" in parsed["message"]
         assert "Supported: stl, glb, obj" in parsed["message"]
 
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["versions"] == []
         assert not any(isolated_dir.glob("v1_*"))
 
@@ -653,7 +653,7 @@ class TestExportFlag:
         assert "No export formats specified" in parsed["message"]
         assert "Supported: stl, glb, obj" in parsed["message"]
 
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["versions"] == []
         assert not any(isolated_dir.glob("v1_*"))
 
@@ -671,7 +671,7 @@ class TestExportFlag:
         assert "No export formats specified" in parsed["message"]
         assert "Supported: stl, glb, obj" in parsed["message"]
 
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert manifest["versions"] == []
         assert not any(isolated_dir.glob("v1_*"))
 
@@ -728,7 +728,7 @@ class TestExportFlag:
         assert parsed["status"] == "error"
         assert "ply" in parsed["message"]
         assert "stl, glb, obj" in parsed["message"]
-        from agentcad.manifest import MANIFEST_FILE
+        from evolve.manifest import MANIFEST_FILE
         manifest = json.loads((isolated_dir / MANIFEST_FILE).read_text())
         assert manifest["versions"] == []
         assert not (isolated_dir / "v1_e").exists()
@@ -801,12 +801,12 @@ class TestFailures:
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
 
-        from agentcad.runners import build123d as b3d_runner
+        from evolve.runners import build123d as b3d_runner
 
         def slow_execute(*_args, **_kwargs):
             time.sleep(1)
 
-        monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0.1")
+        monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "0.1")
         monkeypatch.setattr(b3d_runner, "validate", lambda _source: [])
         monkeypatch.setattr(b3d_runner, "execute", slow_execute)
 
@@ -830,16 +830,16 @@ class TestFailures:
         # Warm imports with the watchdog disabled. The budget below also covers
         # everything before the export, so leave room for a slow runner: at
         # 0.1s it could expire before the first phase began.
-        monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0")
+        monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "0")
         warmup = _run(runner, "s.py", "--output", "warmup", "--no-preview", "--no-daemon")
         assert warmup.exit_code == 0, warmup.output
 
-        from agentcad.runners import build123d as b3d_runner
+        from evolve.runners import build123d as b3d_runner
 
         def slow_export_step(*_args, **_kwargs):
             time.sleep(30)  # interrupted by the watchdog
 
-        monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "3")
+        monkeypatch.setenv("EVOLVE_RUN_TIMEOUT_S", "3")
         monkeypatch.setattr(b3d_runner, "export_step", slow_export_step)
 
         r = _run(runner, "s.py", "--output", "slow_export", "--no-preview", "--no-daemon")
@@ -886,7 +886,7 @@ class TestFailures:
 
     def test_syntax_error_caught_by_validation(self, runner, isolated_dir):
         """Syntax errors produce validation_error — no version, no disk."""
-        from agentcad.manifest import MANIFEST_FILE
+        from evolve.manifest import MANIFEST_FILE
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", "this is not valid python(")
         r = _run(runner, "s.py", "--output", "broken")
@@ -924,7 +924,7 @@ class TestFailures:
     def test_failed_does_not_advance_current(self, runner, isolated_dir):
         """A runtime failure (passes validation, fails at exec) leaves
         manifest.current pointing at the previous successful version."""
-        from agentcad.manifest import MANIFEST_FILE
+        from evolve.manifest import MANIFEST_FILE
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
         _run(runner, "s.py", "--output", "good")
@@ -983,13 +983,13 @@ class TestFailures:
         assert parsed["status"] == "failed"
         assert "BoundingBox" in parsed["error"]
         assert "base.bounding_box()" in parsed["suggestion"]
-        assert parsed["more_at"] == "agentcad docs editing"
+        assert parsed["more_at"] == "evolve docs editing"
 
         meta = json.loads(
             (isolated_dir / "v2_bounds_failed" / "meta.json").read_text()
         )
         assert meta["suggestion"] == parsed["suggestion"]
-        assert meta["more_at"] == "agentcad docs editing"
+        assert meta["more_at"] == "evolve docs editing"
 
     def test_uncalled_part_collection_error_has_source_checked_guidance(
         self, runner, isolated_dir
@@ -1017,7 +1017,7 @@ class TestFailures:
         assert parsed["status"] == "failed"
         assert "method' object is not iterable" in parsed["error"]
         assert "base.solids()" in parsed["suggestion"]
-        assert parsed["more_at"] == "agentcad docs editing"
+        assert parsed["more_at"] == "evolve docs editing"
 
     def test_failed_no_metrics(self, runner, isolated_dir):
         """Validation failures don't carry a metrics dict."""
@@ -1392,7 +1392,7 @@ class TestMultiShow:
 
 def _force_kernel_invalid(monkeypatch):
     """Make the delivered STEP fail the validator's kernel layer."""
-    from agentcad import validation
+    from evolve import validation
 
     def failing_brep_check(shape, **_):
         return {"status": "fail", "errors": ["BRepCheck_InvalidToleranceValue"]}
@@ -1431,7 +1431,7 @@ class TestWarnings:
         meta = json.loads(
             (isolated_dir / "v1_inv_invalid" / "meta.json").read_text()
         )
-        manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+        manifest = json.loads((isolated_dir / "evolve.json").read_text())
         assert meta["status"] == "invalid_geometry"
         assert manifest.get("current") is None
         assert manifest["versions"][0]["status"] == "invalid_geometry"
@@ -1484,7 +1484,7 @@ class TestWarnings:
     def test_negative_volume_warning_surfaces(self, runner, isolated_dir, monkeypatch):
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
-        from agentcad import metrics
+        from evolve import metrics
         real = metrics.compute_metrics
 
         def fake(topo_shape, **kwargs):
@@ -1492,7 +1492,7 @@ class TestWarnings:
             m["volume"] = -1000.0
             m["warnings"] = ["Negative volume detected — check winding order."]
             return m
-        monkeypatch.setattr("agentcad.metrics.compute_metrics", fake)
+        monkeypatch.setattr("evolve.metrics.compute_metrics", fake)
         r = _run(runner, "s.py", "--output", "neg")
         parsed = json.loads(r.stdout)
         assert "warnings" in parsed
@@ -1505,13 +1505,13 @@ class TestWarnings:
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py",
                "import warnings\n"
-               "warnings.warn('AGENTCAD_SCRIPT_WARNING')\n"
+               "warnings.warn('EVOLVE_SCRIPT_WARNING')\n"
                "from build123d import Box\n"
                "show_object(Box(10, 10, 10))\n")
         r = _run(runner, "s.py", "--output", "v1")
         assert r.exit_code == 0, r.output
         parsed = json.loads(r.stdout)
-        assert "AGENTCAD_SCRIPT_WARNING" in (parsed.get("warnings") or [])
+        assert "EVOLVE_SCRIPT_WARNING" in (parsed.get("warnings") or [])
 
 
 # ---------- auto-diff (parity with tests/test_run.py) ----------
@@ -1723,7 +1723,7 @@ class TestScriptOutput:
         assert "script_output" not in json.loads(r.stdout)
 
     def test_long_output_keeps_the_tail(self):
-        from agentcad.commands.run import _SCRIPT_OUTPUT_LIMIT, _bounded_script_output
+        from evolve.commands.run import _SCRIPT_OUTPUT_LIMIT, _bounded_script_output
 
         text = "x" * 10 + "y" * _SCRIPT_OUTPUT_LIMIT
         bounded = _bounded_script_output(text)
@@ -1731,7 +1731,7 @@ class TestScriptOutput:
         assert _bounded_script_output("short\n") == "short\n"
 
     def test_long_output_starts_at_a_whole_line(self):
-        from agentcad.commands.run import _SCRIPT_OUTPUT_LIMIT, _bounded_script_output
+        from evolve.commands.run import _SCRIPT_OUTPUT_LIMIT, _bounded_script_output
 
         text = "".join(f"line {i}\n" for i in range(_SCRIPT_OUTPUT_LIMIT))
         header, kept = _bounded_script_output(text).split("\n", 1)
@@ -1753,11 +1753,11 @@ class TestDaemonViaField:
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
         # Re-enable daemon routing (undo the autouse _no_daemon fixture).
-        monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+        monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
         daemon_output = json.dumps({"command": "run", "status": "success", "version": 1})
         # Routing helper extracted to commands/_daemon_routing.py (#177).
         monkeypatch.setattr(
-            "agentcad.daemon.send_request",
+            "evolve.daemon.send_request",
             lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
         )
         r = _run(runner, "s.py", "--output", "v1")
@@ -1787,12 +1787,12 @@ class TestProgressHeartbeats:
         r = _run(runner, "s.py", "--output", "v1")
         assert r.exit_code == 0, r.output
         stderr = r.stderr
-        assert "[agentcad] running script" in stderr
-        assert "[agentcad] computing metrics" in stderr
-        assert "[agentcad] rendering preview" in stderr
+        assert "[evolve] running script" in stderr
+        assert "[evolve] computing metrics" in stderr
+        assert "[evolve] rendering preview" in stderr
         # Heartbeats stay out of the JSON on stdout (Click 8.3 r.output
         # interleaves stdout + stderr; r.stdout is stdout-only).
-        assert "[agentcad]" not in r.stdout
+        assert "[evolve]" not in r.stdout
         parsed = json.loads(r.stdout)
         assert parsed["status"] == "success"
 
@@ -1802,5 +1802,5 @@ class TestProgressHeartbeats:
         r = _run(runner, "s.py", "--output", "v1", "--no-preview")
         assert r.exit_code == 0
         stderr = r.stderr
-        assert "[agentcad] running script" in stderr
-        assert "[agentcad] rendering preview (4-view" not in stderr
+        assert "[evolve] running script" in stderr
+        assert "[evolve] rendering preview (4-view" not in stderr

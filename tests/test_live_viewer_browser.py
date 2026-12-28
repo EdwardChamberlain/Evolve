@@ -7,8 +7,8 @@ import time
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.viewer import state as live
+from evolve.cli import cli
+from evolve.viewer import state as live
 
 from .workbench import choose_view
 
@@ -25,8 +25,8 @@ show_object(rib, id="rib", options={"color":"coral"})
 @pytest.mark.timeout(300)
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isolated_dir, monkeypatch):
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
     opened = []
     monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
@@ -54,19 +54,19 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             def showing(number):
                 page.wait_for_function("n => document.querySelector('#status').textContent.includes('Showing v' + n + ' ·')", arg=number, timeout=45000)
                 frame = page.locator("iframe:not(.pending)").element_handle().content_frame()
-                assert frame.evaluate("window.agentcadViewer.debugState().ready")
+                assert frame.evaluate("window.evolveViewer.debugState().ready")
                 return frame
 
             frame = showing(1)
             frame.click("#tab-parts")
-            initial = frame.evaluate("window.agentcadViewer.captureState()")
+            initial = frame.evaluate("window.evolveViewer.captureState()")
             for number in range(2, 21):
                 script.write_text(SCRIPT.replace("radius=3", f"radius={3 + number / 10}"))
                 result = build(number)
                 assert result["project_viewer"]["url"] == url
                 assert result["project_viewer"]["reused"]
                 frame = showing(number)
-                state = frame.evaluate("window.agentcadViewer.captureState()")
+                state = frame.evaluate("window.evolveViewer.captureState()")
                 assert state["tab"] == "parts"
                 assert state["autoRotate"] is False
                 assert state["position"] == pytest.approx(initial["position"])
@@ -79,7 +79,7 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             assert failed.exit_code != 0
             page.wait_for_function("document.querySelector('#status').textContent.includes('Latest build failed')")
             assert "Showing v20" in page.locator("#status").inner_text()
-            assert frame.evaluate("window.agentcadViewer.debugState().ready")
+            assert frame.evaluate("window.evolveViewer.debugState().ready")
 
             # A dry-run failure does not overwrite the live attempt record.
             previous = live.read_json(live.project_record(live.project_token(isolated_dir)))["attempt"]
@@ -100,7 +100,7 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             complete = json.loads(recovery.stdout)
             assert complete["project_viewer"]["url"] == url
             frame = showing(21)
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-a"
             assert "no named parts" in frame.locator("#panel-parts").inner_text()
             # Actual rendered geometry, not only a ready flag.
             assert frame.locator("#canvas").evaluate("c => c.width > 0 && c.height > 0")
@@ -122,22 +122,22 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
             script.write_text(SCRIPT)
             build(22, ["--no-view", "--preview"])
             frame = showing(22)
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-a"
             # When A becomes the prior model, a current-only selection follows B.
             build(23, ["--diff"])
             frame = showing(23)
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-b"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-b"
             choose_view(frame, "#btn-overlay")
-            overlay = frame.evaluate("window.agentcadViewer.captureState()")
+            overlay = frame.evaluate("window.evolveViewer.captureState()")
             build(24, ["--diff"])
             frame = showing(24)
-            after = frame.evaluate("window.agentcadViewer.captureState()")
+            after = frame.evaluate("window.evolveViewer.captureState()")
             assert after["mode"] == "overlay"
             assert after["position"] == pytest.approx(overlay["position"])
             # With nothing to compare, the unavailable view falls back visibly.
             build(25)
             frame = showing(25)
-            assert frame.evaluate("window.agentcadViewer.debugState().mode") == "single-a"
+            assert frame.evaluate("window.evolveViewer.debugState().mode") == "single-a"
             assert "Previous mode unavailable" in page.locator("#status").inner_text()
             assert opened == [url]
             assert not errors, errors
@@ -149,11 +149,11 @@ def test_live_loop_twenty_builds_failure_import_and_restart(engine, runner, isol
 @pytest.mark.timeout(180)
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_live_viewer_offline_grace_archived_stop_and_offline_snapshot(engine, runner, isolated_dir, monkeypatch):
-    if os.environ.get("AGENTCAD_BROWSER_SMOKE") != "1":
-        pytest.skip("set AGENTCAD_BROWSER_SMOKE=1")
+    if os.environ.get("EVOLVE_BROWSER_SMOKE") != "1":
+        pytest.skip("set EVOLVE_BROWSER_SMOKE=1")
     from playwright.sync_api import sync_playwright
 
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     monkeypatch.setattr("webbrowser.open", lambda _url: True)
     project_dir = isolated_dir / "proj"
     project_dir.mkdir()
@@ -236,7 +236,7 @@ def test_live_viewer_offline_grace_archived_stop_and_offline_snapshot(engine, ru
                 assert blob_href.startswith("blob:")
                 assert page.locator("#snapshot").get_attribute("download") == "evolve-v1-check.html"
                 blob_html = page.evaluate("async url => await (await fetch(url)).text()", blob_href)
-                assert "<!DOCTYPE html>" in blob_html and "agentcadViewer" in blob_html
+                assert "<!DOCTYPE html>" in blob_html and "evolveViewer" in blob_html
 
                 live.ensure_service()
                 page.wait_for_function(

@@ -1,0 +1,634 @@
+{
+  "schema_version": 1,
+  "inventory_revision": 2,
+  "version": 1,
+  "baseline": {
+    "file": "output.step",
+    "sha256": "8b563d9b3b559355b10974071866cab98891b7d8160d6091f24c440e3a3cfcab"
+  },
+  "kernel_version": "8.0.2.2",
+  "source": {
+    "kind": "script",
+    "filename": "part.py",
+    "sha256": "1d98b6290ad69ef4e81eccb627249912f9736c25e0890eb0a1e35626683a4125",
+    "runtime": "build123d",
+    "assembly_metadata": "derived_normalized_geometry"
+  },
+  "hierarchy_status": "flat_roots",
+  "recognition": {
+    "status": "not_available"
+  },
+  "counts": {
+    "solids": 1,
+    "faces": 6,
+    "edges": 12,
+    "part_definitions": 1,
+    "assembly_definitions": 0,
+    "part_occurrences": 1,
+    "assembly_occurrences": 0
+  },
+  "entities": {
+    "solid_v1_1": {
+      "id": "solid_v1_1",
+      "volume": 1000.0,
+      "bbox": {
+        "x": [
+          -5.0,
+          5.0
+        ],
+        "y": [
+          -5.0,
+          5.0
+        ],
+        "z": [
+          -5.0,
+          5.0
+        ]
+      },
+      "kind": "solid",
+      "index": 1,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "face_v1_1": {
+      "id": "face_v1_1",
+      "area": 100.0,
+      "centroid": {
+        "x": -5.0,
+        "y": 0.0,
+        "z": -0.0
+      },
+      "normal": {
+        "x": -1.0,
+        "y": -0.0,
+        "z": 0.0
+      },
+      "bbox": {
+        "x": [
+          -5.0,
+          -5.0
+        ],
+        "y": [
+          -5.0,
+          5.0
+        ],
+        "z": [
+          -5.0,
+          5.0
+        ]
+      },
+      "kind": "face",
+      "index": 1,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "face_v1_2": {
+      "id": "face_v1_2",
+      "area": 100.0,
+      "centroid": {
+        "x": 5.0,
+        "y": 0.0,
+        "z": -0.0
+      },
+      "normal": {
+        "x": 1.0,
+        "y": 0.0,
+        "z": -0.0
+      },
+      "bbox": {
+        "x": [
+          5.0,
+          5.0
+        ],
+        "y": [
+          -5.0,
+          5.0
+        ],
+        "z": [
+          -5.0,
+          5.0
+        ]
+      },
+      "kind": "face",
+      "index": 2,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "face_v1_3": {
+      "id": "face_v1_3",
+      "area": 100.0,
+      "centroid": {
+        "x": 0.0,
+        "y": -5.0,
+        "z": -0.0
+      },
+      "normal": {
+        "x": 0.0,
+        "y": -1.0,
+        "z": -0.0
+      },
+      "bbox": {
+        "x": [
+          -5.0,
+          5.0
+        ],
+        "y": [
+          -5.0,
+          -5.0
+        ],
+        "z": [
+          -5.0,
+          5.0
+        ]
+      },
+      "kind": "face",
+      "index": 3,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "face_v1_4": {
+      "id": "face_v1_4",
+      "area": 100.0,
+      "centroid": {
+        "x": 0.0,
+        "y": 5.0,
+        "z": -0.0
+      },
+      "normal": {
+        "x": -0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "bbox": {
+        "x": [
+          -5.0,
+          5.0
+        ],
+        "y": [
+          5.0,
+          5.0
+        ],
+        "z": [
+          -5.0,
+          5.0
+        ]
+      },
+      "kind": "face",
+      "index": 4,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "face_v1_5": {
+      "id": "face_v1_5",
+      "area": 100.0,
+      "centroid": {
+        "x": -0.0,
+        "y": 0.0,
+        "z": -5.0
+      },
+      "normal": {
+        "x": -0.0,
+        "y": -0.0,
+        "z": -1.0
+      },
+      "bbox": {
+        "x": [
+          -5.0,
+          5.0
+        ],
+        "y": [
+          -5.0,
+          5.0
+        ],
+        "z": [
+          -5.0,
+          -5.0
+        ]
+      },
+      "kind": "face",
+      "index": 5,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "face_v1_6": {
+      "id": "face_v1_6",
+      "area": 100.0,
+      "centroid": {
+        "x": -0.0,
+        "y": 0.0,
+        "z": 5.0
+      },
+      "normal": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+      },
+      "bbox": {
+        "x": [
+          -5.0,
+          5.0
+        ],
+        "y": [
+          -5.0,
+          5.0
+        ],
+        "z": [
+          5.0,
+          5.0
+        ]
+      },
+      "kind": "face",
+      "index": 6,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_1": {
+      "id": "edge_v1_1",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": -5.0,
+          "z": -5.0
+        },
+        {
+          "x": -5.0,
+          "y": -5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 1,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_2": {
+      "id": "edge_v1_2",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": -5.0,
+          "z": -5.0
+        },
+        {
+          "x": -5.0,
+          "y": 5.0,
+          "z": -5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 2,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_3": {
+      "id": "edge_v1_3",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": 5.0,
+          "z": -5.0
+        },
+        {
+          "x": -5.0,
+          "y": 5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 3,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_4": {
+      "id": "edge_v1_4",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": -5.0,
+          "z": 5.0
+        },
+        {
+          "x": -5.0,
+          "y": 5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 4,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_5": {
+      "id": "edge_v1_5",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": 5.0,
+          "y": -5.0,
+          "z": -5.0
+        },
+        {
+          "x": 5.0,
+          "y": -5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 5,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_6": {
+      "id": "edge_v1_6",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": 5.0,
+          "y": -5.0,
+          "z": -5.0
+        },
+        {
+          "x": 5.0,
+          "y": 5.0,
+          "z": -5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 6,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_7": {
+      "id": "edge_v1_7",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": 5.0,
+          "y": 5.0,
+          "z": -5.0
+        },
+        {
+          "x": 5.0,
+          "y": 5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 7,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_8": {
+      "id": "edge_v1_8",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": 5.0,
+          "y": -5.0,
+          "z": 5.0
+        },
+        {
+          "x": 5.0,
+          "y": 5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 8,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_9": {
+      "id": "edge_v1_9",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": -5.0,
+          "z": -5.0
+        },
+        {
+          "x": 5.0,
+          "y": -5.0,
+          "z": -5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 9,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_10": {
+      "id": "edge_v1_10",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": -5.0,
+          "z": 5.0
+        },
+        {
+          "x": 5.0,
+          "y": -5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 10,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_11": {
+      "id": "edge_v1_11",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": 5.0,
+          "z": -5.0
+        },
+        {
+          "x": 5.0,
+          "y": 5.0,
+          "z": -5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 11,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "edge_v1_12": {
+      "id": "edge_v1_12",
+      "length": 10.0,
+      "endpoints": [
+        {
+          "x": -5.0,
+          "y": 5.0,
+          "z": 5.0
+        },
+        {
+          "x": 5.0,
+          "y": 5.0,
+          "z": 5.0
+        }
+      ],
+      "kind": "edge",
+      "index": 12,
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "part_v1_1": {
+      "id": "part_v1_1",
+      "kind": "part",
+      "definition_kind": "part",
+      "document_label": "0:1:1:1",
+      "name": "COMPOUND",
+      "name_status": "document_label",
+      "metadata_origin": "derived_normalized_geometry",
+      "bbox": {
+        "x": [
+          -5.0,
+          5.0
+        ],
+        "y": [
+          -5.0,
+          5.0
+        ],
+        "z": [
+          -5.0,
+          5.0
+        ]
+      },
+      "volume": 999.9999999999998,
+      "units": "mm",
+      "coordinate_frame": "definition_local",
+      "occurrence_ids": [
+        "occurrence_v1_1"
+      ]
+    },
+    "occurrence_v1_1": {
+      "id": "occurrence_v1_1",
+      "kind": "occurrence",
+      "part_id": "part_v1_1",
+      "parent_id": null,
+      "document_path": "0:1:1:1",
+      "name": "COMPOUND",
+      "name_status": "document_label",
+      "placement": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      ],
+      "units": "mm",
+      "coordinate_frame": "assembly",
+      "mapping_status": "baseline_exact",
+      "members": {
+        "solid": [
+          "solid_v1_1"
+        ],
+        "face": [
+          "face_v1_1",
+          "face_v1_2",
+          "face_v1_3",
+          "face_v1_4",
+          "face_v1_5",
+          "face_v1_6"
+        ],
+        "edge": [
+          "edge_v1_1",
+          "edge_v1_2",
+          "edge_v1_3",
+          "edge_v1_4",
+          "edge_v1_5",
+          "edge_v1_6",
+          "edge_v1_7",
+          "edge_v1_8",
+          "edge_v1_9",
+          "edge_v1_10",
+          "edge_v1_11",
+          "edge_v1_12"
+        ]
+      },
+      "metadata_origin": "derived_normalized_geometry",
+      "children": []
+    }
+  },
+  "manifest_id": "efc6d66f68fbb1b583a9a0e83e40e8b3293f5a83cb8acd8e19a02515268458cc"
+}

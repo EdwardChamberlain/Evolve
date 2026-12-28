@@ -8,7 +8,7 @@ from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
 from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
 from nanocct.gp import gp_Pnt
 
-from agentcad.validation_guidance import part_connections
+from evolve.validation_guidance import part_connections
 
 
 def box(x, y=0, z=0, size=2):
@@ -123,7 +123,7 @@ def test_required_distance_failure_remains_unavailable(monkeypatch):
 
 
 def test_missing_bounds_fall_back_to_exact_checks(monkeypatch):
-    import agentcad.validation_guidance as guidance
+    import evolve.validation_guidance as guidance
 
     monkeypatch.setattr(guidance, "_connection_bounds", lambda shape: None)
     shapes = [box(0), box(4), box(2.05), box(100)]

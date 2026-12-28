@@ -1,10 +1,10 @@
 """Pin the CLI's public surface so it cannot change without someone noticing.
 
-Agents learn agentcad through its command list and `agentcad docs` sections.
+Agents learn evolve through its command list and `evolve docs` sections.
 This snapshot makes any change to either a visible diff in the pull request.
 Regenerate deliberately:
 
-    AGENTCAD_UPDATE_SURFACE=1 pytest tests/test_public_surface.py
+    EVOLVE_UPDATE_SURFACE=1 pytest tests/test_public_surface.py
 """
 from __future__ import annotations
 
@@ -15,14 +15,14 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 SURFACE_PATH = Path(__file__).parent / "fixtures" / "public_surface.json"
 
 SURFACE_REMINDER = (
     "The CLI's public surface changed. If that is intended:\n"
-    "  1. AGENTCAD_UPDATE_SURFACE=1 pytest tests/test_public_surface.py\n"
-    "  2. Update README.md and the agent guide (src/agentcad/guide.py) to match."
+    "  1. EVOLVE_UPDATE_SURFACE=1 pytest tests/test_public_surface.py\n"
+    "  2. Update README.md and the agent guide (src/evolve/guide.py) to match."
 )
 
 
@@ -47,7 +47,7 @@ def _current() -> dict[str, list[str]]:
 def test_public_surface_matches_snapshot():
     current = _current()
 
-    if os.environ.get("AGENTCAD_UPDATE_SURFACE"):
+    if os.environ.get("EVOLVE_UPDATE_SURFACE"):
         SURFACE_PATH.write_text(json.dumps(current, indent=2) + "\n")
         return
 

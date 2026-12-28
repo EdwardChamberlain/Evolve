@@ -7,8 +7,8 @@ against each other and agreed, so a change here means a helper's output moved.
 
 import pytest
 
-from agentcad.metrics import compute_metrics
-from agentcad.runners import build123d as runner
+from evolve.metrics import compute_metrics
+from evolve.runners import build123d as runner
 
 # name, script, volume, surface area, faces, edges, (x, y, z) dimensions
 CASES = [

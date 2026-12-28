@@ -4,8 +4,8 @@ from build123d import Box, Cylinder, Face, Pos
 import pytest
 from PIL import Image
 
-import agentcad.solid_compare as solid_compare_module
-from agentcad.solid_compare import (
+import evolve.solid_compare as solid_compare_module
+from evolve.solid_compare import (
     approximate_compare_solid_volumes,
     bounded_approximate_solid_volumes,
     bounded_compare_solid_volumes,
@@ -13,7 +13,7 @@ from agentcad.solid_compare import (
     compare_solid_volumes,
     write_solid_comparison_artifacts,
 )
-from agentcad.comparison_phases import ComparisonPhaseRecorder
+from evolve.comparison_phases import ComparisonPhaseRecorder
 
 
 def _box(size=10, translation=(0, 0, 0)):
@@ -135,7 +135,7 @@ def test_boolean_failure_is_structured(monkeypatch):
     def fail(*_args, **_kwargs):
         raise RuntimeError("synthetic failure")
 
-    monkeypatch.setattr("agentcad.solid_compare._partition_regions", fail)
+    monkeypatch.setattr("evolve.solid_compare._partition_regions", fail)
 
     comparison = compare_solid_volumes(_box(), _box())
 
@@ -307,7 +307,7 @@ def test_successful_comparison_writes_colored_glb_and_png(tmp_path):
 
 
 def test_bounded_comparison_returns_exact_shapes_from_worker(monkeypatch):
-    monkeypatch.setenv("AGENTCAD_DIFF_TIMEOUT_S", "10")
+    monkeypatch.setenv("EVOLVE_DIFF_TIMEOUT_S", "10")
 
     comparison = bounded_compare_solid_volumes(
         _box(),
@@ -322,7 +322,7 @@ def test_bounded_comparison_returns_exact_shapes_from_worker(monkeypatch):
 
 
 def test_bounded_comparison_preserves_compound_occupied_volume(monkeypatch):
-    monkeypatch.setenv("AGENTCAD_DIFF_TIMEOUT_S", "10")
+    monkeypatch.setenv("EVOLVE_DIFF_TIMEOUT_S", "10")
     candidate = _compound(_box(), _box(size=4, translation=(0, 0, 7)))
 
     comparison = bounded_compare_solid_volumes(_box(), candidate)
@@ -334,20 +334,20 @@ def test_bounded_comparison_preserves_compound_occupied_volume(monkeypatch):
 
 @pytest.mark.parametrize("value", ["invalid", "-1", "nan", "inf"])
 def test_invalid_exact_timeout_uses_safe_default(monkeypatch, value):
-    monkeypatch.setenv("AGENTCAD_DIFF_TIMEOUT_S", value)
+    monkeypatch.setenv("EVOLVE_DIFF_TIMEOUT_S", value)
 
     assert solid_compare_module._exact_timeout_seconds() == 30.0
 
 
 def test_zero_exact_timeout_disables_dedicated_limit(monkeypatch):
-    monkeypatch.setenv("AGENTCAD_DIFF_TIMEOUT_S", "0")
+    monkeypatch.setenv("EVOLVE_DIFF_TIMEOUT_S", "0")
 
     assert solid_compare_module._exact_timeout_seconds() is None
 
 
 @pytest.mark.parametrize("value", ["invalid", "-1", "nan", "inf"])
 def test_invalid_approximate_timeout_uses_safe_default(monkeypatch, value):
-    monkeypatch.setenv("AGENTCAD_APPROX_DIFF_TIMEOUT_S", value)
+    monkeypatch.setenv("EVOLVE_APPROX_DIFF_TIMEOUT_S", value)
 
     assert solid_compare_module._approximate_timeout_seconds() == 30.0
 
@@ -361,7 +361,7 @@ def test_bounded_comparison_kills_worker_after_exact_budget(
         "time.sleep(5); "
         f"pathlib.Path({str(marker)!r}).write_text('not killed')"
     )
-    monkeypatch.setenv("AGENTCAD_DIFF_TIMEOUT_S", "0.05")
+    monkeypatch.setenv("EVOLVE_DIFF_TIMEOUT_S", "0.05")
     monkeypatch.setattr(
         solid_compare_module,
         "_exact_worker_argv",
@@ -373,7 +373,7 @@ def test_bounded_comparison_kills_worker_after_exact_budget(
     assert comparison.data["status"] == "timeout"
     assert comparison.data["reason"]["code"] == "exact_comparison_timeout"
     assert comparison.data["timeout_s"] == pytest.approx(0.05)
-    assert "larger AGENTCAD_DIFF_TIMEOUT_S" in comparison.data["suggestion"]
+    assert "larger EVOLVE_DIFF_TIMEOUT_S" in comparison.data["suggestion"]
     assert "do not rerun the CAD build" in comparison.data["suggestion"]
     assert not marker.exists()
 
@@ -387,7 +387,7 @@ def test_bounded_approximation_kills_worker_after_its_budget(
         "time.sleep(5); "
         f"pathlib.Path({str(marker)!r}).write_text('not killed')"
     )
-    monkeypatch.setenv("AGENTCAD_APPROX_DIFF_TIMEOUT_S", "0.05")
+    monkeypatch.setenv("EVOLVE_APPROX_DIFF_TIMEOUT_S", "0.05")
     monkeypatch.setattr(
         solid_compare_module,
         "_approximate_worker_argv",

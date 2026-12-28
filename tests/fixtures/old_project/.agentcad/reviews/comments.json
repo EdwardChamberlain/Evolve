@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "next_comment": 2,
+  "next_batch": 1,
+  "comments": [
+    {
+      "id": "C1",
+      "status": "open",
+      "author": "agent",
+      "text": "Make it taller",
+      "source_version": 1,
+      "source_label": "base",
+      "target": {
+        "model": "a",
+        "scope": "current",
+        "source_model": "a",
+        "part_id": "block"
+      },
+      "anchor": {
+        "kind": "part"
+      },
+      "view": {
+        "mode": "single-a"
+      },
+      "screenshot": null,
+      "created_at": "2026-12-28T17:36:04.769163+00:00",
+      "updated_at": "2026-12-28T17:36:04.769163+00:00",
+      "events": [
+        {
+          "action": "created",
+          "at": "2026-12-28T17:36:04.769163+00:00",
+          "actor": "agent"
+        }
+      ],
+      "replies": []
+    }
+  ],
+  "approvals": [
+    {
+      "version": 1,
+      "action": "approve",
+      "at": "2026-12-28T17:36:04.886628+00:00"
+    }
+  ]
+}

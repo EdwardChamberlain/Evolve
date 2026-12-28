@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.change_store import ChangeStore
+from evolve.cli import cli
+from evolve.change_store import ChangeStore
 
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
 BRACKET = """plate = Box(60, 30, 6) - Pos(-20, 0, 0) * Cylinder(3, 12) - Pos(20, 0, 0) * Cylinder(3, 12)
@@ -38,7 +38,7 @@ def test_stage_and_promote_saved_bytes_without_executing_mutated_source(
     script = isolated_dir / "part.py"
     script.write_text(BRACKET)
     baseline = invoke(runner, ["run", "--experimental-changes", "part.py", "--label", "accepted", *QUIET])
-    manifest_before = (isolated_dir / "agentcad.json").read_bytes()
+    manifest_before = (isolated_dir / "evolve.json").read_bytes()
     accepted_bytes = Path(baseline["outputs"]["step"]).read_bytes()
     script.write_text(
         BRACKET.replace("60, 30, 6", "80, 30, 6")
@@ -52,7 +52,7 @@ def test_stage_and_promote_saved_bytes_without_executing_mutated_source(
     assert staged["change"]["validation_checks"]["promotion_ready"] is True
     snapshot_bytes = Path(staged["change"]["geometry"]).read_bytes()
     assert snapshot_bytes != accepted_bytes
-    assert (isolated_dir / "agentcad.json").read_bytes() == manifest_before
+    assert (isolated_dir / "evolve.json").read_bytes() == manifest_before
     assert (
         ChangeStore(isolated_dir).read(revision)["candidate"]["promotion_mode"]
         == "staged"
@@ -71,13 +71,13 @@ def test_stage_and_promote_saved_bytes_without_executing_mutated_source(
     assert Path(accepted["outputs"]["step"]).read_bytes() == snapshot_bytes
     assert Path(accepted["outputs"]["script"]).read_text() != script.read_text()
     assert Path(baseline["outputs"]["step"]).read_bytes() == accepted_bytes
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert manifest["current"] == "longer"
     assert len(manifest["versions"]) == 2
 
 
 def test_staged_import_is_keyed_separately_from_automatic_import(runner, isolated_dir):
-    source = Path(__file__).parent / "fixtures/real_world/cadgenbench_101_agentcad.step"
+    source = Path(__file__).parent / "fixtures/real_world/cadgenbench_101_evolve.step"
     args = [
         "import", "--experimental-changes",
         str(source),
@@ -92,15 +92,15 @@ def test_staged_import_is_keyed_separately_from_automatic_import(runner, isolate
     ]
     staged = invoke(runner, [*args, "--stage"])
     assert staged["status"] == "staged"
-    before = (isolated_dir / "agentcad.json").read_bytes()
-    working = (isolated_dir / ".agentcad/changes/working.json").read_bytes()
+    before = (isolated_dir / "evolve.json").read_bytes()
+    working = (isolated_dir / ".evolve/changes/working.json").read_bytes()
     replay = invoke(runner, [*args, "--stage"])
     assert replay["change"]["revision_id"] == staged["change"]["revision_id"]
     assert replay["idempotency"]["replayed"] is True
-    assert (isolated_dir / ".agentcad/changes/working.json").read_bytes() == working
+    assert (isolated_dir / ".evolve/changes/working.json").read_bytes() == working
     conflict = invoke(runner, args, exit_code=1)
     assert conflict["reason"] == "idempotency_conflict"
-    assert (isolated_dir / "agentcad.json").read_bytes() == before
+    assert (isolated_dir / "evolve.json").read_bytes() == before
     accepted = promote(runner, staged["change"]["revision_id"], "accept-lab")
     assert accepted["outputs"]["source"].endswith("source.step")
     assert (
@@ -230,7 +230,7 @@ def test_failed_staged_check_requires_new_promotion_key_after_completion(
     completed = invoke(runner, ["check-spec", "--experimental-changes", revision, "--complete"])
     assert completed["current_advanced"] is False
     assert (
-        json.loads((isolated_dir / "agentcad.json").read_text()).get("current") is None
+        json.loads((isolated_dir / "evolve.json").read_text()).get("current") is None
     )
     replay = promote(runner, revision, "too-early", exit_code=1)
     assert replay["promotion"] == refused["promotion"]
@@ -249,8 +249,8 @@ def test_promotion_replay_and_status_never_restore_an_older_selection(
     revision = staged["change"]["revision_id"]
     accepted = promote(runner, revision, "one")
     newer = invoke(runner, ["run", "--experimental-changes", "part.py", "--label", "newer", *QUIET])
-    before = (isolated_dir / "agentcad.json").read_bytes()
-    working = (isolated_dir / ".agentcad/changes/working.json").read_bytes()
+    before = (isolated_dir / "evolve.json").read_bytes()
+    working = (isolated_dir / ".evolve/changes/working.json").read_bytes()
     for args in (
         ["promote", "--experimental-changes", revision, "--idempotency-key", "one"],
         ["promote", "--experimental-changes", "--idempotency-key", "one", "--status"],
@@ -259,8 +259,8 @@ def test_promotion_replay_and_status_never_restore_an_older_selection(
         assert replay["promotion"] == accepted["promotion"]
         assert replay["current_advanced"] is False
         assert replay["accepted_revision_now"] == newer["change"]["revision_id"]
-        assert (isolated_dir / "agentcad.json").read_bytes() == before
-        assert (isolated_dir / ".agentcad/changes/working.json").read_bytes() == working
+        assert (isolated_dir / "evolve.json").read_bytes() == before
+        assert (isolated_dir / ".evolve/changes/working.json").read_bytes() == working
     conflict = promote(runner, newer["change"]["revision_id"], "one", exit_code=1)
     assert conflict["reason"] == "promotion_request_conflict"
 
@@ -297,7 +297,7 @@ def test_repair_action_preserves_explicit_staging(runner, isolated_dir):
     repaired = invoke(runner, shlex.split(action)[1:] + QUIET)
     assert repaired["status"] == "staged"
     assert (
-        json.loads((isolated_dir / "agentcad.json").read_text()).get("current") is None
+        json.loads((isolated_dir / "evolve.json").read_text()).get("current") is None
     )
 
 
@@ -320,7 +320,7 @@ def test_status_and_terminal_replay_do_not_need_mutable_source(runner, isolated_
 def test_pending_promotion_can_be_looked_up_resumed_and_not_accepted_by_legacy_recover(
     runner, isolated_dir, monkeypatch
 ):
-    import agentcad.change_promotion as module
+    import evolve.change_promotion as module
 
     init(runner)
     (isolated_dir / "part.py").write_text(BRACKET)
@@ -351,7 +351,7 @@ def test_pending_promotion_can_be_looked_up_resumed_and_not_accepted_by_legacy_r
     accepted = promote(runner, revision, "resume")
     assert accepted["version"] == 1
     assert (
-        len(json.loads((isolated_dir / "agentcad.json").read_text())["versions"]) == 1
+        len(json.loads((isolated_dir / "evolve.json").read_text())["versions"]) == 1
     )
 
 
@@ -359,7 +359,7 @@ def test_pending_promotion_can_be_looked_up_resumed_and_not_accepted_by_legacy_r
 def test_registered_mcp_stage_and_promote_use_selected_build_root(
     runner, isolated_dir, kind
 ):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     def call(name, args):
         result = asyncio.run(mcp.call_tool(name, {**args, "experimental_changes": True}))
@@ -393,7 +393,7 @@ def test_registered_mcp_stage_and_promote_use_selected_build_root(
         source.write_bytes(
             (
                 Path(__file__).parent
-                / "fixtures/real_world/cadgenbench_101_agentcad.step"
+                / "fixtures/real_world/cadgenbench_101_evolve.step"
             ).read_bytes()
         )
         args = {
@@ -421,7 +421,7 @@ def test_registered_mcp_stage_and_promote_use_selected_build_root(
     )
     assert accepted["status"] == "success", accepted
     assert accepted["promotion"]["promotion_mode"] == "staged"
-    path = project / "artifacts/agentcad.json"
+    path = project / "artifacts/evolve.json"
     before = path.read_bytes()
     status = call(
         "promote", {**common, "idempotency_key": "mcp-review", "status": True}

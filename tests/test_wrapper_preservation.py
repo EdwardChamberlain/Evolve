@@ -14,7 +14,7 @@ from build123d import Box, Compound, Cylinder, Part, Solid, Wire
 from build123d.topology import Shape as B3dShape
 from nanocct.TopoDS import TopoDS_Compound, TopoDS_Shape, TopoDS_Solid
 
-from agentcad.helpers import (
+from evolve.helpers import (
     bbox_point,
     copy_shape,
     mirror_fuse,
@@ -26,9 +26,9 @@ from agentcad.helpers import (
     safe_intersection,
     translate,
 )
-from agentcad.metrics import compute_metrics
-from agentcad.runners import build123d as b3d_runner
-from agentcad.step_io import load_cad_shape
+from evolve.metrics import compute_metrics
+from evolve.runners import build123d as b3d_runner
+from evolve.step_io import load_cad_shape
 
 FIXTURES = Path(__file__).parent / "fixtures" / "comparison"
 
@@ -155,7 +155,7 @@ show_object(final)
 
 
 def test_runner_compat_primitives_stay_build123d():
-    """The runner swaps in agentcad subclasses of Box/Cylinder (issue #192);
+    """The runner swaps in evolve subclasses of Box/Cylinder (issue #192);
     those must be recognised as build123d shapes too."""
     result = b3d_runner.execute(
         """

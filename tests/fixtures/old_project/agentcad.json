@@ -1,0 +1,118 @@
+{
+  "name": "oldpart",
+  "version": "0.8.5",
+  "created": "2026-12-28T17:36:01.945839+00:00",
+  "runtime": "build123d",
+  "versions": [
+    {
+      "version": 1,
+      "label": "base",
+      "status": "success",
+      "path": "v1_base/"
+    }
+  ],
+  "promotion_state": {
+    "schema_version": 1,
+    "kind": "promotion_state",
+    "project_id": "p_645a2181e38b4abd998d51c0d7cbafbf",
+    "targets": {
+      "cad": {
+        "revision_id": "r_a2c92ab1e99f47e383e33d9e93f0987e",
+        "candidate": {
+          "content_sha256": "b14cf62143b1c4ae7f595216db65ec8c412fd7d1b6cc6fadfae15321a54888be",
+          "model_fingerprint": "ff9cd0712b27ecbb321c5d71bf511b02b969098fe3f77bd59d3526b378e640b8",
+          "revision_id": "r_a2c92ab1e99f47e383e33d9e93f0987e"
+        },
+        "policy": {
+          "policy_id": "legacy-core-retention-deliverable",
+          "sha256": "71d0ff21d72a98eb190cd86958dc183e1589ce5178b716c3720e126220d12965",
+          "version": 1
+        },
+        "version": {
+          "version": 1,
+          "label": "base",
+          "status": "success",
+          "path": "v1_base/"
+        }
+      }
+    },
+    "operations": {
+      "51508e9c9822c46c753d4f4f105bfd6e00aa6243b8c747abb4e1856b907b9049": {
+        "request": {
+          "candidate": {
+            "content_sha256": "b14cf62143b1c4ae7f595216db65ec8c412fd7d1b6cc6fadfae15321a54888be",
+            "model_fingerprint": "ff9cd0712b27ecbb321c5d71bf511b02b969098fe3f77bd59d3526b378e640b8",
+            "revision_id": "r_a2c92ab1e99f47e383e33d9e93f0987e"
+          },
+          "content_sha256": "38ebfa6a5c8e1bddf2e357b9bb8a3fdd235955a8fdcf8f7f2cf2ffbf051d7f11",
+          "expected_promoted_revision_id": null,
+          "kind": "promotion_request",
+          "policy": {
+            "policy_id": "legacy-core-retention-deliverable",
+            "sha256": "71d0ff21d72a98eb190cd86958dc183e1589ce5178b716c3720e126220d12965",
+            "version": 1
+          },
+          "project_id": "p_645a2181e38b4abd998d51c0d7cbafbf",
+          "promotion_mode": "automatic",
+          "request_key": "auto:r_a2c92ab1e99f47e383e33d9e93f0987e",
+          "schema_version": 1,
+          "selection_generation": 1,
+          "target_id": "cad"
+        },
+        "result": {
+          "blockers": [],
+          "candidate": {
+            "content_sha256": "b14cf62143b1c4ae7f595216db65ec8c412fd7d1b6cc6fadfae15321a54888be",
+            "model_fingerprint": "ff9cd0712b27ecbb321c5d71bf511b02b969098fe3f77bd59d3526b378e640b8",
+            "revision_id": "r_a2c92ab1e99f47e383e33d9e93f0987e"
+          },
+          "candidate_retained": true,
+          "check_receipt_sha256": "cf29389638dafe16c56cfd90c5f30bcdc6bd236c648b03b2139005b0784ca502",
+          "content_sha256": "091392c94b75bf5314adebc2d4f9721f8f6fe05da72c59d53e0c152ce3a916e5",
+          "kind": "promotion_receipt",
+          "lifecycle": "completed",
+          "operation_diagnostics": [],
+          "outcome": "promoted",
+          "policy": {
+            "policy_id": "legacy-core-retention-deliverable",
+            "sha256": "71d0ff21d72a98eb190cd86958dc183e1589ce5178b716c3720e126220d12965",
+            "version": 1
+          },
+          "project_id": "p_645a2181e38b4abd998d51c0d7cbafbf",
+          "promoted_revision_after": "r_a2c92ab1e99f47e383e33d9e93f0987e",
+          "promoted_revision_before": null,
+          "promotion_mode": "automatic",
+          "reason_codes": [],
+          "request_key": "auto:r_a2c92ab1e99f47e383e33d9e93f0987e",
+          "request_sha256": "38ebfa6a5c8e1bddf2e357b9bb8a3fdd235955a8fdcf8f7f2cf2ffbf051d7f11",
+          "review_states": {},
+          "schema_version": 1,
+          "target_id": "cad",
+          "validation_state": "valid",
+          "verified_artifacts": [
+            {
+              "name": "output.step",
+              "path": ".agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/geometry/output.step",
+              "role": "geometry",
+              "sha256": "8b563d9b3b559355b10974071866cab98891b7d8160d6091f24c440e3a3cfcab",
+              "size_bytes": 15378
+            }
+          ],
+          "warnings": []
+        },
+        "legacy_before": {
+          "current": null,
+          "version": null
+        },
+        "accepted_version": {
+          "version": 1,
+          "label": "base",
+          "status": "success",
+          "path": "v1_base/"
+        }
+      }
+    },
+    "content_sha256": "33e6a19d522b382283cc9f618249c50f05d9a3741b08d009e5e2a59c36d7f160"
+  },
+  "current": "base"
+}

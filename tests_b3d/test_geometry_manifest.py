@@ -8,9 +8,9 @@ import pytest
 
 from tests.inspection_helpers import experimental_full_response_args as full_response_args
 
-from agentcad.cli import cli
-from agentcad.geometry_manifest import create_manifest, load_geometry, read_manifest
-from agentcad.step_assembly import read_step_assembly, write_step_assembly
+from evolve.cli import cli
+from evolve.geometry_manifest import create_manifest, load_geometry, read_manifest
+from evolve.step_assembly import read_step_assembly, write_step_assembly
 from tests_b3d.test_step_assembly import _nested_step
 
 
@@ -64,7 +64,7 @@ def test_named_assembly_import_issues_normalized_ids_and_targets_one_instance(
     original_other = min(before.solids(), key=lambda s: s.center().Y)
     edited_other = min(after.solids(), key=lambda s: s.center().Y)
     from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from agentcad.topo_ids import _solid_volume
+    from evolve.topo_ids import _solid_volume
 
     for left, right in ((original_other, edited_other), (edited_other, original_other)):
         assert _solid_volume(BRepAlgoAPI_Cut(left.wrapped, right.wrapped).Shape()) == pytest.approx(0, abs=1e-6)
@@ -81,7 +81,7 @@ def test_named_assembly_import_issues_normalized_ids_and_targets_one_instance(
     _json(runner, ["run", "edit.py", "--label", "unchanged", "--no-preview", "--no-view", "--no-diff"])
 
 
-@pytest.mark.parametrize("name", ["cadgenbench_101_agentcad.step", "pump_manifold.step"])
+@pytest.mark.parametrize("name", ["cadgenbench_101_evolve.step", "pump_manifold.step"])
 def test_real_file_reload_and_lookup(runner, isolated_dir, name):
     fixture = Path(__file__).parents[1] / "tests" / "fixtures" / "real_world" / name
     imported = _import(runner, fixture)
@@ -95,7 +95,7 @@ def test_real_file_reload_and_lookup(runner, isolated_dir, name):
 
 
 def test_cli_and_mcp_lookup_are_equivalent(runner, isolated_dir):
-    from agentcad.mcp.server import inspect as mcp_inspect
+    from evolve.mcp.server import inspect as mcp_inspect
 
     imported = _import(runner, _nested_step(isolated_dir / "supplier.step"))
     step = imported["outputs"]["step"]
@@ -141,7 +141,7 @@ def test_stale_data_fails_before_selection(runner, isolated_dir, monkeypatch, ch
         data["entities"]["face_v1_1"]["index"] = 2
         path.write_text(json.dumps(data))
     else:
-        monkeypatch.setattr("agentcad.geometry_manifest._kernel_version", lambda: "incompatible")
+        monkeypatch.setattr("evolve.geometry_manifest._kernel_version", lambda: "incompatible")
     with pytest.raises(ValueError):
         load_geometry(step)
     result = runner.invoke(cli, experimental_args(["inspect", str(step), "--id", "face_v1_1"]))
@@ -154,7 +154,7 @@ def test_manifest_and_scaffold_survive_render_failure(runner, isolated_dir, monk
         assert (isolated_dir / "edit.py").exists()
         raise RuntimeError("render unavailable")
 
-    monkeypatch.setattr("agentcad.render.render_preview_sheet", broken)
+    monkeypatch.setattr("evolve.render.render_preview_sheet", broken)
     imported = _import(runner, _nested_step(isolated_dir / "supplier.step"))
     assert imported["status"] == "success"
     assert imported["artifacts"]["preview"]["status"] == "failed"
@@ -165,7 +165,7 @@ def test_failed_inventory_preserves_usable_baseline_and_legacy_handoff(runner, i
     def fail(*args, **kwargs):
         raise RuntimeError("inventory interrupted")
 
-    monkeypatch.setattr("agentcad.geometry_manifest.create_manifest", fail)
+    monkeypatch.setattr("evolve.geometry_manifest.create_manifest", fail)
     imported = _import(runner, _nested_step(isolated_dir / "supplier.step"))
     assert imported["status"] == "success"
     assert imported["artifacts"]["geometry_manifest"]["status"] == "failed"
@@ -195,7 +195,7 @@ def test_issued_manifest_cannot_be_overwritten(tmp_path):
 
 
 def test_concurrent_manifest_publication_preserves_first_writer(tmp_path, monkeypatch):
-    from agentcad.versioning import atomic_write_json
+    from evolve.versioning import atomic_write_json
 
     path = tmp_path / "output.step"
     write_step_assembly(read_step_assembly(_nested_step(tmp_path / "source.step")), path)
@@ -206,7 +206,7 @@ def test_concurrent_manifest_publication_preserves_first_writer(tmp_path, monkey
         atomic_write_json(destination, first)
         atomic_write_json(destination, payload, **kwargs)
 
-    monkeypatch.setattr("agentcad.geometry_manifest.atomic_write_json", competing_writer)
+    monkeypatch.setattr("evolve.geometry_manifest.atomic_write_json", competing_writer)
     with pytest.raises(ValueError, match="cannot be overwritten"):
         create_manifest(path, 1, source={"assembly_metadata": "preserved_source_document"})
     assert json.loads(path.with_name("geometry_manifest.json").read_text()) == first
@@ -226,7 +226,7 @@ def test_rotated_face_normals_match_selected_faces_in_assembly_frame(tmp_path):
 
 
 def test_pre_graduation_manifest_keeps_old_mapping_without_rewriting(tmp_path, monkeypatch):
-    import agentcad.geometry_manifest as manifests
+    import evolve.geometry_manifest as manifests
 
     step = tmp_path / "output.step"
     write_step_assembly(read_step_assembly(_nested_step(tmp_path / "source.step", tilted=True)), step)
@@ -252,7 +252,7 @@ def test_pre_graduation_manifest_keeps_old_mapping_without_rewriting(tmp_path, m
 
 
 def test_unknown_inventory_revision_refuses_selection(tmp_path):
-    import agentcad.geometry_manifest as manifests
+    import evolve.geometry_manifest as manifests
 
     step = tmp_path / "output.step"
     write_step_assembly(read_step_assembly(_nested_step(tmp_path / "source.step")), step)

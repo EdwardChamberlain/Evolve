@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "kind": "attempt_request",
+  "revision_id": "r_a2c92ab1e99f47e383e33d9e93f0987e",
+  "parent_revision_id": null,
+  "selection_generation": 1,
+  "started_ns": 1798479362514440959,
+  "command": "run",
+  "label": "base",
+  "model": {
+    "runtime": "build123d",
+    "params": null,
+    "validation_profile": "deliverable"
+  },
+  "legacy_baseline": null,
+  "promotion_mode": "automatic",
+  "source": {
+    "name": "part.py",
+    "role": "source",
+    "path": ".agentcad/changes/attempts/r_a2c92ab1e99f47e383e33d9e93f0987e/source.py",
+    "sha256": "1d98b6290ad69ef4e81eccb627249912f9736c25e0890eb0a1e35626683a4125",
+    "size_bytes": 98
+  },
+  "check_policy": null,
+  "check_inputs": [],
+  "baseline_errors": {},
+  "defer_checks": false,
+  "content_sha256": "ee04757c4ee179957dd4cf5cca5d62083b16b1ba01d830ab64f2b78ede88f9e7"
+}

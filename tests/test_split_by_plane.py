@@ -10,7 +10,7 @@ from pathlib import Path
 from build123d import Box, export_step
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _box_step(directory: Path, name: str = "box.step") -> Path:

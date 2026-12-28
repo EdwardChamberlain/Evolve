@@ -9,14 +9,14 @@ import tempfile
 import time
 
 import pytest
-from agentcad import daemon
+from evolve import daemon
 
 pytestmark = pytest.mark.skipif(not daemon.daemon_supported(), reason='POSIX daemon')
 
 
 def environment():
-    env = {**os.environ, 'PYTHONPATH': str(Path(daemon.__file__).resolve().parents[1]), 'AGENTCAD_NO_LOG':'1'}
-    env.pop('AGENTCAD_DAEMON', None)
+    env = {**os.environ, 'PYTHONPATH': str(Path(daemon.__file__).resolve().parents[1]), 'EVOLVE_NO_LOG':'1'}
+    env.pop('EVOLVE_DAEMON', None)
     return env
 
 
@@ -41,7 +41,7 @@ def test_status_preserves_pid_between_publication_and_bind(endpoint,monkeypatch)
     script = '''
 import os,sys,time
 from pathlib import Path
-from agentcad import daemon
+from evolve import daemon
 sock,pid,marker,release=sys.argv[1:]
 original=daemon._write_pid_metadata
 def gated(*a,**kw):
@@ -63,7 +63,7 @@ daemon.DaemonServer(socket_path=sock,pid_path=pid).serve()
         assert stopped['stopped'] is False and stopped['state_preserved'] is True
         waiting=daemon.start_daemon(socket_path=sock,pid_path=pid,timeout_s=0.05)
         assert waiting['started'] is False and waiting['state_preserved'] is True
-        monkeypatch.delenv('AGENTCAD_DAEMON',raising=False)
+        monkeypatch.delenv('EVOLVE_DAEMON',raising=False)
         automatic=daemon.spawn_daemon_via_fork(socket_path=sock,pid_path=pid)
         assert automatic['spawned'] is False and automatic['reason']=='startup_in_progress'
         assert Path(pid).read_bytes()==before
@@ -78,7 +78,7 @@ daemon.DaemonServer(socket_path=sock,pid_path=pid).serve()
 
 def test_second_direct_server_does_not_replace_live_endpoint(endpoint):
     root,sock,pid=endpoint
-    script='from agentcad.daemon import DaemonServer; import sys; DaemonServer(socket_path=sys.argv[1],pid_path=sys.argv[2]).serve()'
+    script='from evolve.daemon import DaemonServer; import sys; DaemonServer(socket_path=sys.argv[1],pid_path=sys.argv[2]).serve()'
     processes=[]
     try:
         processes.append(subprocess.Popen([sys.executable,'-c',script,sock,pid],env=environment()))
@@ -99,7 +99,7 @@ def test_second_direct_server_does_not_replace_live_endpoint(endpoint):
 
 def test_concurrent_explicit_starts_elect_one_reachable_worker(endpoint):
     root,sock,pid=endpoint
-    script='import json,sys; from agentcad.daemon import start_daemon; print(json.dumps(start_daemon(socket_path=sys.argv[1],pid_path=sys.argv[2],timeout_s=20)))'
+    script='import json,sys; from evolve.daemon import start_daemon; print(json.dumps(start_daemon(socket_path=sys.argv[1],pid_path=sys.argv[2],timeout_s=20)))'
     callers=[]
     results=[]
     try:
@@ -129,7 +129,7 @@ def test_concurrent_auto_and_mixed_starters_share_one_worker(endpoint,modes):
     root,sock,pid=endpoint
     script='''
 import json,os,sys
-from agentcad import daemon
+from evolve import daemon
 mode,sock,pid,log=sys.argv[1:]
 original=daemon._write_pid_metadata
 def record(*args,**kwargs):
@@ -183,7 +183,7 @@ def test_start_requires_matching_ping_identity(endpoint,monkeypatch,identity):
     root,sock,pid=endpoint
     fake='''
 import os,socket,sys,time
-from agentcad.daemon import _write_pid_metadata,_read_one_message,encode_message
+from evolve.daemon import _write_pid_metadata,_read_one_message,encode_message
 sock,pid,identity=sys.argv[1:]
 if identity == 'missing':
     with open(pid,'w') as f: f.write(str(os.getpid()))
@@ -238,7 +238,7 @@ def test_request_child_does_not_keep_dead_parent_elected(endpoint):
     script='''
 import os,sys,time
 from pathlib import Path
-from agentcad import daemon
+from evolve import daemon
 sock,pid,root=sys.argv[1:];root=Path(root)
 def request(server,request,conn):
     (root/'child').write_text(str(os.getpid()))
@@ -271,7 +271,7 @@ def test_auto_election_with_closed_stdin(endpoint):
     root,sock,pid=endpoint
     script='''
 import json,os,sys
-from agentcad import daemon
+from evolve import daemon
 os.close(0)
 print(json.dumps(daemon.spawn_daemon_via_fork(socket_path=sys.argv[1],pid_path=sys.argv[2])))
 '''

@@ -2,7 +2,7 @@ import json
 
 from build123d import Box, export_step
 from click.testing import CliRunner
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _write_box_step(path, size):
@@ -50,7 +50,7 @@ def _setup_two_versions(isolated_dir):
             {"version": 2, "label": "cyl", "status": "success", "path": "v2_cyl/"},
         ],
     }
-    (isolated_dir / "agentcad.json").write_text(json.dumps(manifest, indent=2))
+    (isolated_dir / "evolve.json").write_text(json.dumps(manifest, indent=2))
 
 
 def test_diff_no_manifest_error(runner, isolated_dir):
@@ -140,9 +140,9 @@ def test_diff_exact_exception_is_attributed_without_losing_metric_changes(
         raise RuntimeError("injected explicit exact failure")
 
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_compare_solid_volumes", fail_exact
+        "evolve.solid_compare.bounded_compare_solid_volumes", fail_exact
     )
-    monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+    monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
     result = runner.invoke(cli, [
         "diff", str(input_step), str(output_step), "--no-daemon",
     ])
@@ -170,7 +170,7 @@ def test_diff_exact_timeout_is_structured(
     output_step = _write_box_step(isolated_dir / "output.step", 20)
 
     def exact_timeout(*_args, **_kwargs):
-        from agentcad.solid_compare import SolidComparison
+        from evolve.solid_compare import SolidComparison
 
         return SolidComparison({
             "method": "source_frame_boolean_volume",
@@ -183,10 +183,10 @@ def test_diff_exact_timeout_is_structured(
         })
 
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_compare_solid_volumes",
+        "evolve.solid_compare.bounded_compare_solid_volumes",
         exact_timeout,
     )
-    monkeypatch.setenv("AGENTCAD_APPROX_RESOLUTION_MM", "1")
+    monkeypatch.setenv("EVOLVE_APPROX_RESOLUTION_MM", "1")
     result = runner.invoke(cli, [
         "diff", str(input_step), str(output_step), "--no-daemon",
     ])
@@ -203,19 +203,19 @@ def test_diff_exact_timeout_is_structured(
     suggestion = exact_attempt["suggestion"]
     assert str(input_step) in suggestion
     assert str(output_step) in suggestion
-    assert "AGENTCAD_DIFF_TIMEOUT_S=60" in suggestion
+    assert "EVOLVE_DIFF_TIMEOUT_S=60" in suggestion
 
 
 def test_diff_both_3d_methods_timeout_have_copyable_retries(
     runner, isolated_dir, monkeypatch
 ):
-    from agentcad.solid_compare import SolidComparison
+    from evolve.solid_compare import SolidComparison
 
     input_step = _write_box_step(isolated_dir / "input.step", 10)
     output_step = _write_box_step(isolated_dir / "output.step", 20)
 
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_compare_solid_volumes",
+        "evolve.solid_compare.bounded_compare_solid_volumes",
         lambda *_args, **_kwargs: SolidComparison({
             "method": "source_frame_boolean_volume",
             "status": "timeout",
@@ -224,7 +224,7 @@ def test_diff_both_3d_methods_timeout_have_copyable_retries(
         }),
     )
     monkeypatch.setattr(
-        "agentcad.solid_compare.bounded_approximate_solid_volumes",
+        "evolve.solid_compare.bounded_approximate_solid_volumes",
         lambda *_args, **_kwargs: SolidComparison({
             "method": "approximate_voxel_volume",
             "status": "timeout",
@@ -242,9 +242,9 @@ def test_diff_both_3d_methods_timeout_have_copyable_retries(
 
     data = json.loads(result.stdout)["comparison_3d"]
     assert data["status"] == "timeout"
-    assert "AGENTCAD_DIFF_TIMEOUT_S=60" in data["suggestion"]
+    assert "EVOLVE_DIFF_TIMEOUT_S=60" in data["suggestion"]
     approximate = data["approximate_attempt"]
-    assert "AGENTCAD_APPROX_DIFF_TIMEOUT_S=60" in approximate["suggestion"]
+    assert "EVOLVE_APPROX_DIFF_TIMEOUT_S=60" in approximate["suggestion"]
     assert str(input_step) in approximate["suggestion"]
     assert str(output_step) in approximate["suggestion"]
 
@@ -533,13 +533,13 @@ def test_diff_parts_match_by_new_string_id_across_rename(runner, isolated_dir):
 # --- Daemon routing (#177) ---
 
 def test_diff_routes_through_daemon_when_available(runner, isolated_dir, monkeypatch):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     daemon_output = json.dumps({
         "command": "diff", "status": "success",
         "v1": "first", "v2": "second", "changes": {},
     })
     monkeypatch.setattr(
-        "agentcad.daemon.send_request",
+        "evolve.daemon.send_request",
         lambda *a, **kw: {"type": "result", "exit_code": 0, "output": daemon_output},
     )
     result = runner.invoke(cli, ["diff", "1", "2"])
@@ -550,12 +550,12 @@ def test_diff_routes_through_daemon_when_available(runner, isolated_dir, monkeyp
 
 
 def test_diff_no_daemon_flag_skips_routing(runner, isolated_dir, monkeypatch):
-    monkeypatch.delenv("AGENTCAD_DAEMON", raising=False)
+    monkeypatch.delenv("EVOLVE_DAEMON", raising=False)
     calls: list[tuple] = []
     def _track(*a, **kw):
         calls.append((a, kw))
         return None
-    monkeypatch.setattr("agentcad.daemon.send_request", _track)
+    monkeypatch.setattr("evolve.daemon.send_request", _track)
     # No manifest exists, but with --no-daemon we should bypass routing
     # entirely and hit direct execution's missing-manifest error.
     result = runner.invoke(cli, ["diff", "1", "2", "--no-daemon"])

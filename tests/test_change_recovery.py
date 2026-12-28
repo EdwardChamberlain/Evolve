@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 FLAG = "--experimental-changes"
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
@@ -61,8 +61,8 @@ def test_restore_creates_a_staged_successor_with_current_requirements(
             *QUIET,
         ],
     )
-    before_manifest = (isolated_dir / "agentcad.json").read_bytes()
-    old_files = files(isolated_dir / ".agentcad/changes/attempts")
+    before_manifest = (isolated_dir / "evolve.json").read_bytes()
+    old_files = files(isolated_dir / ".evolve/changes/attempts")
     restored = invoke(
         runner,
         [
@@ -100,9 +100,9 @@ def test_restore_creates_a_staged_successor_with_current_requirements(
     assert Path(shown["source"]["path"]).read_text() == SOURCE
     assert {p["id"] for p in shown["parts"]} == {"bracket", "pin"}
     assert shown["recovery"]["source_revision_id"] == old["change"]["revision_id"]
-    assert (isolated_dir / "agentcad.json").read_bytes() == before_manifest
+    assert (isolated_dir / "evolve.json").read_bytes() == before_manifest
     assert all(
-        (isolated_dir / ".agentcad/changes/attempts" / p).read_bytes() == value
+        (isolated_dir / ".evolve/changes/attempts" / p).read_bytes() == value
         for p, value in old_files.items()
     )
 
@@ -126,7 +126,7 @@ def test_repair_executes_edited_source_as_staged_work_and_replays(runner, isolat
     assert repaired["current_advanced"] is False
     assert repaired["change"]["revision_id"] != base["change"]["revision_id"]
     assert (
-        json.loads((isolated_dir / "agentcad.json").read_text())["current"]
+        json.loads((isolated_dir / "evolve.json").read_text())["current"]
         == "accepted"
     )
     before = files(isolated_dir)
@@ -172,7 +172,7 @@ def test_no_output_restore_keeps_failed_source_and_never_substitutes_accepted_ge
         == (isolated_dir / "bad.py").read_text()
     )
     assert (
-        json.loads((isolated_dir / "agentcad.json").read_text())["current"]
+        json.loads((isolated_dir / "evolve.json").read_text())["current"]
         == "accepted"
     )
 
@@ -258,17 +258,17 @@ def test_damaged_source_revision_never_changes_selection(
 ):
     original = setup(runner, isolated_dir)
     Path(original["change"][artifact]).write_bytes(b"damaged")
-    selection = (isolated_dir / ".agentcad/changes/working.json").read_bytes()
-    manifest = (isolated_dir / "agentcad.json").read_bytes()
+    selection = (isolated_dir / ".evolve/changes/working.json").read_bytes()
+    manifest = (isolated_dir / "evolve.json").read_bytes()
     result = invoke(runner, recovery_args("restore"), 1)
     assert result["reason"] == "change_evidence_unavailable"
-    assert (isolated_dir / ".agentcad/changes/working.json").read_bytes() == selection
-    assert (isolated_dir / "agentcad.json").read_bytes() == manifest
+    assert (isolated_dir / ".evolve/changes/working.json").read_bytes() == selection
+    assert (isolated_dir / "evolve.json").read_bytes() == manifest
 
 
 def test_restore_retains_artifact_bytes_and_parameter_metadata(runner, isolated_dir):
     setup(runner, isolated_dir)
-    from agentcad.change_store import Attempt, ChangeStore
+    from evolve.change_store import Attempt, ChangeStore
 
     store = ChangeStore(isolated_dir)
     # A real multipart run supplies its source/STEP/part/group metadata. Add a
@@ -341,13 +341,13 @@ def test_failed_bore_repair_preserves_requirements_and_can_be_explicitly_accepte
         ],
         1,
     )
-    accepted_before = (isolated_dir / "agentcad.json").read_bytes()
+    accepted_before = (isolated_dir / "evolve.json").read_bytes()
     repaired = invoke(
         runner, recovery_args("repair", failed["change"]["revision_id"], "part.py")
     )
     assert repaired["status"] == "staged"
     assert repaired["change"]["validation_checks"]["promotion_ready"] is True
-    assert (isolated_dir / "agentcad.json").read_bytes() == accepted_before
+    assert (isolated_dir / "evolve.json").read_bytes() == accepted_before
     shown = invoke(runner, ["changes", "show", repaired["change"]["revision_id"], FLAG])
     assert shown["model"]["runtime"] == "build123d"
     assert any(
@@ -370,7 +370,7 @@ def test_failed_bore_repair_preserves_requirements_and_can_be_explicitly_accepte
 def test_registered_mcp_recovery_uses_configured_root_and_boolean_gate(
     runner, isolated_dir
 ):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     invoke(runner, ["init", "--name", "configured", "--build-dir", "cad outputs"])
     (isolated_dir / "part.py").write_text(SOURCE)
@@ -430,7 +430,7 @@ def test_registered_mcp_recovery_uses_configured_root_and_boolean_gate(
 def test_stopped_after_selection_before_binding_never_executes_again(
     runner, isolated_dir, monkeypatch, action
 ):
-    from agentcad.change_recovery import RecoveryRequest
+    from evolve.change_recovery import RecoveryRequest
 
     setup(runner, isolated_dir)
     args = recovery_args(action, source="part.py" if action == "repair" else None)
@@ -442,7 +442,7 @@ def test_stopped_after_selection_before_binding_never_executes_again(
         patch.setattr(RecoveryRequest, "bind_attempt", stop)
         result = runner.invoke(cli, args)
         assert result.exit_code != 0
-    working = json.loads((isolated_dir / ".agentcad/changes/working.json").read_text())[
+    working = json.loads((isolated_dir / ".evolve/changes/working.json").read_text())[
         "revision_id"
     ]
     before = files(isolated_dir)
@@ -456,7 +456,7 @@ def test_stopped_after_selection_before_binding_never_executes_again(
     assert status["change"]["geometry"] is None
     with monkeypatch.context() as patch:
         patch.setattr(
-            "agentcad.commands.run._run_impl", lambda *a, **kw: pytest.fail("reran CAD")
+            "evolve.commands.run._run_impl", lambda *a, **kw: pytest.fail("reran CAD")
         )
         replay = invoke(runner, args, 1)
     assert replay["change"]["revision_id"] == working
@@ -467,7 +467,7 @@ def test_stopped_after_selection_before_binding_never_executes_again(
 def test_lost_reply_after_outcome_is_readable_without_writes(
     runner, isolated_dir, monkeypatch, action
 ):
-    from agentcad.change_recovery import RecoveryRequest
+    from evolve.change_recovery import RecoveryRequest
 
     setup(runner, isolated_dir)
     args = recovery_args(action, source="part.py" if action == "repair" else None)
@@ -490,8 +490,8 @@ def test_lost_reply_after_outcome_is_readable_without_writes(
 def test_selection_race_refuses_instead_of_changing_pinned_requirements(
     runner, isolated_dir, monkeypatch
 ):
-    from agentcad.change_recovery import RecoveryRequest
-    from agentcad.change_store import ChangeStore
+    from evolve.change_recovery import RecoveryRequest
+    from evolve.change_store import ChangeStore
 
     setup(runner, isolated_dir)
     original_plan = RecoveryRequest.plan
@@ -519,7 +519,7 @@ def test_selection_race_refuses_instead_of_changing_pinned_requirements(
         result = invoke(runner, recovery_args("restore"), 1)
     assert result["reason"] == "recovery_selection_changed"
     assert (
-        json.loads((isolated_dir / ".agentcad/changes/working.json").read_text())[
+        json.loads((isolated_dir / ".evolve/changes/working.json").read_text())[
             "revision_id"
         ]
         == raced[0]
@@ -602,7 +602,7 @@ def test_imported_cad_restores_exact_source_and_geometry_but_rejects_script_repa
         Path(restored["change"]["geometry"]).read_bytes()
         == Path(imported["change"]["geometry"]).read_bytes()
     )
-    before = (isolated_dir / ".agentcad/changes/working.json").read_bytes()
+    before = (isolated_dir / ".evolve/changes/working.json").read_bytes()
     refused = invoke(
         runner,
         recovery_args(
@@ -611,20 +611,20 @@ def test_imported_cad_restores_exact_source_and_geometry_but_rejects_script_repa
         1,
     )
     assert refused["reason"] == "repair_requires_script"
-    assert (isolated_dir / ".agentcad/changes/working.json").read_bytes() == before
+    assert (isolated_dir / ".evolve/changes/working.json").read_bytes() == before
 
 
 @pytest.mark.parametrize("status", [False, True])
 def test_busy_request_still_rejects_conflicting_operation_or_inputs(
     runner, isolated_dir, monkeypatch, status
 ):
-    from agentcad.import_requests import _locked
+    from evolve.import_requests import _locked
 
     setup(runner, isolated_dir)
     restored = invoke(runner, recovery_args("restore"))
     directory = Path(restored["idempotency"]["request"]).parent
     before = files(isolated_dir)
-    monkeypatch.setattr("agentcad.import_requests._LOCK_WAIT_SECONDS", 0)
+    monkeypatch.setattr("evolve.import_requests._LOCK_WAIT_SECONDS", 0)
     args = (
         ["changes", "repair", "--idempotency-key", "recover:1", "--status", FLAG]
         if status
@@ -640,7 +640,7 @@ def test_busy_request_still_rejects_conflicting_operation_or_inputs(
 def test_restore_keeps_a_recorded_failed_step_instead_of_losing_the_recoverable_revision(
     runner, isolated_dir
 ):
-    from agentcad.change_store import ChangeStore
+    from evolve.change_store import ChangeStore
 
     setup(runner, isolated_dir)
     failed = ChangeStore(isolated_dir).begin(

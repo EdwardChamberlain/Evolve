@@ -1,9 +1,9 @@
-"""`python -m agentcad` / `python -m agentcad.cli` must run the CLI.
+"""`python -m evolve` / `python -m evolve.cli` must run the CLI.
 
 Both are common ways a fresh agent runs the tool from a checkout without
 installing the console script (see CLAUDE.md's validation guidance). They
-used to be footguns: `python -m agentcad` failed with "No module named
-agentcad.__main__", and `python -m agentcad.cli` imported the module and
+used to be footguns: `python -m evolve` failed with "No module named
+evolve.__main__", and `python -m evolve.cli` imported the module and
 exited silently (exit 0, no output) because there was no
 ``if __name__ == "__main__"`` guard. A fresh agent reading that silent
 success could mistake it for a broken or empty result.
@@ -34,7 +34,7 @@ def _run_module(module: str, *args):
     )
 
 
-@pytest.mark.parametrize("module", ["agentcad", "agentcad.cli"])
+@pytest.mark.parametrize("module", ["evolve", "evolve.cli"])
 def test_module_execution_runs_cli(module):
     # `docs` needs no manifest, no file, and no OCCT import — a clean probe
     # that the Click group actually ran and emitted its JSON contract.
@@ -52,7 +52,7 @@ def test_module_execution_runs_cli(module):
     assert parsed["status"] == "success"
 
 
-@pytest.mark.parametrize("module", ["agentcad", "agentcad.cli"])
+@pytest.mark.parametrize("module", ["evolve", "evolve.cli"])
 def test_module_execution_help_exits_zero(module):
     result = _run_module(module, "--help")
     assert result.returncode == 0

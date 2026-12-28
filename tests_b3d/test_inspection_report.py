@@ -14,11 +14,11 @@ import pytest
 from tests.inspection_helpers import experimental_full_response_args as full_response_args
 from PIL import Image
 
-from agentcad.cli import cli
-from agentcad.geometry_manifest import create_manifest, read_manifest
-from agentcad.inspection_report import compact_report, inspection_report, ReportBudgetError, _estimated_tokens
-from agentcad.inspection_samples import select_samples
-from agentcad.step_assembly import read_step_assembly, write_step_assembly
+from evolve.cli import cli
+from evolve.geometry_manifest import create_manifest, read_manifest
+from evolve.inspection_report import compact_report, inspection_report, ReportBudgetError, _estimated_tokens
+from evolve.inspection_samples import select_samples
+from evolve.step_assembly import read_step_assembly, write_step_assembly
 from tests_b3d.test_step_assembly import _nested_step
 
 
@@ -42,7 +42,7 @@ def _distinct_parts(path, count=12):
     from nanocct.XCAFDoc import XCAFDoc_DocumentTool
     from nanocct.gp import gp_Trsf, gp_Vec
     from nanocct.IFSelect import IFSelect_RetDone
-    from agentcad.native_io import silence_native_stdout
+    from evolve.native_io import silence_native_stdout
 
     document = TDocStd_Document(TCollection_ExtendedString("XCAF"))
     tool = XCAFDoc_DocumentTool.ShapeTool_s(document.Main())
@@ -69,7 +69,7 @@ def _json(runner, args):
     return json.loads(result.stdout)
 
 
-@pytest.mark.parametrize("name", ["cadgenbench_101_agentcad.step", "pump_manifold.step"])
+@pytest.mark.parametrize("name", ["cadgenbench_101_evolve.step", "pump_manifold.step"])
 def test_real_bundle_reuses_labeled_overall_and_preserves_identity(isolated_dir, name):
     fixture = Path(__file__).parents[1] / "tests" / "fixtures" / "real_world" / name
     step, saved = _baseline(isolated_dir, fixture)
@@ -159,8 +159,8 @@ def test_sphere_samples_exclude_collapsed_poles_but_keep_explicit_ids(runner, is
     from nanocct.BRepPrimAPI import BRepPrimAPI_MakeSphere
     from nanocct.IFSelect import IFSelect_RetDone
     from nanocct.STEPControl import STEPControl_AsIs, STEPControl_Writer
-    from agentcad.geometry_manifest import load_geometry
-    from agentcad.native_io import silence_native_stdout
+    from evolve.geometry_manifest import load_geometry
+    from evolve.native_io import silence_native_stdout
 
     source = isolated_dir / "sphere.step"
     with silence_native_stdout():
@@ -197,8 +197,8 @@ def test_sphere_samples_exclude_collapsed_poles_but_keep_explicit_ids(runner, is
 
 
 def test_context_and_cached_analysis_are_reused_and_corruption_recovers(isolated_dir, monkeypatch):
-    import agentcad.inspection_report as reports
-    import agentcad.geometry_images as images
+    import evolve.inspection_report as reports
+    import evolve.geometry_images as images
 
     step, _ = _baseline(isolated_dir)
     original = reports.BaselineGeometry
@@ -229,7 +229,7 @@ def test_context_and_cached_analysis_are_reused_and_corruption_recovers(isolated
 
 
 def test_cli_mcp_report_parity_and_real_image_content(runner, isolated_dir):
-    from agentcad.mcp.server import inspect as mcp_inspect, mcp
+    from evolve.mcp.server import inspect as mcp_inspect, mcp
     from mcp.types import CallToolResult
 
     step, _ = _baseline(isolated_dir)
@@ -279,7 +279,7 @@ def test_image_failures_are_explicit_and_do_not_remove_report_or_core(runner, is
     def broken(*args, **kwargs):
         raise RuntimeError("renderer unavailable")
 
-    monkeypatch.setattr("agentcad.render.render_geometry_sheet", broken)
+    monkeypatch.setattr("evolve.render.render_geometry_sheet", broken)
     source = _nested_step(isolated_dir / "source.step")
     imported = _json(runner, ["import", str(source), "--init", "--no-view", "--no-diff"])
     assert imported["status"] == "success"

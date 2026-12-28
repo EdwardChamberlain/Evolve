@@ -14,9 +14,9 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
-from agentcad.cli import cli
-from agentcad.step_io import load_cad_shape
-from agentcad.metrics import compute_metrics
+from evolve.cli import cli
+from evolve.step_io import load_cad_shape
+from evolve.metrics import compute_metrics
 
 
 SCRIPT = """\
@@ -26,7 +26,7 @@ show_object(Box(10, 10, 10))
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="agentcad-postprocess-") as temp:
+    with tempfile.TemporaryDirectory(prefix="evolve-postprocess-") as temp:
         runner = CliRunner()
 
         with runner.isolated_filesystem(temp_dir=temp):
@@ -41,7 +41,7 @@ def main() -> int:
                 raise RuntimeError(init.output)
 
             with patch(
-                "agentcad.render.render_preview_sheet",
+                "evolve.render.render_preview_sheet",
                 side_effect=RuntimeError("injected preview failure"),
             ):
                 result = runner.invoke(cli, [
@@ -52,7 +52,7 @@ def main() -> int:
             payload = json.loads(result.stdout)
             version_dir = scratch / "v1_postprocess_test"
             meta = json.loads((version_dir / "meta.json").read_text())
-            manifest = json.loads((scratch / "agentcad.json").read_text())
+            manifest = json.loads((scratch / "evolve.json").read_text())
             step_path = version_dir / "output.step"
             metrics = compute_metrics(load_cad_shape(step_path))
 

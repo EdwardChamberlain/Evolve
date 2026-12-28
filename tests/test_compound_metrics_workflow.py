@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 @pytest.mark.parametrize("partition_fails", [False, True])
@@ -21,7 +21,7 @@ show_object(raise_annulus(base, center=(0,0), inner_diameter=8, outer_diameter=1
     if partition_fails:
         def fail(*args, **kwargs):
             raise ValueError("CAD kernel could not partition the members")
-        monkeypatch.setattr("agentcad.helpers._canonical_occupied_shape", fail)
+        monkeypatch.setattr("evolve.helpers._canonical_occupied_shape", fail)
     assert runner.invoke(cli, ["init", "--no-agent-setup"]).exit_code == 0
     response = runner.invoke(cli, ["run", "bracket.py", "--label", "boss", "--no-preview", "--no-view", "--no-diff", "--no-daemon"])
     assert response.exit_code == 0, response.output
@@ -50,7 +50,7 @@ show_object(raise_annulus(base, center=(0,0), inner_diameter=8, outer_diameter=1
     measured_data = json.loads(measured.stdout)
     assert measured_data["metrics"]["volume"] == pytest.approx(expected, abs=0.001)
     assert step.read_bytes() == before
-    from agentcad.step_io import load_cad_shape
+    from evolve.step_io import load_cad_shape
     from nanocct.BRepGProp import BRepGProp
     from nanocct.GProp import GProp_GProps
     from nanocct.TopAbs import TopAbs_SOLID

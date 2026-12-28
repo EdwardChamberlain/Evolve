@@ -26,7 +26,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install agentcad + test dependencies
+      - name: Install evolve + test dependencies
         run: pip install -e .[mcp,dev]
 
       - name: Verify build123d imports on a clean install
@@ -71,7 +71,7 @@ jobs:
 
       - uses: ./.github/actions/build-frontend
 
-      - name: Install agentcad + test dependencies
+      - name: Install evolve + test dependencies
         run: pip install -e .[mcp,dev]
 
       - name: Install a display for PNG rendering
@@ -119,7 +119,7 @@ jobs:
 
       - uses: ./.github/actions/build-frontend
 
-      - name: Install agentcad + test dependencies
+      - name: Install evolve + test dependencies
         run: pip install -e .[mcp,dev]
 
       - name: Collect tests
@@ -163,7 +163,7 @@ jobs:
 
       - uses: ./.github/actions/build-frontend
 
-      - name: Install agentcad + browser test dependencies
+      - name: Install evolve + browser test dependencies
         run: pip install -e .[mcp,dev]
 
       - name: Find the Playwright version
@@ -185,7 +185,7 @@ jobs:
 
       - name: Run browser viewer smoke
         env:
-          AGENTCAD_BROWSER_SMOKE: "1"
+          EVOLVE_BROWSER_SMOKE: "1"
         # WebKit is also exercised locally on macOS; this job installs Chromium.
         run: |
           xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX -noreset" \

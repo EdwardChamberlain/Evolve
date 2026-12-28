@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.change_store import ChangeStore
+from evolve.cli import cli
+from evolve.change_store import ChangeStore
 
 FLAG = "--experimental-changes"
 QUIET = ["--no-preview", "--no-diff", "--no-view", "--no-daemon"]
@@ -61,9 +61,9 @@ def test_ordinary_run_keeps_standard_outputs_without_change_state(runner, isolat
     assert Path(built["outputs"]["step"]).is_file()
     assert "change" not in built and "promotion" not in built
     assert "experimental_changes" not in built
-    assert not (isolated_dir / ".agentcad/changes").exists()
+    assert not (isolated_dir / ".evolve/changes").exists()
     assert "promotion_state" not in json.loads(
-        (isolated_dir / "agentcad.json").read_text()
+        (isolated_dir / "evolve.json").read_text()
     )
 
 
@@ -173,11 +173,11 @@ def test_ordinary_import_key_replays_without_experimental_state(
     assert replay["idempotency"]["replayed"] is True
     assert replay["version"] == first["version"]
     assert "change" not in first and "change" not in replay
-    assert not (isolated_dir / ".agentcad/changes").exists()
+    assert not (isolated_dir / ".evolve/changes").exists()
 
 
 def test_registered_mcp_requires_explicit_true(runner, isolated_dir):
-    from agentcad.mcp.server import mcp
+    from evolve.mcp.server import mcp
 
     invoke(runner, ["init", "--name", "mcp"])
     before = snapshot(isolated_dir)
@@ -220,7 +220,7 @@ def test_damaged_selected_history_cannot_be_bypassed(runner, isolated_dir, missi
     path = (
         attempt.directory / missing
         if missing == "request.json"
-        else isolated_dir / ".agentcad/changes/working.json"
+        else isolated_dir / ".evolve/changes/working.json"
     )
     path.unlink()
     before = snapshot(isolated_dir)
@@ -232,7 +232,7 @@ def test_damaged_selected_history_cannot_be_bypassed(runner, isolated_dir, missi
 def test_late_ordinary_build_cannot_accept_over_a_new_experiment(
     runner, isolated_dir, monkeypatch
 ):
-    import agentcad.versioning as versioning
+    import evolve.versioning as versioning
 
     invoke(runner, ["init", "--name", "overlap"])
     (isolated_dir / "part.py").write_text("show_object(Box(60,30,6))\n")
@@ -255,7 +255,7 @@ def test_late_ordinary_build_cannot_accept_over_a_new_experiment(
     monkeypatch.setattr(versioning, "commit_version", select_new_experiment)
     blocked = invoke(runner, ["run", "part.py", "--label", "older", *QUIET], 1)
     assert blocked["status"] != "success"
-    manifest = json.loads((isolated_dir / "agentcad.json").read_text())
+    manifest = json.loads((isolated_dir / "evolve.json").read_text())
     assert manifest["current"] == "accepted"
     assert len(manifest["versions"]) == 1
     assert step.read_bytes() == accepted_bytes

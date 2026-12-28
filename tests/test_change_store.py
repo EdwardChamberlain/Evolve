@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.change_contract import validate_document
-from agentcad.change_store import ChangeStore, ChangeStoreError
+from evolve.change_contract import validate_document
+from evolve.change_store import ChangeStore, ChangeStoreError
 
 SOURCE = b"part = Box(60, 30, 6) - Cylinder(6, 12)\nshow_object(part)\n"
 
 
 def initialized(root):
-    (root / "agentcad.json").write_text(json.dumps({"versions": [], "current": "accepted"}))
+    (root / "evolve.json").write_text(json.dumps({"versions": [], "current": "accepted"}))
     return ChangeStore(root)
 
 
@@ -38,7 +38,7 @@ def test_attempt_retains_source_before_work_and_survives_a_new_store(tmp_path):
     assert pending["status"] == "in_progress"
     assert pending["request"]["parent_revision_id"] is None
     assert pending["candidate"] is None
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
 
 
 def test_failure_without_geometry_retains_candidate_and_diagnostics(tmp_path):
@@ -80,7 +80,7 @@ def test_available_geometry_is_pinned_even_for_an_invalid_result(tmp_path):
     assert Path(reference["geometry"]).read_bytes() == b"diagnostic STEP bytes"
     assert loaded["receipt"]["validation_state"] == "invalid"
     assert loaded["receipt"]["candidate_retained"] is True
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
 
 
 def test_prepared_core_survives_interruption_before_the_final_response(tmp_path):
@@ -148,12 +148,12 @@ def test_lookup_rejects_unsafe_or_unknown_revision_ids(tmp_path, revision):
 def test_store_does_not_initialize_a_project_or_follow_an_escaping_symlink(tmp_path):
     with pytest.raises(ChangeStoreError):
         begin(ChangeStore(tmp_path))
-    assert not (tmp_path / ".agentcad").exists()
+    assert not (tmp_path / ".evolve").exists()
     initialized(tmp_path)
     elsewhere = tmp_path / "outside"
     elsewhere.mkdir()
-    (tmp_path / ".agentcad").mkdir()
-    (tmp_path / ".agentcad" / "changes").symlink_to(elsewhere, target_is_directory=True)
+    (tmp_path / ".evolve").mkdir()
+    (tmp_path / ".evolve" / "changes").symlink_to(elsewhere, target_is_directory=True)
     with pytest.raises(ChangeStoreError):
         begin(ChangeStore(tmp_path))
     assert list(elsewhere.iterdir()) == []
@@ -186,7 +186,7 @@ def test_staged_storage_does_not_accept_or_modify_legacy_history(tmp_path):
     attempt.prepare({"status": "success", "validation": {"is_valid": True}}, geometry=step)
     attempt.finish({"status": "success"})
     assert store.read(attempt.revision_id)["candidate"]["promotion_mode"] == "staged"
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
 
 
 def test_declared_optional_artifacts_are_retained_and_verified_separately_from_core(tmp_path):
@@ -281,7 +281,7 @@ def test_inspection_catalogue_retains_media_even_when_inline_report_is_disabled(
 def test_corrupted_working_selection_is_not_silently_replaced(tmp_path):
     store = initialized(tmp_path)
     first = begin(store)
-    state = tmp_path / ".agentcad/changes/working.json"
+    state = tmp_path / ".evolve/changes/working.json"
     state.write_text("[]")
     with pytest.raises(ChangeStoreError):
         begin(store)
@@ -341,19 +341,19 @@ def test_deferred_completion_survives_restart_and_never_selects_an_old_revision(
     assert store.working_revision_id == newer.revision_id
     assert store.read(attempt.revision_id)["receipt"] == before
     assert store.complete_checks(attempt.revision_id) == completed
-    assert json.loads((tmp_path / "agentcad.json").read_text())["current"] == "accepted"
+    assert json.loads((tmp_path / "evolve.json").read_text())["current"] == "accepted"
 
 
 def test_completing_unknown_revision_never_creates_an_attempt_directory(tmp_path):
     store = initialized(tmp_path)
     with pytest.raises(ChangeStoreError):
         store.complete_checks("r_" + "f" * 32)
-    assert not (tmp_path / ".agentcad/changes/attempts").exists()
+    assert not (tmp_path / ".evolve/changes/attempts").exists()
 
 
 def test_request_policy_cannot_be_replaced_by_an_independently_valid_policy(tmp_path):
-    from agentcad.change_checks import compile_policy
-    from agentcad.change_store import _sealed
+    from evolve.change_checks import compile_policy
+    from evolve.change_store import _sealed
 
     store = initialized(tmp_path)
     declaration = {
@@ -377,7 +377,7 @@ def test_interrupted_check_completion_is_resumable_and_concurrent_retries_agree(
     tmp_path, monkeypatch
 ):
     from build123d import Box, export_step
-    from agentcad.change_store import Attempt
+    from evolve.change_store import Attempt
 
     store = initialized(tmp_path)
     attempt = begin(

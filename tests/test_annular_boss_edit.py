@@ -4,7 +4,7 @@ from pathlib import Path
 
 from build123d import Box, Cylinder, Pos, export_step
 
-from agentcad.cli import cli
+from evolve.cli import cli
 
 
 def _bored_plate_step(directory: Path, name: str = "bored_plate.step") -> Path:

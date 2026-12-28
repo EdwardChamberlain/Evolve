@@ -7,8 +7,8 @@ from nanocct.BRepCheck import BRepCheck_Analyzer
 from nanocct.BRepGProp import BRepGProp
 from nanocct.GProp import GProp_GProps
 
-from agentcad.helpers import rotate, safe_intersection
-from agentcad.step_io import load_cad_shape
+from evolve.helpers import rotate, safe_intersection
+from evolve.step_io import load_cad_shape
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "comparison"

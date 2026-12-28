@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.step_io import load_cad_shape
+from evolve.cli import cli
+from evolve.step_io import load_cad_shape
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
 
@@ -58,8 +58,8 @@ def test_export_reports_source_and_written_mesh(runner, isolated_dir, fmt, case,
 
 
 def test_reader_checks_modified_output_not_original_shape(tmp_path):
-    from agentcad.export import export_obj
-    from agentcad.written_mesh import validate_written_mesh
+    from evolve.export import export_obj
+    from evolve.written_mesh import validate_written_mesh
     path = tmp_path / "box.obj"
     export_obj(load_cad_shape(FIXTURES / "closed_box.step"), path)
     before = validate_written_mesh(path)
@@ -75,7 +75,7 @@ def test_reader_checks_modified_output_not_original_shape(tmp_path):
 
 
 def test_malformed_file_is_not_a_pass(tmp_path):
-    from agentcad.written_mesh import validate_written_mesh
+    from evolve.written_mesh import validate_written_mesh
     path = tmp_path / "truncated.glb"
     path.write_bytes(b"glTF")
     result = validate_written_mesh(path)
@@ -85,7 +85,7 @@ def test_malformed_file_is_not_a_pass(tmp_path):
 
 
 def test_timeout_is_unknown_and_keeps_written_file(tmp_path):
-    from agentcad.written_mesh import validate_written_mesh
+    from evolve.written_mesh import validate_written_mesh
     path = tmp_path / "box.obj"
     path.write_text("v 0 0 0\n")
     result = validate_written_mesh(path, timeout_s=0.000001)
@@ -95,7 +95,7 @@ def test_timeout_is_unknown_and_keeps_written_file(tmp_path):
 
 
 def test_step_comparison_reports_layer_and_count_changes():
-    from agentcad.export_validation import compare_step_reports
+    from evolve.export_validation import compare_step_reports
     before = {"is_valid": True, "layers": {"brep_check": {"status": "pass"},
               "structure": {"status": "pass", "solid_count": 2}}}
     after = {"is_valid": True, "layers": {"brep_check": {"status": "pass"},
@@ -114,8 +114,8 @@ def test_step_comparison_reports_layer_and_count_changes():
     json.loads((FIXTURES / 'catalog.json').read_text())['cases'].items()
     if entry['file'].endswith('.step')])
 def test_independent_reader_parity(tmp_path, fmt, case):
-    import agentcad.export as exporters
-    from agentcad.written_mesh import validate_written_mesh
+    import evolve.export as exporters
+    from evolve.written_mesh import validate_written_mesh
     catalog = json.loads((FIXTURES / 'catalog.json').read_text())['cases']
     source = load_cad_shape(FIXTURES / catalog[case]['file'])
     path = tmp_path / f'model.{fmt}'
@@ -138,8 +138,8 @@ def test_independent_reader_parity(tmp_path, fmt, case):
 
 @pytest.mark.parametrize('fmt', ['stl', 'glb', 'obj'])
 def test_real_manifold_written_mesh(tmp_path, real_world_step, fmt):
-    import agentcad.export as exporters
-    from agentcad.written_mesh import validate_written_mesh
+    import evolve.export as exporters
+    from evolve.written_mesh import validate_written_mesh
     path = tmp_path / f'manifold.{fmt}'
     getattr(exporters, f'export_{fmt}')(load_cad_shape(real_world_step), str(path))
     report = validate_written_mesh(path)
@@ -172,8 +172,8 @@ def test_public_bracket_exports_closed_meshes(runner, isolated_dir):
 
 @pytest.mark.parametrize("named_parts", [False, True])
 def test_bracket_glb_preserves_closed_components_orientation_and_parts(tmp_path, named_parts):
-    from agentcad.export import export_glb
-    from agentcad.written_mesh import validate_written_mesh
+    from evolve.export import export_glb
+    from evolve.written_mesh import validate_written_mesh
 
     captured = []
     runpy.run_path(
@@ -227,7 +227,7 @@ def test_run_exports_persist_checked_meshes_and_step_comparison(runner, isolated
 
 
 def test_mesh_topology_defects_are_not_repaired():
-    from agentcad.written_mesh import _check
+    from evolve.written_mesh import _check
     points = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
     tetra = [(0,2,1), (0,1,3), (1,2,3), (2,0,3)]
     assert _check([(points, tetra)])['manifold'] is True
@@ -247,7 +247,7 @@ def test_mesh_topology_defects_are_not_repaired():
 
 
 def test_unknown_step_report_does_not_claim_agreement():
-    from agentcad.export_validation import compare_step_reports
+    from evolve.export_validation import compare_step_reports
     report = {'is_valid': None, 'layers': {'mesh_manifold': {'status': 'timeout'},
               'structure': {'status': 'pass', 'solid_count': 1}}}
     assert compare_step_reports(report, report)['matches'] is None
@@ -269,7 +269,7 @@ def test_source_cad_pass_does_not_certify_identity_losing_meshes(runner, isolate
 
 
 def test_run_keeps_successful_step_when_written_mesh_is_bad(runner, isolated_dir, monkeypatch):
-    import agentcad.export as exporters
+    import evolve.export as exporters
     def broken_obj(shape, path):
         Path(path).write_text('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n')
     monkeypatch.setattr(exporters, 'export_obj', broken_obj)
@@ -284,12 +284,12 @@ def test_run_keeps_successful_step_when_written_mesh_is_bad(runner, isolated_dir
     assert any('OBJ was written' in warning for warning in data['warnings'])
     assert Path(data['outputs']['step']).exists()
     assert Path(data['outputs']['obj']).exists()
-    assert json.loads((isolated_dir / 'agentcad.json').read_text())['current']
+    assert json.loads((isolated_dir / 'evolve.json').read_text())['current']
 
 
 def test_parse_checkpoint_survives_timeout(tmp_path, monkeypatch):
     import subprocess
-    import agentcad.written_mesh as module
+    import evolve.written_mesh as module
     path = tmp_path / 'mesh.obj'
     path.write_text('v 0 0 0\n')
     def timeout(argv, **kwargs):
@@ -308,7 +308,7 @@ def test_parse_checkpoint_survives_timeout(tmp_path, monkeypatch):
 
 
 def test_internal_worker_failure_is_unknown(tmp_path, monkeypatch):
-    import agentcad.written_mesh as module
+    import evolve.written_mesh as module
     path = tmp_path / 'mesh.obj'
     path.write_text('v 0 0 0\n')
     def fail(meshes):
@@ -320,7 +320,7 @@ def test_internal_worker_failure_is_unknown(tmp_path, monkeypatch):
 
 def test_binary_stl_with_solid_header_and_invalid_indices(tmp_path):
     import struct
-    from agentcad.written_mesh import validate_written_mesh
+    from evolve.written_mesh import validate_written_mesh
     path = tmp_path / 'binary.stl'
     path.write_bytes(b'solid'.ljust(80, b' ') + struct.pack('<I12fH', 1,
                      0,0,1, 0,0,0, 1,0,0, 0,1,0, 0))
@@ -346,8 +346,8 @@ def rewrite_glb(path, edit):
 
 
 def test_glb_scene_instances_transforms_and_accessor_bounds(tmp_path):
-    from agentcad.export import export_glb
-    from agentcad.written_mesh import validate_written_mesh, _glb
+    from evolve.export import export_glb
+    from evolve.written_mesh import validate_written_mesh, _glb
     path = tmp_path / 'instances.glb'
     export_glb(load_cad_shape(FIXTURES / 'closed_box.step'), str(path))
     def duplicate(doc):
@@ -366,8 +366,8 @@ def test_glb_scene_instances_transforms_and_accessor_bounds(tmp_path):
 
 
 def test_glb_external_buffers_are_not_read(tmp_path):
-    from agentcad.export import export_glb
-    from agentcad.written_mesh import validate_written_mesh
+    from evolve.export import export_glb
+    from evolve.written_mesh import validate_written_mesh
     path = tmp_path / 'external.glb'
     export_glb(load_cad_shape(FIXTURES / 'closed_box.step'), str(path))
     rewrite_glb(path, lambda doc: doc['buffers'][0].update(uri='https://example.invalid/mesh.bin'))
@@ -377,7 +377,7 @@ def test_glb_external_buffers_are_not_read(tmp_path):
 
 
 def test_mcp_export_returns_written_validation(isolated_dir):
-    from agentcad.mcp.server import export
+    from evolve.mcp.server import export
     import shutil
     source = isolated_dir / 'box.step'
     shutil.copyfile(FIXTURES / 'closed_box.step', source)
@@ -387,9 +387,9 @@ def test_mcp_export_returns_written_validation(isolated_dir):
 
 
 def test_step_round_trip_on_real_imported_shape(real_world_step, tmp_path):
-    from agentcad.validation import validate_shape
-    from agentcad.step_io import write_step_shape
-    from agentcad.export_validation import compare_step_reports
+    from evolve.validation import validate_shape
+    from evolve.step_io import write_step_shape
+    from evolve.export_validation import compare_step_reports
     before_shape = load_cad_shape(real_world_step)
     before = validate_shape(before_shape)
     path = tmp_path / 'roundtrip.step'
@@ -400,7 +400,7 @@ def test_step_round_trip_on_real_imported_shape(real_world_step, tmp_path):
 
 
 def test_export_writer_failure_keeps_prior_outputs_and_checks(runner, isolated_dir, monkeypatch):
-    import agentcad.export as exporters
+    import evolve.export as exporters
     import shutil
     version = isolated_dir / 'v1_fixture'
     version.mkdir()
@@ -430,9 +430,9 @@ def test_export_docs_distinguish_write_success_from_mesh_validity(runner):
 
 
 def test_step_round_trip_detects_a_body_lost_during_export(tmp_path):
-    from agentcad.validation import validate_shape
-    from agentcad.step_io import write_step_shape
-    from agentcad.export_validation import compare_step_reports
+    from evolve.validation import validate_shape
+    from evolve.step_io import write_step_shape
+    from evolve.export_validation import compare_step_reports
     from nanocct.TopAbs import TopAbs_SOLID
     from nanocct.TopExp import TopExp_Explorer
     source = load_cad_shape(FIXTURES / 'disjoint_solids.step')

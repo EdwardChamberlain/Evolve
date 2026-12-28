@@ -8,16 +8,16 @@ import shlex
 
 import pytest
 
-from agentcad.inspection_cache import CacheLease, CacheResourceLimit
-from agentcad.inspection_jobs import InspectionJob
-from agentcad.mcp import server
-from agentcad.project import ProjectLayout
+from evolve.inspection_cache import CacheLease, CacheResourceLimit
+from evolve.inspection_jobs import InspectionJob
+from evolve.mcp import server
+from evolve.project import ProjectLayout
 from tests_b3d.test_inspection_budgets import REAL, _invoke, _payload, _assert_budget
 from tests_b3d.test_inspection_report import _baseline
 
 
 def _config(root, **values):
-    (root / "agentcad.toml").write_text('[inspection.cache]\n' + '\n'.join(f'{key} = {value}' for key, value in values.items()))
+    (root / "evolve.toml").write_text('[inspection.cache]\n' + '\n'.join(f'{key} = {value}' for key, value in values.items()))
 
 
 def _hashes(paths):
@@ -28,14 +28,14 @@ def _hashes(paths):
 def test_cache_expiry_preserves_ids_and_expired_snapshot_images_are_not_replaced(runner, isolated_dir, monkeypatch, real):
     step, manifest = _baseline(isolated_dir, REAL if real else None)
     _config(isolated_dir, max_age_seconds=1)
-    monkeypatch.setattr('agentcad.inspection_cache._now', lambda: 1000)
+    monkeypatch.setattr('evolve.inspection_cache._now', lambda: 1000)
     first, report = _invoke(runner, ['inspect', str(step), '--report', '--max-images', '1', '--response-text-budget', '6000'])
     assert first.exit_code == 0, report
     _assert_budget(report)
     assert report['inspection']['retention']['state'] == 'retained'
     assert report['inspection']['retention']['may_evict_earlier']
     before = _hashes([step, step.with_name('geometry_manifest.json'), Path(report['response_snapshot']['path'])])
-    monkeypatch.setattr('agentcad.inspection_cache._now', lambda: 1001)
+    monkeypatch.setattr('evolve.inspection_cache._now', lambda: 1001)
     recovered = asyncio.run(server.mcp.call_tool('inspect', {**({
         'file': str(step), 'cwd': str(isolated_dir), 'report': True,
         'response_snapshot': report['response_snapshot']['id'], 'response_text_budget': 6000,
@@ -52,7 +52,7 @@ def test_cache_expiry_preserves_ids_and_expired_snapshot_images_are_not_replaced
 
 @pytest.mark.parametrize('text_budget', [6000, 3000, 2000])
 def test_import_resource_limit_resumes_same_job_without_another_version(runner, isolated_dir, monkeypatch, text_budget):
-    monkeypatch.setattr('agentcad.viewer.state.handoff', lambda *a, **kw: None)
+    monkeypatch.setattr('evolve.viewer.state.handoff', lambda *a, **kw: None)
     _config(isolated_dir, max_bytes=1)
     imported, response = _invoke(runner, ['import', str(REAL), '--init', '--no-view', '--no-diff',
         '--idempotency-key', 'cache-quota', '--max-images', '1', '--response-text-budget', str(text_budget)])
@@ -67,8 +67,8 @@ def test_import_resource_limit_resumes_same_job_without_another_version(runner, 
         assert set(job['actions']) == {'resume'}
     step = Path(response['outputs']['step'])
     assert 'change' not in response
-    assert not (isolated_dir / '.agentcad/changes').exists()
-    before = _hashes([step, step.with_name('geometry_manifest.json'), isolated_dir / 'agentcad.json',
+    assert not (isolated_dir / '.evolve/changes').exists()
+    before = _hashes([step, step.with_name('geometry_manifest.json'), isolated_dir / 'evolve.json',
                       isolated_dir / 'edit.py',
                       step.parent / 'inspection/jobs' / job['id'] / 'request.json'])
     _config(isolated_dir, max_bytes=10485760)
@@ -87,7 +87,7 @@ def test_import_resource_limit_resumes_same_job_without_another_version(runner, 
     assert resumed['inspection']['retention']['expires_at']
     _assert_budget(resumed)
     assert _hashes(before) == before
-    assert not (isolated_dir / '.agentcad/changes').exists()
+    assert not (isolated_dir / '.evolve/changes').exists()
     assert len(list(isolated_dir.glob('v*_*/output.step'))) == 1
 
 
@@ -110,13 +110,13 @@ def test_partial_job_keeps_checkpoint_bytes_and_reuses_them_after_quota_failure(
     completed = [Path(row['path']) for stage in state['stages'].values() if stage['status'] == 'complete' for row in stage['artifacts']]
     assert len(completed) == 3  # analysis, overall PNG and sidecar
     before = _hashes([step, step.with_name('geometry_manifest.json'), Path(job['request']), *completed])
-    from agentcad.render import render_geometry_sheet
+    from evolve.render import render_geometry_sheet
 
     def guarded_render(*args, **kwargs):
         assert not kwargs['title'].startswith('MODEL'), 'Completed overall image was rendered again'
         return render_geometry_sheet(*args, **kwargs)
 
-    monkeypatch.setattr('agentcad.render.render_geometry_sheet', guarded_render)
+    monkeypatch.setattr('evolve.render.render_geometry_sheet', guarded_render)
     resumed, complete = _invoke(runner, shlex.split(job['actions']['resume'])[1:])
     assert resumed.exit_code == 0 and complete['inspection_job']['status'] == 'complete', complete
     assert complete['inspection_job']['id'] == job['id']
@@ -163,11 +163,11 @@ def test_foreign_report_cannot_rebuild_an_owners_protected_analysis(runner, isol
 def test_expired_complete_job_fails_with_fresh_report_action(runner, isolated_dir, monkeypatch):
     step, saved = _baseline(isolated_dir)
     _config(isolated_dir, max_age_seconds=1)
-    monkeypatch.setattr('agentcad.inspection_cache._now', lambda: 1000)
+    monkeypatch.setattr('evolve.inspection_cache._now', lambda: 1000)
     prepared = InspectionJob.prepare(step, isolated_dir, ProjectLayout(isolated_dir, isolated_dir), images=False)
     result, response = _invoke(runner, ['inspect', str(step), '--report', '--job', prepared.job_id, '--job-action', 'resume'])
     assert result.exit_code == 0 and response['inspection_job']['status'] == 'complete'
-    monkeypatch.setattr('agentcad.inspection_cache._now', lambda: 1001)
+    monkeypatch.setattr('evolve.inspection_cache._now', lambda: 1001)
     stale, error = _invoke(runner, shlex.split(response['inspection_job']['actions']['wait'])[1:])
     assert stale.exit_code == 1 and error['reason'] == 'inspection_cache_unavailable', error
     assert 'expired' in error['message']
@@ -204,8 +204,8 @@ def test_external_job_canceled_after_catalogue_resumes_with_unchanged_checkpoint
     def unexpected(*a, **kw):
         pytest.fail('Resume repeated completed native work')
 
-    monkeypatch.setattr('agentcad.inspection_report.BaselineGeometry', unexpected)
-    monkeypatch.setattr('agentcad.geometry_images.BaselineGeometry', unexpected)
+    monkeypatch.setattr('evolve.inspection_report.BaselineGeometry', unexpected)
+    monkeypatch.setattr('evolve.geometry_images.BaselineGeometry', unexpected)
     invoked, resumed = _invoke(runner, shlex.split(canceled['actions']['resume'])[1:])
     assert invoked.exit_code == 0 and resumed['inspection_job']['status'] == 'complete', resumed
     assert resumed['inspection_job']['id'] == job.job_id

@@ -4,8 +4,8 @@ import math
 from pathlib import Path
 
 import pytest
-from agentcad.cli import cli
-from agentcad.mcp.server import _invoke
+from evolve.cli import cli
+from evolve.mcp.server import _invoke
 
 FIXTURES = Path(__file__).parent / 'fixtures/part_contacts'
 

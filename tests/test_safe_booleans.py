@@ -7,9 +7,9 @@ from nanocct.BRepCheck import BRepCheck_Analyzer
 from nanocct.BRepPrimAPI import BRepPrimAPI_MakeBox
 from nanocct.gp import gp_Pnt
 
-import agentcad.helpers as helpers
-from agentcad.helpers import safe_cut, safe_fuse, safe_intersection
-from agentcad.step_io import load_cad_shape
+import evolve.helpers as helpers
+from evolve.helpers import safe_cut, safe_fuse, safe_intersection
+from evolve.step_io import load_cad_shape
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "comparison"

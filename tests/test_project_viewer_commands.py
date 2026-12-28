@@ -3,13 +3,13 @@ import json
 
 import pytest
 
-from agentcad.cli import cli
-from agentcad.viewer import state as live
+from evolve.cli import cli
+from evolve.viewer import state as live
 
 
 @pytest.fixture
 def project(runner, isolated_dir, monkeypatch):
-    monkeypatch.setenv("AGENTCAD_VIEWER_HOME", str(isolated_dir / "runtime"))
+    monkeypatch.setenv("EVOLVE_VIEWER_HOME", str(isolated_dir / "runtime"))
     assert runner.invoke(cli, ["init", "--name", "live"]).exit_code == 0
     (isolated_dir / "model.py").write_text(
         'show_object(Box(40, 30, 5) - Cylinder(3, 10), id="plate")'

@@ -15,8 +15,8 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-import agentcad
-from agentcad.cli import cli
+import evolve
+from evolve.cli import cli
 
 
 DEFAULT_FIXTURE_DIR = (
@@ -87,8 +87,8 @@ def capture(
 
     return {
         "schema_version": 1,
-        "tool_version": agentcad.__version__,
-        "exact_timeout_s": os.environ.get("AGENTCAD_DIFF_TIMEOUT_S", "30"),
+        "tool_version": evolve.__version__,
+        "exact_timeout_s": os.environ.get("EVOLVE_DIFF_TIMEOUT_S", "30"),
         "cases": cases,
     }
 
