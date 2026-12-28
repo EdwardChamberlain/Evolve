@@ -133,7 +133,12 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "review/comments":
                 root = self.review_root(token, record)
                 if root is not None:
-                    self.reply(200, {"comments": reviews.list_comments(root)})
+                    # Listening first: a wait that exits in between has already marked them seen.
+                    listening = reviews.is_listening(root)
+                    self.reply(200, {
+                        "comments": reviews.with_seen(root, reviews.list_comments(root)),
+                        "listening": listening,
+                    })
             elif route == "feedback/policy":
                 root = self.feedback_root(token, record)
                 if root is not None:
@@ -444,6 +449,7 @@ class Handler(BaseHTTPRequestHandler):
             root / ".agentcad", root / ".agentcad/reviews",
             root / ".agentcad/reviews/comments.json",
             root / ".agentcad/reviews/screenshots", root / ".agentcad/reviews-write.lock",
+                root / ".agentcad/review-listener",
         ):
             if path.resolve() != path:
                 self.reply(403, {"message": "Review path changed"})

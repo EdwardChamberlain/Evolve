@@ -173,7 +173,9 @@ drafts can be edited, deleted, sent individually, or sent together with the
 button below the list.
 
 Comments are plain local JSON under the selected build root's `.agentcad/reviews`—there is no database or
-hosted account. On its next turn, an agent can discover and reply to the review:
+hosted account. After showing you a build, Claude can leave `agentcad review wait`
+running in the background; sending a comment or approving then wakes it. If nothing
+is waiting, the workbench says so, and Claude reads your feedback on its next turn:
 
 ```bash
 agentcad context
@@ -181,6 +183,7 @@ agentcad review list --status open
 agentcad review comment --message "Could this rib be thinner?" --part support_rib --version current
 agentcad review reply C1 --message "Increased the clearance to 4 mm." --version current
 agentcad review resolve C1 --message "Implemented in the current revision." --version current
+agentcad review wait   # blocks until the person sends something
 ```
 
 Agents can also initiate an immediately-open thread on a named part. Add
@@ -195,8 +198,7 @@ model once you send, save, or cancel. Current/Previous/Both follow the displayed
 revision sides; the original source version stays in the thread. If a part
 disappears, its comment remains in the list as unplaced. Hiding a part hides its
 comment pins in the 3D view; its threads stay in the sidebar. Showing the part
-restores its pins. Comments become
-available to the agent on its next turn; they do not start a new agent run.
+restores its pins.
 File viewers and temporary part/diff viewers remain read-only.
 
 Drag to orbit, scroll to zoom, and hold **Shift** while dragging to pan. Click

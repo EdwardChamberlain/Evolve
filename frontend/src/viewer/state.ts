@@ -60,6 +60,8 @@ export const state = {
 
   reviewComments: [] as Comment[],
   reviewCommentsFingerprint: '',
+  /** Whether Claude is waiting to be woken by what the engineer sends. */
+  reviewListening: false,
   reviewCommentLoadError: false,
   reviewWrites: 0,
   commentPlacement: null as 'surface' | null,

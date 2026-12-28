@@ -618,6 +618,14 @@ def configure_project(
     }
 
 
+# Said in the build result because agents act on it there far more than in the guide.
+AFTER_HANDOFF = (
+    "When you hand this model to the user: give them this url, then run "
+    "`agentcad review wait` as a background command and end your turn, so their "
+    "comments and approval wake you. Skip it only if nobody will review."
+)
+
+
 def handoff(root: Path, version_dir: Path, *, open_view: bool):
     """Best effort at the CLI boundary; failures must not invalidate a CAD build."""
     import click
@@ -626,7 +634,7 @@ def handoff(root: Path, version_dir: Path, *, open_view: bool):
     started_ns = ctx.meta.get("viewer_started_ns", time.time_ns()) if ctx else time.time_ns()
     try:
         if publish(root, version_dir, started_ns=started_ns) and open_view:
-            return open_project(root, open_browser_tab)
+            return {**open_project(root, open_browser_tab), "after_handoff": AFTER_HANDOFF}
     except Exception as exc:
         return {"status": "unavailable", "opened": False, "reused": False,
                 "message": f"Project viewer unavailable: {exc}"}

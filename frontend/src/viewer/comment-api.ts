@@ -42,6 +42,14 @@ export async function reviewFetch(path: string, options: RequestInit = {}) {
   }
 }
 
+/** Say what really happened: sending only saves unless Claude is waiting. */
+function sentMessage(what: string, ids: string[]) {
+  const seen = state.reviewComments.filter(comment => ids.includes(comment.id)).every(comment => comment.seen);
+  return state.reviewListening || seen
+    ? `Sent ${what} to Claude.`
+    : `Saved ${what}. Claude isn't listening: if it's idle, ask it to check your comments.`;
+}
+
 export async function savePendingComment({ send = false } = {}) {
   if (state.reviewWrites) return;
   const payload = pendingCommentPayload();
@@ -63,7 +71,7 @@ export async function savePendingComment({ send = false } = {}) {
     }
     cancelCommentPlacement();
     await loadReviewComments();
-    setCommentStatus(send ? `Sent ${comment.id} to Claude.` : `Saved ${comment.id} as a draft. It has not been sent.`);
+    setCommentStatus(send ? sentMessage(comment.id, [comment.id]) : `Saved ${comment.id} as a draft. It has not been sent.`);
   } catch (error) {
     if (persisted && send) {
       cancelCommentPlacement();
@@ -84,7 +92,7 @@ export async function sendDraftComment(commentId: string) {
       method: 'POST', body: JSON.stringify({ comment_ids: [commentId] }),
     });
     await loadReviewComments();
-    setCommentStatus(`Sent ${commentId} to Claude.`);
+    setCommentStatus(sentMessage(commentId, [commentId]));
   } catch (error) {
     setCommentStatus((error as Error).message);
   }
@@ -112,8 +120,8 @@ export async function submitReviewDrafts() {
     const result = await reviewFetch('/submit', {
       method: 'POST', body: JSON.stringify({ comment_ids: ids }),
     });
-    setCommentStatus(`Sent ${result.comments.length} draft${result.comments.length === 1 ? '' : 's'} to Claude.`);
     await loadReviewComments();
+    setCommentStatus(sentMessage(`${result.comments.length} draft${result.comments.length === 1 ? '' : 's'}`, ids));
   } catch (error) {
     setCommentStatus((error as Error).message);
   }
@@ -158,6 +166,12 @@ export async function loadReviewComments({ onlyIfChanged = false } = {}) {
     if (state.reviewCommentLoadError) {
       state.reviewCommentLoadError = false;
       setCommentStatus('');
+    }
+    const listening = Boolean(result.listening);
+    if (listening !== state.reviewListening) {
+      state.reviewListening = listening;
+      publishViewerDebugState();
+      reportActivity();
     }
     if (onlyIfChanged && reviewBusy()) return;
     const fingerprint = JSON.stringify(result.comments || []);
