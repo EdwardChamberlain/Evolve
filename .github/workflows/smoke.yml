@@ -195,7 +195,7 @@ jobs:
 
   # The whole journey on a Mac: install.sh, a new part, a build, the home page.
   install-macos:
-    runs-on: macos-14
+    runs-on: macos-15
     name: Install on macOS
     steps:
       - uses: actions/checkout@v4
