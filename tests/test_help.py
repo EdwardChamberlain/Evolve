@@ -241,7 +241,7 @@ def test_help_debugging_section(runner):
 
 
 def test_help_no_preview_scoped_to_composite_only(runner):
-    """--no-preview now only skips the 4-view composite (and per-part
+    """--no-preview now only skips the six-view composite (and per-part
     previews); viewer.html, GLB, and diff PNGs always generate so the
     viewer experience stays intact. The --help text must reflect that
     scope — the old 'skip to keep runs sub-second' framing was an active
@@ -250,7 +250,7 @@ def test_help_no_preview_scoped_to_composite_only(runner):
     result = runner.invoke(cli, ["--help"])
     output = result.output
     # New framing: scope --no-preview to the composite, name what stays.
-    assert "4-view composite" in output
+    assert "six-view composite" in output
     assert "no-preview" in output
     assert "viewer.html" in output
     # No more references to the removed auto-GIF or the old "sub-second"
@@ -268,7 +268,7 @@ def test_run_subcommand_help_no_preview_scoped_to_preview_pngs(runner):
     result = runner.invoke(cli, ["run", "--help"])
     output = result.output
     assert "no-preview" in output
-    assert "4-view composite" in output
+    assert "six-view composite" in output
     assert "per-part previews" in output
     assert "viewer.html" in output
     # Old "iterating to keep runs sub-second" framing is gone.

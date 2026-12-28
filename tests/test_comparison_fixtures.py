@@ -200,23 +200,23 @@ def test_default_views_expose_covered_rotor_underside_change(tmp_path):
     )
 
     views = {view["view"]: view for view in projection["views"]}
-    assert set(views) == {"top", "bottom", "upper_iso", "lower_iso"}
+    assert set(views) == {"front", "right", "top", "bottom", "iso", "opposite_iso"}
     assert views["top"]["coincident_fraction_of_union"] == pytest.approx(
         case["top_projection_iou"]
     )
-    assert views["lower_iso"]["reference_only_fraction_of_union"] > 0.02
+    assert views["opposite_iso"]["reference_only_fraction_of_union"] > 0.02
     assert (
-        source_views.reference[0].tobytes()
-        == source_views.candidate[0].tobytes()
+        source_views.reference[2].tobytes()
+        == source_views.candidate[2].tobytes()
     )
-    assert (
-        source_views.reference[1].tobytes()
-        != source_views.candidate[1].tobytes()
-    )
-    assert sum(ImageStat.Stat(source_views.reference[1]).mean) / 3 > 100
     assert (
         source_views.reference[3].tobytes()
         != source_views.candidate[3].tobytes()
+    )
+    assert sum(ImageStat.Stat(source_views.reference[3]).mean) / 3 > 100
+    assert (
+        source_views.reference[5].tobytes()
+        != source_views.candidate[5].tobytes()
     )
 
 

@@ -458,3 +458,31 @@ def test_every_mcp_tool_declares_explicit_annotations():
         assert tools[ext_name].annotations.openWorldHint is True, ext_name
 
     assert tools["cloud_retention_set"].annotations.destructiveHint is True
+
+
+@pytest.mark.parametrize("call, expected", [
+    (lambda server: server.views("part.step", cwd=".", up="y", perspective=True, size=256),
+     ["views", "part.step", "--up", "y", "--perspective", "--size", "256"]),
+    (lambda server: server.section("part.step", "-x=3", cwd="."), ["section", "part.step", "-x=3"]),
+])
+def test_view_tools_forward_options_and_reference_the_sheet(monkeypatch, tmp_path, call, expected):
+    from PIL import Image
+
+    from agentcad.mcp import server
+
+    for name in ("sheet.png", "front.png"):
+        Image.new("RGB", (8, 8)).save(tmp_path / name)
+    seen = []
+
+    def fake_invoke(args, cwd=None):
+        seen.append(args)
+        return {"status": "success", "sheet": str(tmp_path / "sheet.png"),
+                "renders": {"front": str(tmp_path / "front.png")}}
+
+    monkeypatch.setattr(server, "_invoke", fake_invoke)
+    monkeypatch.setattr(server.image_ui, "supported", lambda _mcp: False)
+
+    result = call(server)
+
+    assert seen == [expected]
+    assert [row["view"] for row in result["image_artifacts"]] == ["sheet", "front"]

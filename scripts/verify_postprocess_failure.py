@@ -41,7 +41,7 @@ def main() -> int:
                 raise RuntimeError(init.output)
 
             with patch(
-                "agentcad.render.render_composite_4view",
+                "agentcad.render.render_preview_sheet",
                 side_effect=RuntimeError("injected preview failure"),
             ):
                 result = runner.invoke(cli, [

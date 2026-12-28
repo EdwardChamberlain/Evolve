@@ -108,8 +108,12 @@ and edits:
   IDs, edit risk, and structural evidence
 - **`agentcad measure output.step`** — dimensions, edge lengths, face areas, and
   circular/cylindrical feature measurements
-- **`agentcad render output.step --view top,front,right,iso`** — visual evidence
-  for orientation and feature location
+- **`agentcad views output.step`** — front, back, left, right, top, bottom and
+  two angled views on one sheet, to check a part against a drawing
+- **`agentcad section output.step x`** — cut the part and look square at the cut
+  face: walls, bores, ribs and depths
+- **`agentcad render output.step --view top,front,right,iso`** — single, zoomed
+  or custom-angle views
 - **`agentcad parts list REF` / `parts show REF ID`** — inspect named parts and
   isolate one versioned part
 
@@ -132,7 +136,7 @@ and edits:
 
 ### Validate
 
-- **`agentcad run ... --preview`** — four-view PNG for visual verification; the
+- **`agentcad run ... --preview`** — six-view PNG for visual verification; the
   browser viewer can export an on-demand turntable GIF
 - **`agentcad diff 1 2`** — compare versions, including actual
   shared/reference-only/candidate-only source-frame volume for valid closed solids

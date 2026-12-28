@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import click
+
+from agentcad.commands.run import VIEW_TOOLS_HINT
 from agentcad.project import get_project, project_options
 
 from agentcad import __version__
@@ -607,7 +609,7 @@ def _import_impl(file, label, init_flag, open_view, auto_diff,
             lifecycle.set_artifact("inspection_image", "skipped", message="Geometry manifest was unavailable.")
 
     # 8. Visual artifacts (preview, glb, viewer).
-    from agentcad.render import render_composite_4view
+    from agentcad.render import render_preview_sheet
     from agentcad.export import export_glb
     from agentcad.viewer.snapshot import write_snapshot
 
@@ -615,11 +617,12 @@ def _import_impl(file, label, init_flag, open_view, auto_diff,
 
     def _render_preview():
         with silence_native_stdout():
-            render_composite_4view(topo_shape, preview_path, per_view_size=512)
+            render_preview_sheet(topo_shape, preview_path, per_view_size=512)
 
     preview_ok, _ = _attempt_artifact("preview", _render_preview)
     if preview_ok:
         lifecycle.meta["preview"] = f"{dir_name}/preview.png"
+        lifecycle.meta["view_tools"] = VIEW_TOOLS_HINT
         lifecycle.persist()
 
     glb_path = version_dir / "output.glb"

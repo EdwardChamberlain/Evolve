@@ -65,7 +65,7 @@ function SizeChange() {
 }
 
 const IMAGES = [
-  { id: 'img-preview', src: PREVIEW_PNG_URL, title: 'Current model', about: 'Four views Claude reads after a build.' },
+  { id: 'img-preview', src: PREVIEW_PNG_URL, title: 'Current model', about: 'Six views Claude reads after a build.' },
   { id: 'img-diff-side', src: DIFF_SIDE_PNG_URL, title: 'Previous and current', about: 'Four matched views of each version.' },
   {
     id: 'img-diff-overlay', src: DIFF_OVERLAY_PNG_URL, title: 'Outline comparison',

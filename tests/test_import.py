@@ -208,7 +208,7 @@ class TestImportCore:
             raise RuntimeError("injected import preview failure")
 
         monkeypatch.setattr(
-            "agentcad.render.render_composite_4view",
+            "agentcad.render.render_preview_sheet",
             fail_preview,
         )
 
@@ -230,7 +230,7 @@ class TestImportCore:
     @pytest.mark.parametrize(
         ("artifact", "target"),
         [
-            ("preview", "agentcad.render.render_composite_4view"),
+            ("preview", "agentcad.render.render_preview_sheet"),
             ("viewer_glb", "agentcad.export.export_glb"),
             ("viewer", "agentcad.viewer.snapshot.write_snapshot"),
         ],
@@ -308,7 +308,7 @@ class TestImportAutoDiff:
         assert "diff" in parsed
         assert parsed["diff"]["against"] == "rev_a"
         projection = parsed["diff"]["projection_comparison"]
-        assert projection["method"] == "four_view_image_mask"
+        assert projection["method"] == "six_view_image_mask"
         assert "score" in projection
         assert (
             parsed["diff"]["comparison_3d"]["method"]
@@ -392,7 +392,7 @@ class TestImportAutoDiff:
         assert parsed["artifacts"]["diff"]["status"] == "success"
         assert (
             parsed["diff"]["projection_comparison"]["method"]
-            == "four_view_image_mask"
+            == "six_view_image_mask"
         )
         assert parsed["diff"]["comparison_3d"]["method"] == "approximate_voxel_volume"
         assert parsed["diff"]["comparison_3d"]["exact_attempt"]["status"] == "unavailable"

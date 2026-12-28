@@ -1,5 +1,7 @@
 import math
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,6 +48,49 @@ VIEWS = {
 
 class RenderUnavailableError(RuntimeError):
     """Raised when the platform graphics backend cannot initialize."""
+
+
+# Which model axis points up in pictures. Only pictures: geometry, section
+# offsets and exports stay in model coordinates.
+_UP = ContextVar("agentcad_up_axis", default=None)
+
+
+@contextmanager
+def up_axis(up):
+    """Override the project's up direction for the renders inside this block."""
+    token = _UP.set(up)
+    try:
+        yield
+    finally:
+        _UP.reset(token)
+
+
+def current_up():
+    if _UP.get():
+        return _UP.get()
+    from agentcad.project import ProjectError, get_project
+    try:
+        return get_project().up
+    except ProjectError:
+        return "z"
+
+
+def upright_point(point, up=None):
+    """Map a model-space point or direction into picture space."""
+    x, y, z = point
+    return (x, -z, y) if (up or current_up()) == "y" else (x, y, z)
+
+
+def upright_shape(shape, up=None):
+    """Return a copy turned so the up axis is world Z (a quarter turn about X)."""
+    if shape is None or (up or current_up()) != "y":
+        return shape
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from nanocct.gp import gp_Ax1, gp_Pnt, gp_Trsf
+
+    turn = gp_Trsf()
+    turn.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(1, 0, 0)), math.pi / 2)
+    return BRepBuilderAPI_Transform(shape, turn, True).Shape()
 
 
 def _linux_render_unavailable_error(exc):
@@ -96,8 +141,18 @@ def _setup_render(
     highlight_shape=None,
     section_cap_shape=None,
     depth_prepass=False,
+    perspective=False,
 ):
     """Set up offscreen rendering pipeline, returning (view, context)."""
+    if current_up() == "y":
+        shape = upright_shape(shape)
+        highlight_shape = upright_shape(highlight_shape)
+        section_cap_shape = upright_shape(section_cap_shape)
+        parts = [{**part, "topo_shape": upright_shape(part.get("topo_shape"))} for part in parts or []]
+        validation_markers = [
+            {**marker, "points": [dict(zip("xyz", upright_point((p["x"], p["y"], p["z"])))) for p in marker["points"]]}
+            for marker in validation_markers or []
+        ]
     try:
         display_connection = Aspect_DisplayConnection()
         driver = OpenGl_GraphicDriver(display_connection)
@@ -134,6 +189,10 @@ def _setup_render(
     view = viewer.CreateView()
     view.ChangeRenderingParams().NbMsaaSamples = msaa
     view.ChangeRenderingParams().ToEnableDepthPrepass = depth_prepass
+    if perspective:
+        from nanocct.Graphic3d import Graphic3d_Camera
+
+        view.Camera().SetProjectionType(Graphic3d_Camera.Projection_Perspective)
     if background_color is not None:
         view.SetBackgroundColor(
             Quantity_Color(*background_color, Quantity_TOC_RGB)
@@ -251,11 +310,22 @@ def _capture(view, output_path, width=800, height=600, msaa=0):
 
 
 def _apply_camera(view, zoom, focus, fit):
-    """Apply focus, fit, and zoom to a view."""
-    if focus:
-        view.SetAt(focus[0], focus[1], focus[2])
+    """Fit, then pan to the focus point, then zoom.
+
+    Panning after the fit matters: fitting recentres on the whole model.
+    """
     if fit:
         view.FitAll()
+    if focus:
+        from nanocct.gp import gp_Pnt
+
+        camera = view.Camera()
+        eye, center = camera.Eye(), camera.Center()
+        dx, dy, dz = (t - c for t, c in zip(upright_point(focus), (center.X(), center.Y(), center.Z())))
+        camera.SetEyeAndCenter(
+            gp_Pnt(eye.X() + dx, eye.Y() + dy, eye.Z() + dz),
+            gp_Pnt(center.X() + dx, center.Y() + dy, center.Z() + dz),
+        )
     if zoom != 1.0:
         view.SetZoom(zoom)
     view.Redraw()
@@ -278,7 +348,7 @@ def _set_view_orientation(view, orientation):
 
 def render_shape(shape, view_name, output_path, width=800, height=600,
                  zoom=1.0, focus=None, fit=True, parts=None, msaa=0,
-                 validation_markers=None, section_cap_shape=None, show_edges=False):
+                 validation_markers=None, section_cap_shape=None, show_edges=True):
     """Render a TopoDS_Shape to a PNG file from the given view."""
     orientation = VIEWS[view_name]
     extra = {}
@@ -286,8 +356,7 @@ def render_shape(shape, view_name, output_path, width=800, height=600,
         extra["validation_markers"] = validation_markers
     if section_cap_shape is not None:
         extra["section_cap_shape"] = section_cap_shape
-    if show_edges:
-        extra["show_edges"] = True
+    extra["show_edges"] = show_edges
     view, _ctx = _setup_render(shape, width, height, parts=parts, msaa=msaa, **extra)
 
     _set_view_orientation(view, orientation)
@@ -305,7 +374,9 @@ def render_shape_batch(
     parts=None,
     msaa=0,
     background_color=None,
-    show_edges=False,
+    show_edges=True,
+    perspective=False,
+    section_cap_shape=None,
 ):
     """Render multiple views of the same shape through ONE viewer setup.
 
@@ -330,6 +401,8 @@ def render_shape_batch(
         msaa=msaa,
         background_color=background_color,
         show_edges=show_edges,
+        perspective=perspective,
+        section_cap_shape=section_cap_shape,
     )
     for spec, out_path in zip(view_specs, output_paths):
         if isinstance(spec, str):
@@ -341,20 +414,39 @@ def render_shape_batch(
         _capture(view, out_path, width, height, msaa=msaa)
 
 
-# The default composite balances plan and underside coverage with two
-# three-dimensional views. Keeping this as the single camera definition means
-# previews and every comparison artifact show the same evidence.
+# The preview and every comparison picture show these six, so they keep showing
+# the same evidence: the views a drawing is dimensioned on, plus two angled
+# views from opposite corners (front/right/top and back/left/bottom).
+ISO_VIEW = (225, -25)
+OPPOSITE_ISO_VIEW = (45, 25)
 _COMPOSITE_VIEWS = [
+    ("FRONT", "front"),
+    ("RIGHT", "right"),
     ("TOP", "top"),
     ("BOTTOM", "bottom"),
-    ("UPPER ISO", (45, -25)),
-    ("LOWER ISO", (45, 25)),
+    ("ISO", ISO_VIEW),
+    ("OPPOSITE ISO", OPPOSITE_ISO_VIEW),
 ]
+# The fuller set for checking a part against a drawing.
+STANDARD_VIEWS = [
+    ("FRONT", "front"),
+    ("BACK", "back"),
+    ("LEFT", "left"),
+    ("RIGHT", "right"),
+    ("TOP", "top"),
+    ("BOTTOM", "bottom"),
+    ("ISO", ISO_VIEW),
+    ("OPPOSITE ISO", OPPOSITE_ISO_VIEW),
+]
+
+
+def _view_key(label):
+    return label.lower().replace(" ", "_").replace("-", "_")
 
 
 @dataclass(frozen=True)
 class ComparisonSourceViews:
-    """The four rendered source panels shared by comparison artifacts."""
+    """The six rendered source panels shared by comparison artifacts."""
 
     per_view_size: int
     reference: tuple
@@ -447,7 +539,7 @@ def _image_label_font(size):
             return ImageFont.load_default()
 
 
-def render_geometry_sheet(shape, output_path, *, annotations, dimensions, title, target=None):
+def _render_geometry_sheet(shape, output_path, *, annotations, dimensions, title, target=None):
     """1024-square inspection sheet: assembly-frame iso/top/front/right.
 
     Leader endpoints come from the exact same camera that captured each
@@ -510,16 +602,23 @@ def render_geometry_sheet(shape, output_path, *, annotations, dimensions, title,
     return projections
 
 
+def render_geometry_sheet(shape, output_path, **kwargs):
+    with up_axis("z"):
+        return _render_geometry_sheet(shape, output_path, **kwargs)
+
+
 def _projected_shape_extent(shape, view_spec):
     from nanocct.Bnd import Bnd_Box
 
     bbox = Bnd_Box()
-    add_exact_bounds(shape, bbox)
+    add_exact_bounds(upright_shape(shape), bbox)
     xmin, ymin, zmin, xmax, ymax, zmax = box_limits(bbox)
     dimensions = (xmax - xmin, ymax - ymin, zmax - zmin)
 
-    if view_spec in {"top", "bottom"}:
-        return max(dimensions[0], dimensions[1])
+    flat = {"top": (0, 1), "bottom": (0, 1), "front": (0, 2), "back": (0, 2),
+            "left": (1, 2), "right": (1, 2)}
+    if view_spec in flat:
+        return max(dimensions[axis] for axis in flat[view_spec])
 
     azimuth, elevation = view_spec
     az_r = math.radians(azimuth)
@@ -678,37 +777,66 @@ def _overlap_classification(ratio):
     return "low"
 
 
-def _compose_4view(images, per_view_size):
-    """Compose already-rendered source panels using the default 2x2 layout."""
+def _grid_positions(count, columns, width, stride, top=0):
+    return [((i % columns) * width, top + (i // columns) * stride) for i in range(count)]
+
+
+def _compose_sheet(images, per_view_size, columns=3, labels=None):
+    """Lay labelled panels out in a grid."""
     from PIL import Image, ImageDraw
 
-    labels = [v[0] for v in _COMPOSITE_VIEWS]
-    w, h = per_view_size, per_view_size
+    labels = labels or [v[0] for v in _COMPOSITE_VIEWS]
+    w, h = images[0].size if images else (per_view_size, per_view_size)
     label_h = 30
     label_font = _image_label_font(18)
-    composite = Image.new("RGB", (w * 2, (h + label_h) * 2), (245, 245, 245))
-
-    positions = [(0, 0), (w, 0), (0, h + label_h), (w, h + label_h)]
+    rows = -(-len(images) // columns)
+    composite = Image.new("RGB", (w * columns, (h + label_h) * rows), (245, 245, 245))
+    positions = _grid_positions(len(images), columns, w, h + label_h)
     for image, (x, y) in zip(images, positions):
         composite.paste(image, (x, y + label_h))
 
     draw = ImageDraw.Draw(composite)
     for (x, y), label in zip(positions, labels):
         draw.text((x + 10, y + 4), label, fill=(40, 40, 40), font=label_font)
-    draw.line(
-        [(w, 0), (w, (h + label_h) * 2)],
-        fill=(200, 200, 200),
-        width=1,
-    )
-    draw.line(
-        [(0, h + label_h), (w * 2, h + label_h)],
-        fill=(200, 200, 200),
-        width=1,
-    )
+    for column in range(1, columns):
+        draw.line([(w * column, 0), (w * column, composite.height)], fill=(200, 200, 200), width=1)
+    for row in range(1, rows):
+        draw.line([(0, (h + label_h) * row), (composite.width, (h + label_h) * row)], fill=(200, 200, 200), width=1)
     return composite
 
 
-def render_composite_4view(
+def render_view_sheet(shape, views, sheet_path, *, view_paths=None, size=512,
+                      columns=3, parts=None, show_edges=True, perspective=False,
+                      section_cap_shape=None):
+    """Render ``views`` (label, spec) into one labelled sheet.
+
+    ``view_paths`` also keeps each panel as its own PNG. Perspective applies to
+    angled views only, so straight views stay comparable with a drawing.
+    """
+    import tempfile
+    from PIL import Image
+
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = view_paths or [Path(tmp) / f"panel_{i}.png" for i in range(len(views))]
+        for angled in (False, True):
+            chosen = [(spec, path) for (_, spec), path in zip(views, paths)
+                      if isinstance(spec, tuple) == angled]
+            if not chosen:
+                continue
+            extra = {}
+            if section_cap_shape is not None:
+                extra["section_cap_shape"] = section_cap_shape
+            if perspective and angled:
+                extra["perspective"] = True
+            render_shape_batch(
+                shape, [spec for spec, _ in chosen], [path for _, path in chosen],
+                width=size, height=size, parts=parts, show_edges=show_edges, **extra,
+            )
+        images = [Image.open(path).convert("RGB") for path in paths]
+        _compose_sheet(images, size, columns, [label for label, _ in views]).save(str(sheet_path))
+
+
+def render_preview_sheet(
     shape,
     output_path,
     per_view_size=512,
@@ -716,28 +844,9 @@ def render_composite_4view(
     *,
     show_edges=True,
 ):
-    """Render a balanced top, bottom, upper-iso, and lower-iso composite.
-
-    This is the default preview agents get after every successful run. One
-    shape → four informative angles → single image.
-    """
-    import tempfile
-    from PIL import Image
-
-    specs = [v[1] for v in _COMPOSITE_VIEWS]
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_paths = [Path(tmp) / f"panel_{i}.png" for i in range(len(specs))]
-        render_shape_batch(
-            shape,
-            specs,
-            tmp_paths,
-            width=per_view_size,
-            height=per_view_size,
-            parts=parts,
-            show_edges=show_edges,
-        )
-        images = [Image.open(path).convert("RGB") for path in tmp_paths]
-        _compose_4view(images, per_view_size).save(str(output_path))
+    """Render the default preview: the six standard views in one image."""
+    render_view_sheet(shape, _COMPOSITE_VIEWS, output_path, size=per_view_size,
+                      parts=parts, show_edges=show_edges)
 
 
 def render_solid_comparison(
@@ -755,7 +864,7 @@ def render_solid_comparison(
     legend_font = _image_label_font(18)
     with tempfile.TemporaryDirectory() as tmp:
         composite_path = Path(tmp) / "solid_comparison.png"
-        render_composite_4view(
+        render_preview_sheet(
             shape,
             composite_path,
             per_view_size=per_view_size,
@@ -820,7 +929,7 @@ def render_solid_comparison(
 def render_diff_overlay(shape_a, shape_b, label_a, label_b, output_path,
                         width=1024, height=1024, view_name="iso",
                         parts_a=None, parts_b=None, source_views=None):
-    """Render four center-aligned semantic difference maps.
+    """Render six center-aligned semantic difference maps.
 
     Coincident projection is gray, A-only projected pixels are blue, and
     B-only projected pixels are orange. The return value describes the same
@@ -828,7 +937,7 @@ def render_diff_overlay(shape_a, shape_b, label_a, label_b, output_path,
     """
     from PIL import Image, ImageDraw
 
-    del view_name  # Diff artifacts always use the standard four comparison views.
+    del view_name  # Diff artifacts always use the standard comparison views.
     labels = [view[0] for view in _COMPOSITE_VIEWS]
     specs = [view[1] for view in _COMPOSITE_VIEWS]
     per_view_size = max(64, min(width, height) // 2)
@@ -883,22 +992,19 @@ def render_diff_overlay(shape_a, shape_b, label_a, label_b, output_path,
         )
         panels.append(panel)
         view_stats.append({
-            "view": label.lower().replace(" ", "_").replace("-", "_"),
+            "view": _view_key(label),
             **stats,
         })
 
     panel_stride = per_view_size + label_h
+    columns = 3
+    rows = -(-len(panels) // columns)
     composite = Image.new(
         "RGB",
-        (per_view_size * 2, legend_h + panel_stride * 2),
+        (per_view_size * columns, legend_h + panel_stride * rows),
         (245, 245, 245),
     )
-    positions = [
-        (0, legend_h),
-        (per_view_size, legend_h),
-        (0, legend_h + panel_stride),
-        (per_view_size, legend_h + panel_stride),
-    ]
+    positions = _grid_positions(len(panels), columns, per_view_size, panel_stride, legend_h)
     for panel, (x, y) in zip(panels, positions):
         composite.paste(panel, (x, y + label_h))
 
@@ -932,25 +1038,19 @@ def render_diff_overlay(shape_a, shape_b, label_a, label_b, output_path,
             fill=(40, 40, 40),
             font=label_font,
         )
-    divider_x = per_view_size
-    divider_y = legend_h + panel_stride
-    draw.line(
-        [(divider_x, legend_h), (divider_x, composite.height)],
-        fill=(200, 200, 200),
-        width=1,
-    )
-    draw.line(
-        [(0, divider_y), (composite.width, divider_y)],
-        fill=(200, 200, 200),
-        width=1,
-    )
+    for column in range(1, columns):
+        x = per_view_size * column
+        draw.line([(x, legend_h), (x, composite.height)], fill=(200, 200, 200), width=1)
+    for row in range(1, rows):
+        y = legend_h + panel_stride * row
+        draw.line([(0, y), (composite.width, y)], fill=(200, 200, 200), width=1)
     composite.save(str(output_path))
 
     shared_pixels = sum(stats.pop("_shared_pixels") for stats in view_stats)
     union_pixels = sum(stats.pop("_union_pixels") for stats in view_stats)
     overlap_ratio = round(shared_pixels / (union_pixels or 1), 4)
     return {
-        "method": "four_view_image_mask",
+        "method": "six_view_image_mask",
         "scope": "2d_projected_pixels",
         "alignment": {
             "mode": "bounding_box_center",
@@ -964,7 +1064,7 @@ def render_diff_overlay(shape_a, shape_b, label_a, label_b, output_path,
             "aggregation": "foreground_union_pixel_weighted_across_views",
         },
         "meaning": (
-            "Visual silhouette overlap across four rendered viewpoints; "
+            "Visual silhouette overlap across six rendered viewpoints; "
             "not shared physical volume or model correctness."
         ),
         "limitations": [
@@ -991,7 +1091,7 @@ def render_diff_side_by_side(
     """Render two composites and return source panels reusable by the overlay."""
     from PIL import Image, ImageDraw
 
-    del view_name  # Diff artifacts always use the standard four comparison views.
+    del view_name  # Diff artifacts always use the standard comparison views.
     label_h = 36
     label_font = _image_label_font(20)
     per_view_size = max(64, min(width, height))
@@ -1008,8 +1108,8 @@ def render_diff_side_by_side(
             "Shared comparison source views do not match the requested size."
         )
 
-    a_img = _compose_4view(source_views.reference, per_view_size)
-    b_img = _compose_4view(source_views.candidate, per_view_size)
+    a_img = _compose_sheet(source_views.reference, per_view_size, columns=2)
+    b_img = _compose_sheet(source_views.candidate, per_view_size, columns=2)
     composite_w = a_img.width + b_img.width
     composite_h = max(a_img.height, b_img.height) + label_h
     composite = Image.new("RGB", (composite_w, composite_h), (245, 245, 245))
@@ -1042,15 +1142,14 @@ def render_diff_side_by_side(
 def render_shape_custom(shape, azimuth, elevation, output_path,
                         width=800, height=600, zoom=1.0, focus=None, fit=True,
                         parts=None, msaa=0, validation_markers=None,
-                        section_cap_shape=None, show_edges=False):
+                        section_cap_shape=None, show_edges=True):
     """Render a TopoDS_Shape to a PNG file from a custom azimuth/elevation angle."""
     extra = {}
     if validation_markers is not None:
         extra["validation_markers"] = validation_markers
     if section_cap_shape is not None:
         extra["section_cap_shape"] = section_cap_shape
-    if show_edges:
-        extra["show_edges"] = True
+    extra["show_edges"] = show_edges
     view, _ctx = _setup_render(shape, width, height, parts=parts, msaa=msaa, **extra)
 
     _set_view_orientation(view, (azimuth, elevation))

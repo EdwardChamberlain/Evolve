@@ -20,10 +20,12 @@
     "render",
     "review",
     "run",
+    "section",
     "skill",
     "subscribe",
     "view",
-    "viewer"
+    "viewer",
+    "views"
   ],
   "docs_sections": [
     "account",

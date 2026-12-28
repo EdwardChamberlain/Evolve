@@ -30,6 +30,7 @@ from agentcad.commands.inspect_cmd import inspect_cmd
 from agentcad.commands.measure import measure
 from agentcad.commands.parts import parts_cmd
 from agentcad.commands.render import render
+from agentcad.commands.views import section, views
 from agentcad.commands.recover import recover
 from agentcad.commands.promote import promote
 from agentcad.commands.review import review_cmd
@@ -123,7 +124,7 @@ VERSION OUTPUTS
       output.glb        GLB backing viewer.html (normally; skipped by fast path)
       script.py         copy of the executed script
       meta.json         full run metadata, including runtime and parts
-      preview.png       4-view composite: top, bottom, upper iso, lower iso
+      preview.png       front, right, top, bottom and two opposite angled views
       diff_side.png     side-by-side vs. prior success (from v2 onward)
       diff_overlay.png  centered 2D projection map vs. prior (from v2 onward)
       diff_volume.png   source-frame shared/reference-only/candidate-only
@@ -170,8 +171,8 @@ COMMAND REFERENCE: CREATE AND IMPORT
                          Normal mode: STEP is always produced; read outputs.step.
                          With --stage, prepare diagnostics from change.geometry.
     --preview / --no-preview
-                         Generate or skip the agent-readable composite and
-                         per-part previews. Preview is on by default (~2-4s).
+                         Generate or skip the agent-readable six-view composite
+                         and per-part previews. Preview is on by default (~2-4s).
                          Staged candidates prepare views separately.
     --view / --no-view   Open or reuse the live project after success (default on).
                          From v2, previous/current comparison is preloaded.
@@ -193,6 +194,12 @@ COMMAND REFERENCE: RENDER, EXPORT, AND REVIEW
     Open or configure the live project (default: open), inspect the local
     service, or stop it. Its URL survives service restarts; the next viewed
     build starts it again.
+
+  agentcad views STEP [--perspective] [--up y]
+    Standard drawing views on one sheet, to check a part against a drawing.
+
+  agentcad section STEP PLANE [--perspective] [--up y]
+    Cut at x, y or z (z=12.5; -x keeps the other half) and look at the cut face.
 
   agentcad render STEP --view SPEC [OPTIONS]
     Render PNGs after a run. SPEC accepts named views, `all`, custom
@@ -1021,6 +1028,8 @@ cli.add_command(run)
 cli.add_command(skill)
 cli.add_command(subscribe)
 cli.add_command(view)
+cli.add_command(views)
+cli.add_command(section)
 cli.add_command(viewer)
 
 

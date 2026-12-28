@@ -286,8 +286,8 @@ class TestPreview:
         assert "preview" not in parsed
         assert not (isolated_dir / "v1_label").exists()
 
-    def test_preview_is_4view_composite_1024(self, runner, isolated_dir):
-        """Preview is a 2x2 composite of front/right/top/iso, 512px per quadrant."""
+    def test_preview_is_6view_composite(self, runner, isolated_dir):
+        """Preview is a 3x2 composite with 512px per panel."""
         import struct as _struct
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
@@ -295,8 +295,8 @@ class TestPreview:
         png = isolated_dir / "v1_label" / "preview.png"
         data = png.read_bytes()
         width, height = _struct.unpack(">II", data[16:24])
-        # 2 panels wide x 512px, plus two 30px label bars.
-        assert width == 1024
+        # 3 panels wide x 512px, plus two 30px label bars.
+        assert width == 1536
         assert height == 1084
 
     def test_default_does_not_auto_render_preview_gif(self, runner, isolated_dir):
@@ -827,8 +827,9 @@ class TestFailures:
         _init(runner, isolated_dir)
         _write(isolated_dir, "s.py", SIMPLE)
 
-        # Warm imports with the watchdog disabled so the short test timeout
-        # below exercises post-script STEP export, not CAD startup.
+        # Warm imports with the watchdog disabled. The budget below also covers
+        # everything before the export, so leave room for a slow runner: at
+        # 0.1s it could expire before the first phase began.
         monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0")
         warmup = _run(runner, "s.py", "--output", "warmup", "--no-preview", "--no-daemon")
         assert warmup.exit_code == 0, warmup.output
@@ -836,9 +837,9 @@ class TestFailures:
         from agentcad.runners import build123d as b3d_runner
 
         def slow_export_step(*_args, **_kwargs):
-            time.sleep(1)
+            time.sleep(30)  # interrupted by the watchdog
 
-        monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "0.1")
+        monkeypatch.setenv("AGENTCAD_RUN_TIMEOUT_S", "3")
         monkeypatch.setattr(b3d_runner, "export_step", slow_export_step)
 
         r = _run(runner, "s.py", "--output", "slow_export", "--no-preview", "--no-daemon")

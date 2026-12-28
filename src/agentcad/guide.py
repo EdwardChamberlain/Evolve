@@ -83,8 +83,10 @@ IDs to retrieve specific surfaces and edges before editing the saved baseline.
 - Read `edit_risk` and validation findings before choosing an editing strategy.
   Do not start with fragile Boolean or fillet operations against a high-risk
   imported model.
-- Use `agentcad render FILE --view top,front,right,iso` when orientation or a
-  feature location is unclear. In a project, `agentcad context` reports the
+- Use `agentcad views FILE` to compare a part with a drawing (all standard
+  views on one sheet) and `agentcad section FILE x` to see walls, bores, ribs
+  and depths. `agentcad render` gives single, zoomed or custom-angle views.
+  Use these when orientation or a feature location is unclear. In a project, `agentcad context` reports the
   build root, current version, and recovery state.
 - **Hollow / internal cavity questions ("it doesn't look empty"):** Never
   reassure from source-script intent alone, and never modify a valid design just
@@ -193,9 +195,9 @@ identifies the tracked deliverable.
    agentcad run script.py --label label
    ```
    A normal successful iteration can produce (paths in the JSON response):
-   - `preview.png` — balanced top, bottom, upper-iso, and lower-iso composite.
-     **Read this** to confirm the part looks right before iterating. The lower
-     views expose geometry that a top view can hide.
+   - `preview.png` — front, right, top, bottom and two opposite angled views.
+     **Read this** to confirm the part looks right before iterating. When
+     working from a drawing, also run `agentcad views` and `agentcad section`.
    - `diff.side_by_side` — side-by-side PNG vs the most recent successful prior
      version, when one exists and automatic diff is enabled. **Read this** when
      iterating to see what your change did.
@@ -228,7 +230,8 @@ Prove that the geometry satisfies the request and that the written artifact is
 structurally deliverable. A successful command or plausible preview is not
 enough.
 
-- Read `preview.png`; the lower views can expose geometry hidden from the top.
+- Read `preview.png`; the bottom and opposite views expose geometry hidden from the top.
+  Internal features need `agentcad section`.
 - For edits, read `diff.side_by_side` and `diff.overlay`, then use the numeric
   comparison to confirm the intended region changed and unrelated geometry
   stayed stable. An unchanged output is not a successful edit. In
@@ -622,7 +625,7 @@ Write the specification before building; run `check-spec` during Validate.
 ## Debugging playbook
 
 1. **Check metrics first** — `volume` and `dimensions` catch most issues.
-2. **Read `preview.png`** — the 4-view composite. Fastest way to spot obvious problems.
+2. **Read `preview.png`** — the six-view composite. Fastest way to spot obvious problems.
 3. **Read `diff.side_by_side`** if iterating — confirms your change did what you intended.
 4. **Negative volume?** Wire winding is backwards (CW instead of CCW).
 5. **Need a hole diameter or edge length?** Run `agentcad measure output.step`.

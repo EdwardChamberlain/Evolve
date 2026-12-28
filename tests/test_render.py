@@ -142,16 +142,18 @@ def test_render_shape_different_views_differ(tmp_path):
     assert iso_path.read_bytes() != front_path.read_bytes()
 
 
-def test_default_composite_balances_top_bottom_upper_and_lower_views():
+def test_default_composite_shows_drawing_views_and_opposite_angles():
     assert _COMPOSITE_VIEWS == [
+        ("FRONT", "front"),
+        ("RIGHT", "right"),
         ("TOP", "top"),
         ("BOTTOM", "bottom"),
-        ("UPPER ISO", (45, -25)),
-        ("LOWER ISO", (45, 25)),
+        ("ISO", (225, -25)),
+        ("OPPOSITE ISO", (45, 25)),
     ]
 
 
-def test_render_diff_side_by_side_contains_four_views_per_shape(tmp_path):
+def test_render_diff_side_by_side_contains_six_views_per_shape(tmp_path):
     shape_a = Box(10, 10, 10).wrapped
     shape_b = Box(20, 10, 5).wrapped
     output = tmp_path / "diff_side.png"
@@ -161,11 +163,11 @@ def test_render_diff_side_by_side_contains_four_views_per_shape(tmp_path):
     )
 
     with Image.open(output) as image:
-        # Two 2x2 composites, plus one shared model-label bar.
-        assert image.size == (384, 288)
+        # Two 2x3 composites, plus one shared model-label bar.
+        assert image.size == (384, 414)
 
 
-def test_render_diff_overlay_contains_four_aligned_views(tmp_path):
+def test_render_diff_overlay_contains_six_aligned_views(tmp_path):
     shape_a = (Pos(0, 0, 50) * Box(10, 10, 10)).wrapped
     shape_b = Box(20, 10, 5).wrapped
     output = tmp_path / "diff_overlay.png"
@@ -175,18 +177,18 @@ def test_render_diff_overlay_contains_four_aligned_views(tmp_path):
     )
 
     with Image.open(output) as image:
-        # A 2x2 grid of 96px overlays, with view labels and a shared legend.
-        assert image.size == (192, 368)
-    assert comparison["method"] == "four_view_image_mask"
+        # A 3x2 grid of 96px overlays, with view labels and a shared legend.
+        assert image.size == (288, 368)
+    assert comparison["method"] == "six_view_image_mask"
     assert comparison["meaning"] == (
-        "Visual silhouette overlap across four rendered viewpoints; "
+        "Visual silhouette overlap across six rendered viewpoints; "
         "not shared physical volume or model correctness."
     )
     assert comparison["alignment"]["mode"] == "bounding_box_center"
     assert comparison["score"]["classification"] in {
         "low", "moderate", "high",
     }
-    assert len(comparison["views"]) == 4
+    assert len(comparison["views"]) == 6
 
 
 def test_side_by_side_and_overlay_reuse_each_source_view_render(
@@ -223,8 +225,8 @@ def test_side_by_side_and_overlay_reuse_each_source_view_render(
     )
 
     assert len(render_calls) == 2
-    assert all(len(args[1]) == 4 for args, _kwargs in render_calls)
-    assert comparison["method"] == "four_view_image_mask"
+    assert all(len(args[1]) == 6 for args, _kwargs in render_calls)
+    assert comparison["method"] == "six_view_image_mask"
 
 
 def test_reused_source_views_preserve_overlay_pixels_and_measurements(tmp_path):
