@@ -40,7 +40,7 @@ and the specification verdict separately. Failed, incomplete or stale declared
 specifications block delivery; a successful job alone does not authorize it.
 Review the image and the actual STEP, including what the edit must preserve.
 
-Local viewers support [spatial review comments](../../README.md#spatial-review-comments).
+Local viewers support [spatial review comments](../../README.md#design-and-review).
 Their loopback URLs work on your computer. Cloud supports private STEP, PNG,
 JSON and mesh retrieval, including STL/OBJ/GLB export jobs. It does not provide
 a hosted interactive review/comment page. Download and review the evidence;

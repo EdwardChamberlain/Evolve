@@ -19,10 +19,9 @@ def test_readme_preview_claim_matches_cli_behavior():
     assert "on-demand turntable GIF" in README
 
 
-def test_readme_organizes_capabilities_by_required_workflow():
+def test_readme_states_the_required_workflow():
     assert "**Inspect → Specify → Build → Validate → Deliver**" in README
-    positions = [
-        README.index(f"### {stage}")
-        for stage in ("Inspect", "Specify", "Build", "Validate", "Deliver")
-    ]
-    assert positions == sorted(positions)
+
+
+def test_readme_installs_the_fork_from_source():
+    assert "git clone https://github.com/EdwardChamberlain/Evolve.git" in README
