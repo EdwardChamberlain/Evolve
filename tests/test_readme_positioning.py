@@ -6,7 +6,8 @@ README = (Path(__file__).parents[1] / "README.md").read_text()
 
 def test_readme_leads_with_build123d_default():
     assert "writes build123d Python scripts" in README
-    assert "evolve init --name phone-stand" in README
+    assert "install.sh | sh" in README
+    assert "Make me a shelf bracket" in README
 
 
 def test_readme_points_cadquery_users_to_the_porting_guide():

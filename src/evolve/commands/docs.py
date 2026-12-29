@@ -177,9 +177,12 @@ SECTIONS = {
     ),
     "install": (
         "Installation:\n"
-        "  Requires Python 3.12 or newer.\n"
+        "  Mac or Linux, with Claude Code:\n"
+        "    curl -fsSL https://raw.githubusercontent.com/EdwardChamberlain/Evolve/main/install.sh | sh\n"
+        "  Then `evolve setup` connects Claude Code, asking before each change\n"
+        "  (--yes skips the questions, --remove undoes them).\n"
         "\n"
-        "  From a checkout of https://github.com/EdwardChamberlain/Evolve\n"
+        "  Or, with Python 3.12 or newer, from a checkout of https://github.com/EdwardChamberlain/Evolve\n"
         "  (Node 22.19 or newer builds the viewer pages):\n"
         "    npm --prefix frontend ci\n"
         "    npm --prefix frontend run build\n"
@@ -310,6 +313,8 @@ SECTIONS = {
         "  init    — Initialize a new evolve project (creates evolve.json).\n"
         "  new     — Create a part folder in your parts folder (~/EvolveParts).\n"
         "  open    — Show your parts in the browser.\n"
+        "  setup   — Connect Claude Code on this computer to Evolve.\n"
+        "  mcp     — Run the MCP server (Claude Code starts it).\n"
         "  migrate — Convert a part folder made by an earlier release; keeps history.\n"
         "  recover — Validate and reconcile one interrupted version directory.\n"
         "  docs    — Show this documentation.\n"

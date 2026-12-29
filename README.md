@@ -10,25 +10,61 @@ Evolve is open source under the Apache License 2.0. It runs locally and requires
 
 Evolve is a fork of [agentcad](https://github.com/jdilla1277/agentcad).
 
+## Install
+
+On a Mac (or Linux), with [Claude Code](https://claude.com/claude-code) installed:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/EdwardChamberlain/Evolve/main/install.sh | sh
+```
+
+It installs Evolve with its own Python, then runs `evolve setup`, which shows
+each change to your Claude Code settings and asks before making it:
+
+1. add the Evolve tools for every folder;
+2. teach Claude how to use Evolve;
+3. let Claude read and edit your parts, and wait for your comments, without
+   asking each time. Building a part still asks, because it runs the model's
+   Python code.
+
+`evolve setup --remove` undoes those changes. Your parts are kept. To upgrade,
+run the install line again.
+
+## Make a part
+
+Start Claude Code anywhere and say:
+
+```
+Make me a shelf bracket, 120 mm deep, to take two M5 screws.
+```
+
+Claude creates the part, builds it, gives you a link to review it in your
+browser and waits for your comments. Click the model to leave one; approve the
+version when you are happy.
+
+Or start from the browser:
+
+```bash
+evolve open
+```
+
+The page lists your parts with their latest version, open comments and
+approval. **New part** creates one and gives you a line to paste into Claude.
+
+Each part is a folder of plain text files in `~/EvolveParts/`, so it can be
+kept in git. To keep them elsewhere, set `parts_dir = "/path"` in
+`~/.evolve/config.toml` and run `evolve setup` again.
+
 ## Coming from agentcad
 
 Run `evolve migrate` in each part folder. Versions, comments and approvals are
 kept, and `from agentcad…` imports in your scripts are updated. An MCP server
 entry for the old name is not edited: `migrate` tells you to change it.
 
-## Quick start
+## A part inside your own project
 
-Install from a source checkout (see [Work on Evolve from source](#work-on-evolve-from-source)), then paste this into Claude Code:
-
-```
-evolve init --name phone-stand
-
-Design me a phone stand: a simple angled cradle that holds a phone
-at 60 degrees. About 80mm wide, 50mm deep, with a 5mm lip at the bottom
-to keep the phone from sliding. Show me a preview when you're done.
-```
-
-For a project-local guide, run `evolve skill install`.
+To keep a model beside other code, run `evolve init` in that folder instead,
+and `evolve skill install` for a project-local guide.
 
 ### Keep generated files in a build directory
 
@@ -262,20 +298,9 @@ preservation separately.
 
 ## MCP integration
 
-For native tool integration with Claude Code, Cursor, or Windsurf:
-
-```bash
-pip install -e '.[mcp]'
-```
-
-For Claude Code, add to `.mcp.json` and use the absolute path to your virtual
-environment's Python:
-
-```json
-{"mcpServers": {"evolve": {"command": "/absolute/path/to/.venv/bin/python", "args": ["-m", "evolve.mcp"]}}}
-```
-
-Other hosts use their own configuration format.
+`evolve setup` connects Claude Code. Other hosts can run the server with
+`evolve mcp` (stdio) in their own configuration format. From a source checkout,
+install the `mcp` extra first.
 
 For local STEP/STP/BREP files, call `import_cad` with `file`, `cwd`, and
 `initialize=True` to start a project. Imports prepare typed geometry IDs,

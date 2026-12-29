@@ -26,7 +26,7 @@ description: >
   a 3D object. evolve executes build123d Python scripts and produces STEP
   files, PNG renders, mesh exports (STL/GLB/OBJ), and geometric metrics.
 compatibility: Requires Python 3.12 or newer and evolve installed from its repository.
-allowed-tools: Bash(evolve:*)
+allowed-tools: Bash(evolve docs *) Bash(evolve context *) Bash(evolve review wait *)
 ---
 
 """

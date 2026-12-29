@@ -67,7 +67,7 @@ def test_migrate_points_out_old_server_settings_without_editing_them(runner, old
 
     code, data = invoke(runner, "migrate")
 
-    assert code == 0 and "evolve.mcp" in data["change_by_hand"][0]
+    assert code == 0 and "evolve mcp" in data["change_by_hand"][0]
     assert (old_project / ".mcp.json").read_text() == config
 
 

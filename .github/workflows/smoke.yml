@@ -192,3 +192,38 @@ jobs:
             env LIBGL_ALWAYS_SOFTWARE=1 pytest \
             tests/test_viewer_browser.py tests/test_viewer_regressions_browser.py tests/test_live_viewer_browser.py tests/test_working_viewer_browser.py tests/test_live_review_browser.py tests/test_canonical_viewer_browser.py tests/test_viewer_ux_browser.py tests/test_section_viewer_browser.py tests/test_snapshot_browser.py tests/test_workbench_browser.py tests/test_home_browser.py \
             tests/test_validation_guidance.py tests/test_mcp_image_ui_browser.py -q -k 'not webkit'
+
+  # The whole journey on a Mac: install.sh, a new part, a build, the home page.
+  install-macos:
+    runs-on: macos-15
+    name: Install on macOS
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: ./.github/actions/build-frontend
+
+      - name: Build the package
+        run: pip wheel --no-deps . --wheel-dir dist
+
+      - name: Install it the way a user does
+        run: |
+          EVOLVE_WHEEL="$(ls dist/*.whl)" EVOLVE_SETUP_ARGS=--yes sh install.sh
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+
+      - name: Make a part, build it and open the home page
+        run: |
+          cd "$RUNNER_TEMP"
+          evolve new bracket
+          cd "$HOME/EvolveParts/bracket"
+          echo 'show_object(Box(60, 40, 6), name="bracket")' > bracket.py
+          evolve run bracket.py --label first --no-view --no-daemon
+          opened=$(evolve open --no-browser) || { echo "$opened"; cat "$HOME/.evolve/viewer/service.log"; exit 1; }
+          url=$(echo "$opened" | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])')
+          curl -fsS "$url" | grep 'id="home"'
+          curl -fsS "${url}parts" | grep '"version": *1'
+          curl -fsS "${url}preview/bracket" -o preview.png && test -s preview.png
+          evolve viewer stop
