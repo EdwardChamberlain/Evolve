@@ -49,12 +49,17 @@ def _check_info(path, info, kind):
 
 
 def check_entry(path, kind):
-    try:
-        info = os.lstat(path)
-    except FileNotFoundError:
-        return False
-    except OSError as exc:
-        _refuse(path, str(exc))
+    # Looking at a file as another process replaces it can report no links at
+    # all: that was the old copy. Look again rather than call the path unsafe.
+    for _ in range(100):
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            _refuse(path, str(exc))
+        if info.st_nlink:
+            break
     _check_info(path, info, kind)
     return True
 
@@ -157,7 +162,7 @@ def read_metadata(path):
             current = os.lstat(path)
         except FileNotFoundError:
             return None  # Normal daemon teardown after open().
-        if info.st_nlink == 0 or (info.st_dev, info.st_ino) != (current.st_dev, current.st_ino):
+        if not info.st_nlink or not current.st_nlink or (info.st_dev, info.st_ino) != (current.st_dev, current.st_ino):
             return None  # Atomic republication: this descriptor is historical.
         _check_info(path, info, "pid")
         _check_info(path, current, "pid")
