@@ -18,10 +18,17 @@ main() {
         esac
         wheel="$repo/releases/download/v$version/evolve_cad-$version-py3-none-any.whl"
     fi
+    # Fetch it with curl rather than leaving it to uv, which first asks about the
+    # file in a way GitHub's download links can refuse.
     case "$wheel" in
-        *://*) ;;
-        /*) wheel="file://$wheel" ;;
-        *) wheel="file://$(pwd)/$wheel" ;;
+        *://*)
+            downloads=$(mktemp -d)
+            trap 'rm -rf "$downloads"' EXIT
+            curl -fsSL -o "$downloads/${wheel##*/}" "$wheel"
+            wheel="$downloads/${wheel##*/}"
+            ;;
+        /*) ;;
+        *) wheel="$(pwd)/$wheel" ;;
     esac
 
     # uv installs Evolve with its own Python, so nothing else is needed.
@@ -32,7 +39,7 @@ main() {
     fi
 
     echo "Installing Evolve..."
-    uv tool install --force --python 3.12 "evolve-cad[mcp] @ $wheel"
+    uv tool install --force --python 3.12 "evolve-cad[mcp] @ file://$wheel"
     uv tool update-shell >/dev/null 2>&1 || true
     PATH="$(uv tool dir --bin):$PATH"
 

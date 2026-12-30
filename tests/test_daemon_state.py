@@ -10,7 +10,7 @@ import tempfile
 
 import pytest
 
-from evolve import daemon
+from evolve import daemon, daemon_state
 
 
 pytestmark = pytest.mark.skipif(not daemon.daemon_supported(), reason="POSIX daemon")
@@ -31,6 +31,27 @@ def test_pid_publication_refuses_symlink_without_changing_target(tmp_path):
         daemon._write_pid_metadata(pid, pid=123, instance_id="test")
     assert target.read_text() == "keep this content"
     assert pid.is_symlink()
+
+
+def test_a_file_replaced_while_being_checked_is_not_called_unsafe(tmp_path, monkeypatch):
+    path = tmp_path / "pid"
+    path.write_text("1")
+    path.chmod(0o600)
+    real = os.lstat
+    looks = []
+
+    def replaced_under_us(target):
+        info = real(target)
+        if str(target) == str(path):
+            looks.append(1)
+            if len(looks) == 1:  # The old copy: unlinked by the time it was read.
+                return os.stat_result((*info[:3], 0, *info[4:10]))
+        return info
+
+    monkeypatch.setattr(os, "lstat", replaced_under_us)
+
+    assert daemon_state.check_entry(path, "pid") is True
+    assert len(looks) == 2
 
 
 def test_pid_publication_is_atomic_and_private(tmp_path):
